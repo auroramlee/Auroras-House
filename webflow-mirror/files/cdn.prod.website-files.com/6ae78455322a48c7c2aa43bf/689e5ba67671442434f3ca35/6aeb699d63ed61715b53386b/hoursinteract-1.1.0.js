@@ -1,0 +1,8 @@
+(function(){var d=document,H='Europe/London',A=window.AMH,P=A.P,f=A.f,roll=A.roll;var tip=d.createElement('div');tip.className='hrs-tip';var st=d.createElement('style');st.textContent='.hrs-tip{position:fixed;z-index:9500;pointer-events:none;display:flex;gap:12px;white-space:nowrap;color:#f8fbf8;font:600 11px/1 "PP Mori",sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:0;transition:opacity .2s}.hrs-tip.on{opacity:1}.hrs-g,.hrs-r{display:inline-flex}';d.head.appendChild(st);tip.innerHTML='<span class="hrs-g">[<span class="hrs-r"></span>]</span><span class="hrs-g">[<span class="hrs-r"></span>]</span>';d.body.appendChild(tip);var R=tip.querySelectorAll('.hrs-r');
+function go(){var C=d.querySelector('.chart-2');if(!C||!matchMedia('(hover:hover)').matches)return;
+[].forEach.call(C.querySelectorAll('.uk-3'),function(r){var ln=r.querySelector('.now-line'),z=ln&&ln.getAttribute('data-tz'),tr=r.querySelector('.hour-ticks-3'),nm=((r.querySelector('.hours-city')||{}).textContent||'').trim();if(nm=='UK')nm='the UK';if(!z)return;
+r.addEventListener('mousemove',function(e){var n=new Date(),now=P(z,n),me=P(H,n),dz=now-me,b=tr.getBoundingClientRect(),on=e.clientX>=b.left&&e.clientX<=b.right,h=on?Math.round((e.clientX-b.left)/b.width*288)/12:now,m=h-dz;
+roll(R[0],f(h)+' in '+nm);roll(R[1],f(m)+' for me');tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-12)+'px';tip.style.top=(e.clientY-26)+'px'});
+r.addEventListener('mouseenter',function(){C.classList.add('hot');r.classList.add('hot');tip.classList.add('on')});
+r.addEventListener('mouseleave',function(){C.classList.remove('hot');r.classList.remove('hot');tip.classList.remove('on')})})}
+d.readyState=='loading'?d.addEventListener('DOMContentLoaded',go):go()})();
