@@ -1,4 +1,4 @@
-/* Depth carousel for Selected Works (home page). Scrolling the page moves it while it's pinned. */
+/* Works page: depth carousel. Scrolling the page moves it while it's pinned. */
 html, body { overflow-x: clip; }
 .page-wrapper, .home-wrapper { overflow: clip; } /* "hidden" would stop the carousel staying pinned */
 
