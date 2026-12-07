@@ -24,8 +24,8 @@
   function layout() {
     slides.forEach(function (s, i) {
       var d = wrap(i - pos), a = Math.abs(d), sg = d < 0 ? -1 : 1;
-      var x = sg * w * (0.92 * Math.min(a, 1) + 0.5 * Math.max(a - 1, 0));
-      var rot = -sg * Math.min(a, 1) * 32;
+      var x = sg * w * (1.02 * Math.min(a, 1) + 0.46 * Math.max(a - 1, 0));
+      var rot = -sg * Math.min(a, 1) * 28;
       var z = -Math.min(a, 4) * 140;
       var sc = 1 - Math.min(a, 4) * 0.08;
       var blur = a < 0.02 ? 0 : Math.min(a, 4) * 3;
