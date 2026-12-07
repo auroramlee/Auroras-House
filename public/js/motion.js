@@ -82,8 +82,19 @@
   var KEY = 'am-vt';
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
 
-  // Arriving through a morph: skip the red curtain loader so the page flows straight in
-  if (vt && ss(KEY)) {
+  // Where did we arrive from? (Navigation API where available, else the referrer)
+  function fromPath() {
+    try {
+      var a = window.navigation && navigation.activation;
+      if (a && a.from && a.from.url) { var u = new URL(a.from.url); if (u.origin === location.origin) return u.pathname; return ''; }
+      if (document.referrer) { var r = new URL(document.referrer); if (r.origin === location.origin) return r.pathname; }
+    } catch (e) {}
+    return '';
+  }
+  var cameFrom = fromPath();
+
+  // Arriving from another page of the site: skip the red curtain loader so the page morphs straight in
+  if (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname))) {
     D.classList.add('am-vt');
     D.classList.remove('am-ld', 'am-hold');
   }
@@ -113,9 +124,8 @@
     addEventListener('pagereveal', function (e) {
       if (!e.viewTransition) { D.classList.remove('am-vt'); ss(KEY, null); return; }
       // Coming back to Works from a project: the project's hero shrinks back into its card
-      var from = ss('am-from');
-      if (from && location.pathname.replace(/\/$/, '') === '/works' && window.AMCarousel) {
-        var path = (document.referrer && new URL(document.referrer).pathname) || '';
+      var path = fromPath();
+      if (path && location.pathname.replace(/\/$/, '') === '/works' && window.AMCarousel) {
         var i = window.AMCarousel.indexOf(path);
         if (i > -1) {
           window.AMCarousel.jump(i);
