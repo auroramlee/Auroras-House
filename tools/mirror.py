@@ -1,5 +1,5 @@
 """Mirror the published Webflow site (pages + every file they use) into webflow-mirror/.
-Run by .github/workflows/mirror.yml, which has open internet access."""
+Run by .github/workflows/mirror.yml (on push of this file), which has open internet access."""
 import json, os, re, sys, urllib.parse, urllib.request, concurrent.futures as cf
 
 BASE = "https://aurorashouse-a05d099b5f36d569ed83fa405a.webflow.io"
