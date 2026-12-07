@@ -73,3 +73,6 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .dbc-slide { will-change: auto; }
 }
+
+/* Works page: clear the fixed top bar */
+.works-page { padding-top: clamp(112px, 16vh, 180px); }
