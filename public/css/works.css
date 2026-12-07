@@ -41,7 +41,6 @@ html, body { overflow-x: clip; }
   width: var(--cw);
   transform-origin: 50% 50%;
   will-change: transform;
-  backface-visibility: hidden;
 }
 .dbc-slide .featured-card,
 .dbc-slide .random-card { width: 100%; }
@@ -93,3 +92,6 @@ html, body { overflow-x: clip; }
 @media (max-width: 767px) {
   .dbc::before, .dbc::after { width: 15%; }
 }
+
+/* Safari hides cards turned (nearly) side-on if back faces are hidden; keep every card drawn */
+.dbc-slide, .dbc-slide * { -webkit-backface-visibility: visible !important; backface-visibility: visible !important; }
