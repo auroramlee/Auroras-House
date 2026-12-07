@@ -1,0 +1,5 @@
+(function(){function leaf(re){var r=null;[].some.call(document.querySelectorAll('body *'),function(e){if(!e.children.length&&!e.closest('.title-row')&&re.test(e.textContent)){r=e;return true}});return r}
+var nav=[];function fit(){if(!nav.length)nav=[leaf(/aurora\s+moruzzi/i),leaf(/\b(GMT|BST)\b/)].filter(Boolean);var ps=[];[].forEach.call(document.querySelectorAll('.title-row p'),function(p){if(!p.dataset.full)p.dataset.full=p.textContent.trim();if(p.textContent!==p.dataset.full)p.textContent=p.dataset.full;ps.push(p)});if(!ps.length||!nav.length)return;var hit=ps.some(function(p){var a=p.getBoundingClientRect();return nav.some(function(n){var b=n.getBoundingClientRect();return a.left<b.right+24&&a.right>b.left-24&&a.top<b.bottom+4&&a.bottom>b.top-4})});if(hit)ps.forEach(function(p){p.textContent=({'House of Joy':'HoJ'})[p.dataset.full]||p.dataset.full.slice(0,3)})}
+var t;function q(){clearTimeout(t);t=setTimeout(fit,60)}
+function go(){fit();setTimeout(fit,400);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);addEventListener('resize',q)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();
