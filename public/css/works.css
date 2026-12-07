@@ -90,3 +90,6 @@ html, body { overflow-x: clip; }
 }
 .dbc::before { left: 0; -webkit-mask-image: linear-gradient(to right, #000, transparent); mask-image: linear-gradient(to right, #000, transparent); }
 .dbc::after { right: 0; -webkit-mask-image: linear-gradient(to left, #000, transparent); mask-image: linear-gradient(to left, #000, transparent); }
+@media (max-width: 767px) {
+  .dbc::before, .dbc::after { width: 15%; }
+}
