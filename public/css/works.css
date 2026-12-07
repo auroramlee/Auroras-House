@@ -10,6 +10,8 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   padding-top: clamp(84px, 12vh, 140px);
   padding-bottom: 0;
   box-sizing: border-box;
+  gap: clamp(12px, 3vh, 40px);
+  row-gap: clamp(12px, 3vh, 40px);
 }
 .works-page .section-header { flex: none; }
 .works-page .section-header .body-style { font-size: clamp(18px, 1.9vw, 30px); line-height: 1.15; max-width: 34em; }
@@ -25,6 +27,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   overflow: hidden;
   outline: none;
   touch-action: none;
+  flex: none;
   user-select: none;
   -webkit-user-select: none;
 }
