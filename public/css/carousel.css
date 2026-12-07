@@ -1,0 +1,75 @@
+/* Depth carousel for Selected Works (home page) */
+html, body { overflow-x: clip; }
+
+.dbc {
+  --cw: clamp(240px, 23vw, 400px);
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  overflow: hidden;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dbc:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
+
+.dbc-stage {
+  position: relative;
+  height: calc(var(--cw) * 1.25 + 80px);
+  perspective: 1600px;
+  perspective-origin: 50% 50%;
+  cursor: grab;
+}
+.dbc.is-dragging .dbc-stage { cursor: grabbing; }
+
+.dbc-slide {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--cw);
+  margin-left: calc(var(--cw) / -2);
+  transform-origin: 50% 50%;
+  will-change: transform, filter, opacity;
+  backface-visibility: hidden;
+}
+.dbc-slide .featured-card,
+.dbc-slide .random-card { width: 100%; }
+.dbc-slide .image-41 { position: relative; overflow: hidden; }
+.dbc-slide img { -webkit-user-drag: none; }
+.dbc.is-dragging a { pointer-events: none; }
+
+.dbc-ui {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 24px;
+  font-family: PP Mori, sans-serif;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.dbc-count { margin: 0; min-width: 16em; text-align: center; display: flex; justify-content: center; gap: 12px; }
+.dbc-count [data-dbc-num] { opacity: .5; font-variant-numeric: tabular-nums; }
+.dbc-btn {
+  appearance: none;
+  background: none;
+  border: 1px solid currentColor;
+  color: inherit;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .2s, color .2s;
+}
+.dbc-btn:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+
+@media (max-width: 767px) {
+  .dbc { --cw: 64vw; }
+  .dbc-stage { height: calc(var(--cw) * 1.25 + 56px); perspective: 1000px; }
+  .dbc-count { min-width: 0; }
+}
