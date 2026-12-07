@@ -1,8 +1,20 @@
-/* Depth carousel for Selected Works (home page) */
+/* Depth carousel for Selected Works (home page). Scrolling the page moves it while it's pinned. */
 html, body { overflow-x: clip; }
+.page-wrapper { overflow: clip; } /* 'hidden' would stop the carousel staying pinned */
+
+.dbc-pin { position: relative; width: 100%; }
+.dbc-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 
 .dbc {
-  --cw: clamp(240px, 23vw, 400px);
+  --cw: clamp(260px, 26vw, 440px);
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
@@ -17,7 +29,7 @@ html, body { overflow-x: clip; }
 .dbc-stage {
   position: relative;
   height: calc(var(--cw) * 1.25 + 80px);
-  perspective: 1600px;
+  perspective: 1500px;
   perspective-origin: 50% 50%;
   cursor: grab;
 }
@@ -25,10 +37,9 @@ html, body { overflow-x: clip; }
 
 .dbc-slide {
   position: absolute;
-  top: 0;
+  top: 50%;
   left: 50%;
   width: var(--cw);
-  margin-left: calc(var(--cw) / -2);
   transform-origin: 50% 50%;
   will-change: transform, filter, opacity;
   backface-visibility: hidden;
@@ -41,35 +52,24 @@ html, body { overflow-x: clip; }
 
 .dbc-ui {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 24px;
-  margin-top: 24px;
+  gap: 6px;
+  margin-top: 20px;
   font-family: PP Mori, sans-serif;
   font-size: 12px;
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-.dbc-count { margin: 0; min-width: 16em; text-align: center; display: flex; justify-content: center; gap: 12px; }
-.dbc-count [data-dbc-num] { opacity: .5; font-variant-numeric: tabular-nums; }
-.dbc-btn {
-  appearance: none;
-  background: none;
-  border: 1px solid currentColor;
-  color: inherit;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  font: inherit;
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color .2s, color .2s;
-}
-.dbc-btn:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.dbc-count { margin: 0; display: flex; justify-content: center; gap: 12px; }
+.dbc-count [data-dbc-num], .dbc-hint { opacity: .5; font-variant-numeric: tabular-nums; }
+.dbc-hint { margin: 0; transition: opacity .4s; }
+.dbc.is-moved .dbc-hint { opacity: 0; }
 
 @media (max-width: 767px) {
-  .dbc { --cw: 64vw; }
-  .dbc-stage { height: calc(var(--cw) * 1.25 + 56px); perspective: 1000px; }
-  .dbc-count { min-width: 0; }
+  .dbc { --cw: 62vw; }
+  .dbc-stage { height: calc(var(--cw) * 1.25 + 56px); perspective: 900px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dbc-slide { will-change: auto; }
 }

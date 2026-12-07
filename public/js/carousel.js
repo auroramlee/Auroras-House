@@ -1,40 +1,52 @@
-/* Depth carousel for Selected Works: centre card in focus, neighbours turned, smaller and blurred.
-   Drag, trackpad/shift-wheel, arrow keys, buttons, or click a side card. Loops. */
+/* Depth carousel for Selected Works.
+   The section pins while you scroll: scrolling down moves through the cards, centre card in focus,
+   neighbours turned away (inner edge nearest), smaller and blurred further out.
+   Drag or swipe sideways also works; clicking a side card brings it to the centre. */
 (function () {
   var root = document.querySelector('[data-dbc]');
-  if (!root) return;
+  var pin = document.querySelector('[data-dbc-pin]');
+  if (!root || !pin) return;
   var stage = root.querySelector('.dbc-stage');
   var slides = [].slice.call(stage.children);
   var n = slides.length;
   var titleEl = root.querySelector('[data-dbc-title]');
   var numEl = root.querySelector('[data-dbc-num]');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var pos = 0, target = 0, raf = 0, active = -1, w = 300;
+  var pos = 0, target = 0, raf = 0, active = -1, w = 300, step = 280, pinTop = 0;
+  var down = false, dragged = false;
 
-  function wrap(d) { d = ((d % n) + n) % n; return d > n / 2 ? d - n : d; }
   function pad(x) { return (x < 10 ? '0' : '') + x; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
   function measure() {
     w = slides[0].offsetWidth || 300;
     var h = 0;
     slides.forEach(function (s) { h = Math.max(h, s.offsetHeight); });
-    stage.style.height = Math.ceil(h + 24) + 'px';
+    stage.style.height = Math.ceil(h + 40) + 'px';
+    step = clamp(innerHeight * 0.3, 180, 300);
+    pin.style.height = 'calc(100vh + ' + Math.round(step * (n - 1)) + 'px)';
+    pinTop = pin.getBoundingClientRect().top + scrollY;
   }
+
+  // Shape of the curve, by distance from the centre (in cards)
+  function xAt(a) { return a <= 1 ? 0.7 * a : 0.7 + 0.27 * (a - 1) - 0.018 * (a - 1) * (a - 1); }
+  function rotAt(a) { return a <= 1 ? 46 * a : Math.max(18, 46 + 6 * Math.min(a - 1, 1) - 11 * Math.max(a - 2, 0)); }
+  function scaleAt(a) { return Math.max(0.32, a <= 1 ? 1 - 0.3 * a : 0.7 - 0.08 * (a - 1)); }
 
   function layout() {
     slides.forEach(function (s, i) {
-      var d = wrap(i - pos), a = Math.abs(d), sg = d < 0 ? -1 : 1;
-      var x = sg * w * (1.02 * Math.min(a, 1) + 0.46 * Math.max(a - 1, 0));
-      var rot = -sg * Math.min(a, 1) * 28;
-      var z = -Math.min(a, 4) * 140;
-      var sc = 1 - Math.min(a, 4) * 0.08;
-      var blur = a < 0.02 ? 0 : Math.min(a, 4) * 3;
-      var op = a > 4.5 ? 0 : a > 3.5 ? 4.5 - a : 1;
-      s.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,' + z.toFixed(1) + 'px) rotateY(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
+      var d = i - pos, a = Math.abs(d), sg = d < 0 ? -1 : 1;
+      var x = sg * w * xAt(a);
+      var rot = sg * rotAt(a);
+      var z = -Math.min(a, 6) * 60;
+      var sc = scaleAt(a);
+      var blur = a < 0.02 ? 0 : Math.min(a, 5) * (a < 1 ? 1.5 : 1.8);
+      var op = a > 6.5 ? 0 : a > 5 ? (6.5 - a) / 1.5 : 1;
+      s.style.transform = 'translate(-50%,-50%) translate3d(' + x.toFixed(1) + 'px,0,' + z.toFixed(1) + 'px) rotateY(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
       s.style.filter = blur ? 'blur(' + blur.toFixed(1) + 'px)' : 'none';
       s.style.opacity = op.toFixed(2);
       s.style.zIndex = String(1000 - Math.round(a * 10));
-      s.style.visibility = a > 4.5 ? 'hidden' : 'visible';
+      s.style.visibility = a > 6.5 ? 'hidden' : 'visible';
       s.setAttribute('aria-hidden', a < 0.5 ? 'false' : 'true');
       var v = s.querySelector('video');
       if (v) {
@@ -42,7 +54,7 @@
         else if (!v.paused) v.pause();
       }
     });
-    var cur = ((Math.round(pos) % n) + n) % n;
+    var cur = clamp(Math.round(pos), 0, n - 1);
     if (cur !== active) {
       active = cur;
       slides.forEach(function (s, i) {
@@ -52,84 +64,92 @@
       if (titleEl) titleEl.textContent = slides[cur].getAttribute('data-title');
       if (numEl) numEl.textContent = pad(cur + 1) + ' / ' + pad(n);
     }
+    if (pos > 0.3) root.classList.add('is-moved');
   }
 
   function tick() {
     var diff = target - pos;
-    if (reduce || Math.abs(diff) < 0.001) { pos = target; raf = 0; layout(); return; }
-    pos += diff * 0.14;
+    if (reduce || Math.abs(diff) < 0.0015) { pos = target; raf = 0; layout(); return; }
+    pos += diff * 0.16;
     layout();
     raf = requestAnimationFrame(tick);
   }
-  function go(t) { target = t; if (!raf) raf = requestAnimationFrame(tick); }
-  function step(k) { go(Math.round(target) + k); }
+  function kick() { if (!raf) raf = requestAnimationFrame(tick); }
 
-  /* Drag */
-  var down = false, dragged = false, sx = 0, sp = 0, lx = 0, lt = 0, vel = 0;
+  /* Page scroll drives the carousel */
+  function fromScroll() { pinTop = pin.getBoundingClientRect().top + scrollY; target = clamp((scrollY - pinTop) / step, 0, n - 1); kick(); }
+  addEventListener('scroll', fromScroll, { passive: true });
+
+  /* Gentle snap to the nearest card once scrolling stops */
+  var snapTimer = 0, snapping = false;
+  function scrollToCard(i, smooth) {
+    var y = pinTop + clamp(i, 0, n - 1) * step;
+    snapping = true;
+    scrollTo({ top: y, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+    setTimeout(function () { snapping = false; }, 700);
+  }
+  addEventListener('scroll', function () {
+    if (snapping || down) return;
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(function () {
+      var raw = (scrollY - pinTop) / step;
+      if (raw <= 0 || raw >= n - 1) return;
+      var r = Math.round(raw);
+      if (Math.abs(raw - r) > 0.02) scrollToCard(r, true);
+    }, 180);
+  }, { passive: true });
+
+  /* Drag / swipe sideways: moves the page scroll, so everything stays in step */
+  var sx = 0, sy = 0, lx = 0, lt = 0, vel = 0;
   stage.addEventListener('pointerdown', function (e) {
     if (e.button !== 0) return;
-    down = true; dragged = false; sx = lx = e.clientX; sp = pos; lt = performance.now(); vel = 0;
+    down = true; dragged = false; sx = lx = e.clientX; sy = e.clientY; lt = performance.now(); vel = 0;
   });
-  window.addEventListener('pointermove', function (e) {
+  addEventListener('pointermove', function (e) {
     if (!down) return;
-    var dx = e.clientX - sx;
-    if (!dragged && Math.abs(dx) > 6) {
+    var dx = e.clientX - lx;
+    if (!dragged) {
+      if (Math.abs(e.clientX - sx) < 8) return;
+      if (Math.abs(e.clientY - sy) > Math.abs(e.clientX - sx)) { down = false; return; }
       dragged = true; root.classList.add('is-dragging');
-      try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     }
-    if (!dragged) return;
-    var now = performance.now(), dt = Math.max(now - lt, 1);
-    vel = (e.clientX - lx) / dt; lx = e.clientX; lt = now;
-    target = pos = sp - dx / (w * 0.92);
-    if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    layout();
+    var now = performance.now();
+    vel = dx / Math.max(now - lt, 1); lx = e.clientX; lt = now;
+    scrollTo(0, scrollY - dx / (w * 0.7) * step);
   });
   function up() {
     if (!down) return;
     down = false;
     if (dragged) {
       root.classList.remove('is-dragging');
-      go(Math.round(pos - vel * 180 / (w * 0.92)));
+      var raw = (scrollY - pinTop) / step - vel * 160 / (w * 0.7);
+      scrollToCard(Math.round(raw), true);
     }
   }
-  window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', up);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
 
-  /* Clicks: a side card comes to the front; only the front card opens its project */
+  /* Clicks: a side card comes to the centre; only the centre card opens its project */
   stage.addEventListener('click', function (e) {
     if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; return; }
     var s = e.target.closest('.dbc-slide');
     if (!s) return;
     var i = slides.indexOf(s);
-    if (i !== active) { e.preventDefault(); e.stopPropagation(); go(Math.round(target) + wrap(i - Math.round(target))); }
+    if (i !== active) { e.preventDefault(); e.stopPropagation(); scrollToCard(i, true); }
   }, true);
   stage.addEventListener('dragstart', function (e) { e.preventDefault(); });
 
-  /* Horizontal trackpad / shift+wheel */
-  var wheelTimer = 0;
-  stage.addEventListener('wheel', function (e) {
-    var dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
-    if (!dx) return;
-    e.preventDefault();
-    if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    target = pos = pos + dx / (w * 1.6);
-    layout();
-    clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(function () { go(Math.round(pos)); }, 120);
-  }, { passive: false });
-
-  /* Keys and buttons */
+  /* Keyboard */
   root.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); scrollToCard(active + 1, true); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); scrollToCard(active - 1, true); }
   });
-  var prev = root.querySelector('[data-dbc-prev]'), next = root.querySelector('[data-dbc-next]');
-  if (prev) prev.addEventListener('click', function () { step(-1); });
-  if (next) next.addEventListener('click', function () { step(1); });
 
   var rt = 0;
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(); layout(); }, 100); });
-  window.addEventListener('load', function () { measure(); layout(); });
+  addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(); fromScroll(); }, 100); });
+  addEventListener('load', function () { measure(); fromScroll(); pos = target; layout(); });
   measure();
+  fromScroll();
+  pos = target;
   layout();
 })();
