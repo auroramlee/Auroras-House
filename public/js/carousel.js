@@ -1,46 +1,80 @@
-/* Works carousel.
-   - Loops: the cards form an endless ring, so there are always projects either side of the centre.
-   - Scrolling the page turns the ring while the section is pinned (one full lap, ending where it began).
-   - Dragging/swiping, clicking a side card or the arrow keys turn it further, endlessly, either way.
+/* Works carousel (the Works page is one screen; the page itself never scrolls).
+   - Loops: the cards form an endless ring with projects either side of the centre.
+   - Mouse wheel / trackpad, swiping (any direction), dragging, clicking a side card or the arrow
+     keys turn the ring; it always settles on a card, easing with the site curve.
    - Cards flip open as they reach the centre (side-on -> 70 -> 35 -> 0deg), like the reference.
-   - Only cards near the centre play their video; the rest load and play as they arrive. */
+   - A soft click plays as each card passes the centre (after the first tap/click/key, as browsers
+     require); "Sound on/off" toggles it and is remembered.
+   - Only cards near the centre play their video. */
 (function () {
   var root = document.querySelector('[data-dbc]');
-  var pin = document.querySelector('[data-dbc-pin]');
-  if (!root || !pin) return;
+  if (!root) return;
   var stage = root.querySelector('.dbc-stage');
   var slides = [].slice.call(stage.children);
   var n = slides.length;
   var titleEl = root.querySelector('[data-dbc-title]');
   var numEl = root.querySelector('[data-dbc-num]');
+  var soundBtn = root.querySelector('[data-dbc-sound]');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var AM = window.AM;
 
-  var pos = 0;        // shown position (eases towards target)
-  var progress = 0;   // from page scroll, 0..n
-  var offset = 0;     // from drag / clicks / keys, unbounded
-  var raf = 0, active = -1, lastShown = 0, booted = false;
-  var w = 300, step = 280, pinTop = 0;
+  var pos = 0, offset = 0, raf = 0, active = -1, lastShown = 0, booted = false, w = 300;
   var down = false, dragged = false, offTween = null;
 
   function pad(x) { return (x < 10 ? '0' : '') + x; }
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function mod(i) { return ((i % n) + n) % n; }
   function wrap(d) { d = ((d % n) + n) % n; return d > n / 2 ? d - n : d; }
-  function target() { return progress + offset; }
 
   function measure() {
     w = slides[0].offsetWidth || 300;
     var h = 0;
     slides.forEach(function (s) { h = Math.max(h, s.offsetHeight); });
     stage.style.height = Math.ceil(h + 40) + 'px';
-    step = clamp(innerHeight * 0.3, 180, 300);
-    pin.style.height = 'calc(100vh + ' + Math.round(step * n) + 'px)';
-    pinTop = pin.getBoundingClientRect().top + scrollY;
   }
 
-  // Slot positions from the reference, in side-card widths (side cards are 2/3 of the centre card).
-  // Outer cards stop just short of fully side-on so every browser still draws them.
+  /* ---- Sound: a short, soft mechanical click made in the browser (no audio file) ---- */
+  var ctx = null, noise = null, soundOn = true, lastClick = 0;
+  try { soundOn = localStorage.getItem('am-sound') !== 'off'; } catch (e) {}
+  function setSoundUi() {
+    if (!soundBtn) return;
+    soundBtn.textContent = soundOn ? 'Sound on' : 'Sound off';
+    soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  }
+  setSoundUi();
+  function unlock() {
+    if (ctx || !soundOn) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    var len = Math.floor(ctx.sampleRate * 0.03);
+    noise = ctx.createBuffer(1, len, ctx.sampleRate);
+    var ch = noise.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { addEventListener(ev, unlock, { passive: true }); });
+  function click(strength) {
+    if (!soundOn || !ctx) return;
+    var now = performance.now();
+    if (now - lastClick < 45) return;
+    lastClick = now;
+    if (ctx.state === 'suspended') ctx.resume();
+    var t = ctx.currentTime, vol = 0.16 * (strength || 1);
+    var src = ctx.createBufferSource(); src.buffer = noise;
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200 + Math.random() * 500; bp.Q.value = 1.6;
+    var g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t);
+    var o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(1900, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.02);
+    var g2 = ctx.createGain(); g2.gain.setValueAtTime(vol * 0.35, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.025);
+    o.connect(g2); g2.connect(ctx.destination); o.start(t); o.stop(t + 0.03);
+  }
+  if (soundBtn) soundBtn.addEventListener('click', function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem('am-sound', soundOn ? 'on' : 'off'); } catch (e) {}
+    setSoundUi();
+    if (soundOn) { unlock(); click(); }
+  });
+
+  /* ---- Layout: slot positions from the reference, in side-card widths ---- */
   var XS = [0, 1.383, 2.347, 3.31], RS = [0, 35, 70, 86];
   function lerp(arr, a, tailStep) {
     if (a >= arr.length - 1) return arr[arr.length - 1] + (a - (arr.length - 1)) * tailStep;
@@ -80,71 +114,61 @@
       var dir = wrap(cur - lastShown) >= 0 ? 1 : -1; lastShown = cur;
       if (titleEl) { if (AM && booted) AM.morphText(titleEl, title, dir); else titleEl.textContent = title; }
       if (numEl) numEl.textContent = pad(cur + 1) + ' / ' + pad(n);
+      if (booted) click();
     }
     if (Math.abs(pos) > 0.3) root.classList.add('is-moved');
   }
 
   function tick() {
-    var t = target(), diff = t - pos;
-    if (reduce || Math.abs(diff) < 0.0015) { pos = t; raf = 0; layout(); return; }
-    pos += diff * 0.16;
+    var diff = offset - pos;
+    if (reduce || Math.abs(diff) < 0.0015) { pos = offset; raf = 0; layout(); return; }
+    pos += diff * 0.18;
     layout();
     raf = requestAnimationFrame(tick);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
 
-  // Turn the ring by changing the offset, eased with the site curve
-  function turnTo(newOffset) {
+  function turnTo(t) {
     if (offTween) offTween.stop = true;
-    var from = offset, d = newOffset - from;
-    if (!AM || reduce) { offset = newOffset; kick(); return; }
-    offTween = AM.tween(800, function (e) { offset = from + d * e; kick(); });
+    var from = offset, d = t - from;
+    if (!AM || reduce || Math.abs(d) < 0.001) { offset = t; kick(); return; }
+    offTween = AM.tween(Math.min(1100, 600 + Math.abs(d) * 120), function (e) { offset = from + d * e; kick(); });
   }
-  function turnBy(k) { turnTo(Math.round(target()) + k - progress); }
+  function turnBy(k) { turnTo(Math.round(offset) + k); }
 
-  /* Page scroll drives the ring */
-  function fromScroll() {
-    pinTop = pin.getBoundingClientRect().top + scrollY;
-    progress = clamp((scrollY - pinTop) / step, 0, n);
+  /* Wheel / trackpad (either direction) */
+  var wheelTimer = 0;
+  addEventListener('wheel', function (e) {
+    if (e.ctrlKey) return; // pinch-zoom
+    e.preventDefault();
+    var dx = e.deltaX, dy = e.deltaY;
+    var d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+    if (e.deltaMode === 1) d *= 32; else if (e.deltaMode === 2) d *= innerHeight;
+    if (offTween) offTween.stop = true;
+    offset += Math.max(-0.6, Math.min(0.6, d / 160));
     kick();
-  }
-  addEventListener('scroll', fromScroll, { passive: true });
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(function () { turnTo(Math.round(offset)); }, 140);
+  }, { passive: false });
 
-  /* Settle on the nearest card once scrolling stops */
-  var snapTimer = 0, snapEnd = 0, snapping = false;
-  addEventListener('scroll', function () {
-    if (snapping || down) return;
-    clearTimeout(snapTimer);
-    snapTimer = setTimeout(function () {
-      var raw = (scrollY - pinTop) / step;
-      if (raw <= 0 || raw >= n) return;
-      var r = Math.round(raw);
-      if (Math.abs(raw - r) > 0.02) {
-        snapping = true;
-        if (AM && !reduce) AM.scrollTo(pinTop + r * step, 800); else scrollTo(0, pinTop + r * step);
-        clearTimeout(snapEnd);
-        snapEnd = setTimeout(function () { snapping = false; }, 850);
-      }
-    }, 180);
-  }, { passive: true });
-
-  /* Drag / swipe sideways: turns the ring endlessly */
-  var sx = 0, sy = 0, lx = 0, lt = 0, vel = 0, startOff = 0;
-  stage.addEventListener('pointerdown', function (e) {
-    if (e.button !== 0) return;
-    down = true; dragged = false; sx = lx = e.clientX; sy = e.clientY; lt = performance.now(); vel = 0; startOff = offset;
+  /* Drag / swipe in any direction */
+  var sx = 0, sy = 0, lx = 0, ly = 0, lt = 0, vel = 0, startOff = 0, axis = '';
+  root.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || e.target.closest('.dbc-sound')) return;
+    down = true; dragged = false; axis = ''; sx = lx = e.clientX; sy = ly = e.clientY; lt = performance.now(); vel = 0; startOff = offset;
     if (offTween) offTween.stop = true;
   });
   addEventListener('pointermove', function (e) {
     if (!down) return;
+    var mx = e.clientX - sx, my = e.clientY - sy;
     if (!dragged) {
-      if (Math.abs(e.clientX - sx) < 8) return;
-      if (Math.abs(e.clientY - sy) > Math.abs(e.clientX - sx)) { down = false; return; }
-      dragged = true; root.classList.add('is-dragging');
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      dragged = true; axis = Math.abs(mx) >= Math.abs(my) ? 'x' : 'y'; root.classList.add('is-dragging');
     }
-    var now = performance.now();
-    vel = (e.clientX - lx) / Math.max(now - lt, 1); lx = e.clientX; lt = now;
-    offset = startOff - (e.clientX - sx) / (w * 0.92);
+    var now = performance.now(), dt = Math.max(now - lt, 1);
+    var mv = axis === 'x' ? e.clientX - lx : e.clientY - ly;
+    vel = mv / dt; lx = e.clientX; ly = e.clientY; lt = now;
+    offset = startOff - (axis === 'x' ? mx : my) / (w * 0.92);
     kick();
   });
   function up() {
@@ -152,8 +176,7 @@
     down = false;
     if (dragged) {
       root.classList.remove('is-dragging');
-      var flung = target() - vel * 160 / (w * 0.92);
-      turnTo(Math.round(flung) - progress);
+      turnTo(Math.round(offset - vel * 160 / (w * 0.92)));
     }
   }
   addEventListener('pointerup', up);
@@ -169,15 +192,16 @@
   }, true);
   stage.addEventListener('dragstart', function (e) { e.preventDefault(); });
 
-  /* Keyboard */
-  root.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowRight') { e.preventDefault(); turnBy(1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); turnBy(-1); }
+  /* Keyboard, anywhere on the page */
+  addEventListener('keydown', function (e) {
+    if (e.target.closest && e.target.closest('input,textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); turnBy(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); turnBy(-1); }
   });
 
   var rt = 0;
-  addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(); fromScroll(); }, 100); });
-  addEventListener('load', function () { measure(); fromScroll(); pos = target(); layout(); });
+  addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(); layout(); }, 100); });
+  addEventListener('load', function () { measure(); layout(); });
 
   // Used by motion.js when coming back from a project: show that project in the centre straight away
   window.AMCarousel = {
@@ -185,13 +209,11 @@
       for (var i = 0; i < n; i++) { var a = slides[i].querySelector('a[href]'); if (a && a.getAttribute('href') === path) return i; }
       return -1;
     },
-    jump: function (i) { measure(); fromScroll(); offset = i - Math.round(progress); pos = target(); layout(); },
+    jump: function (i) { measure(); offset = pos = i; layout(); },
     media: function (i) { return slides[i] && slides[i].querySelector('.image-41'); }
   };
 
   measure();
-  fromScroll();
-  pos = target();
   layout();
   booted = true;
 })();

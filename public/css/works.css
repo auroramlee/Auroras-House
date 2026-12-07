@@ -1,26 +1,30 @@
-/* Works page: depth carousel. Scrolling the page moves it while it's pinned. */
-html, body { overflow-x: clip; }
-.page-wrapper, .home-wrapper { overflow: clip; } /* "hidden" would stop the carousel staying pinned */
+/* Works page: one screen, no page scroll. Scrolling, swiping or dragging turns the carousel. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+.page-wrapper, .home-wrapper { overflow: clip; }
 
-.dbc-pin { position: relative; width: 100%; }
-.dbc-sticky {
-  position: sticky;
-  top: 0;
+.works-page {
   height: 100vh;
   height: 100svh;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  padding-top: clamp(84px, 12vh, 140px);
+  padding-bottom: 0;
+  box-sizing: border-box;
 }
+.works-page .section-header { flex: none; }
+.works-page .section-header .body-style { font-size: clamp(18px, 1.9vw, 30px); line-height: 1.15; max-width: 34em; }
+.works-page .top-three-cards { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 0; }
+.works-page .works-label { display: none; }
 
 .dbc {
-  --cw: clamp(260px, 28vw, 480px);
+  /* card size fits the screen height as well as the width */
+  --cw: min(28vw, 480px, calc((100svh - 330px) / 1.25));
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
   overflow: hidden;
   outline: none;
-  touch-action: pan-y;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -47,33 +51,32 @@ html, body { overflow-x: clip; }
 .dbc-slide .image-41 { position: relative; overflow: hidden; }
 .dbc-slide img { -webkit-user-drag: none; }
 .dbc.is-dragging a { pointer-events: none; }
+/* Safari hides cards turned (nearly) side-on if back faces are hidden; keep every card drawn */
+.dbc-slide, .dbc-slide * { -webkit-backface-visibility: visible !important; backface-visibility: visible !important; }
 
 .dbc-ui {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  margin-top: 20px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 12px;
   font-family: PP Mori, sans-serif;
   font-size: 12px;
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-.dbc-count { margin: 0; display: flex; justify-content: center; gap: 12px; }
+.dbc-count { margin: 0; display: flex; justify-content: center; gap: 12px; flex-basis: 100%; }
+.dbc-count [data-dbc-title] { display: inline-block; }
 .dbc-count [data-dbc-num], .dbc-hint { opacity: .5; font-variant-numeric: tabular-nums; }
 .dbc-hint { margin: 0; transition: opacity .4s; }
 .dbc.is-moved .dbc-hint { opacity: 0; }
-
-@media (max-width: 767px) {
-  .dbc { --cw: 62vw; }
-  .dbc-stage { height: calc(var(--cw) * 1.25 + 56px); }
+.dbc-sound {
+  appearance: none; background: none; border: 0; padding: 0;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+  opacity: .5; cursor: pointer; transition: opacity .2s;
 }
-@media (prefers-reduced-motion: reduce) {
-  .dbc-slide { will-change: auto; }
-}
-
-/* Works page: clear the fixed top bar */
-.works-page { padding-top: clamp(112px, 16vh, 180px); }
+.dbc-sound:hover { opacity: 1; }
 
 /* Soft blurred edges, as in the reference */
 .dbc::before, .dbc::after {
@@ -89,9 +92,9 @@ html, body { overflow-x: clip; }
 }
 .dbc::before { left: 0; -webkit-mask-image: linear-gradient(to right, #000, transparent); mask-image: linear-gradient(to right, #000, transparent); }
 .dbc::after { right: 0; -webkit-mask-image: linear-gradient(to left, #000, transparent); mask-image: linear-gradient(to left, #000, transparent); }
-@media (max-width: 767px) {
-  .dbc::before, .dbc::after { width: 15%; }
-}
 
-/* Safari hides cards turned (nearly) side-on if back faces are hidden; keep every card drawn */
-.dbc-slide, .dbc-slide * { -webkit-backface-visibility: visible !important; backface-visibility: visible !important; }
+@media (max-width: 767px) {
+  .dbc { --cw: min(62vw, calc((100svh - 300px) / 1.25)); }
+  .dbc::before, .dbc::after { width: 15%; }
+  .works-page { padding-top: 96px; }
+}
