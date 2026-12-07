@@ -1,0 +1,135 @@
+/* Aurora's House motion system.
+   One curve for every movement: outgoing velocity 99%, incoming 66% (After Effects influence),
+   i.e. cubic-bezier(.99, 0, .34, 1). Exposes window.AM for the other scripts:
+     AM.ease(t)              eased progress 0..1
+     AM.tween(ms, fn, done)  rAF tween using the curve
+     AM.scrollTo(y, ms)      eased window scroll
+     AM.flip(els, change)    FLIP: measure, change the DOM, then morph from old to new boxes
+   Also runs page-to-page morphs with cross-document View Transitions where the browser supports
+   them: the card you click grows into the project's hero image, and back again. */
+(function () {
+  var D = document.documentElement;
+  var X1 = .99, Y1 = 0, X2 = .34, Y2 = 1;
+  function bz(a, b, t) { var u = 1 - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; }
+  function ease(t) {
+    if (t <= 0) return 0; if (t >= 1) return 1;
+    var lo = 0, hi = 1, u = t;
+    for (var i = 0; i < 24; i++) { u = (lo + hi) / 2; if (bz(X1, X2, u) < t) lo = u; else hi = u; }
+    return bz(Y1, Y2, u);
+  }
+  var CSS = 'cubic-bezier(.99,0,.34,1)';
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function tween(ms, fn, done) {
+    var t0 = performance.now(), id = { stop: false };
+    if (reduce) ms = 1;
+    (function f(n) {
+      if (id.stop) return;
+      var p = Math.min(1, (n - t0) / ms);
+      fn(ease(p), p);
+      if (p < 1) requestAnimationFrame(f); else if (done) done();
+    })(t0);
+    return id;
+  }
+
+  var scrollT = null;
+  function scrollTo(y, ms) {
+    if (scrollT) scrollT.stop = true;
+    var s = window.scrollY, d = y - s;
+    if (Math.abs(d) < 1) return;
+    D.style.scrollBehavior = 'auto';
+    scrollT = tween(ms || Math.min(1600, Math.max(700, Math.abs(d) * .6)), function (e) { window.scrollTo(0, s + d * e); });
+    var cancel = function () { if (scrollT) scrollT.stop = true; off(); };
+    function off() { removeEventListener('wheel', cancel); removeEventListener('touchstart', cancel); }
+    addEventListener('wheel', cancel, { passive: true, once: true });
+    addEventListener('touchstart', cancel, { passive: true, once: true });
+  }
+
+  // FLIP: First (measure), Last (after change), Invert, Play
+  function flip(els, change, ms) {
+    els = [].slice.call(els).filter(Boolean);
+    var first = els.map(function (el) { return el.getBoundingClientRect(); });
+    change();
+    if (reduce || !Element.prototype.animate) return;
+    els.forEach(function (el, i) {
+      var a = first[i], b = el.getBoundingClientRect();
+      if (!b.width || !b.height) return;
+      var dx = a.left - b.left, dy = a.top - b.top, sx = a.width / b.width, sy = a.height / b.height;
+      if (Math.abs(dx) < .5 && Math.abs(dy) < .5 && Math.abs(sx - 1) < .01 && Math.abs(sy - 1) < .01) return;
+      el.animate([
+        { transformOrigin: '0 0', transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')' },
+        { transformOrigin: '0 0', transform: 'none' }
+      ], { duration: ms || 700, easing: CSS });
+    });
+  }
+
+  // Swap text by morphing: old slides out, new slides in, in the direction of travel
+  function morphText(el, text, dir) {
+    if (!el || el.textContent === text) return;
+    if (reduce || !el.animate) { el.textContent = text; return; }
+    var y = (dir < 0 ? -1 : 1) * 0.6;
+    el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(' + (-y) + 'em)', opacity: 0 }],
+      { duration: 260, easing: CSS }).onfinish = function () {
+      el.textContent = text;
+      el.animate([{ transform: 'translateY(' + y + 'em)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 320, easing: CSS });
+    };
+  }
+
+  // ---- Page-to-page morphs (cross-document View Transitions) ----
+  var vt = false;
+  try { vt = !reduce && 'PageRevealEvent' in window && window.CSS.supports('view-transition-name: a'); } catch (e) {}
+  var KEY = 'am-vt';
+  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
+
+  // Arriving through a morph: skip the red curtain loader so the page flows straight in
+  if (vt && ss(KEY)) {
+    D.classList.add('am-vt');
+    D.classList.remove('am-ld', 'am-hold');
+  }
+
+  function cardMedia(a) {
+    var card = a.closest('.featured-card,.mini-card,.random-card,.next-project,.project-card,[data-next-project]') || a;
+    return card.querySelector('.image-41,.mini-card-image,.next-project-image,img,video');
+  }
+
+  if (vt) {
+    // Leaving: name the clicked card's picture so it can grow into the next page's hero
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+      var u; try { u = new URL(a.href, location.href); } catch (_) { return; }
+      if (u.origin !== location.origin || u.pathname === location.pathname) return;
+      [].forEach.call(document.querySelectorAll('[style*="view-transition-name: am-hero"]'), function (el) { el.style.viewTransitionName = ''; });
+      var m = cardMedia(a);
+      if (m && m !== a) {
+        [].forEach.call(document.querySelectorAll('.hero-image'), function (h) { h.style.viewTransitionName = 'none'; });
+        m.style.viewTransitionName = 'am-hero';
+      }
+      ss(KEY, '1');
+      ss('am-from', location.pathname);
+    }, true);
+
+    addEventListener('pagereveal', function (e) {
+      if (!e.viewTransition) { D.classList.remove('am-vt'); ss(KEY, null); return; }
+      // Coming back to Works from a project: the project's hero shrinks back into its card
+      var from = ss('am-from');
+      if (from && location.pathname.replace(/\/$/, '') === '/works' && window.AMCarousel) {
+        var path = (document.referrer && new URL(document.referrer).pathname) || '';
+        var i = window.AMCarousel.indexOf(path);
+        if (i > -1) {
+          window.AMCarousel.jump(i);
+          var m = window.AMCarousel.media(i);
+          if (m) m.style.viewTransitionName = 'am-hero';
+        }
+      }
+      e.viewTransition.finished.finally(function () {
+        ss(KEY, null);
+        D.classList.remove('am-vt');
+        [].forEach.call(document.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
+      });
+    });
+  }
+
+  window.AM = { ease: ease, css: CSS, tween: tween, scrollTo: scrollTo, flip: flip, morphText: morphText, vt: vt, reduce: reduce };
+})();

@@ -1,6 +1,6 @@
 (function(){var H=document.documentElement,raf=0,cs=document.createElement('style');cs.textContent='[id]{scroll-margin-top:48px}';document.head.appendChild(cs);
 function X(u){return 3*(1-u)*(1-u)*u*.85+3*(1-u)*u*u*.15+u*u*u}function Y(u){return 3*(1-u)*u*u+u*u*u}
-function ez(t){var lo=0,hi=1,u=t;for(var i=0;i<22;i++){u=(lo+hi)/2;if(X(u)<t)lo=u;else hi=u}return Y(u)}
+function ez(t){if(window.AM)return AM.ease(t);var lo=0,hi=1,u=t;for(var i=0;i<22;i++){u=(lo+hi)/2;if(X(u)<t)lo=u;else hi=u}return Y(u)}
 function stop(){if(raf){cancelAnimationFrame(raf);raf=0}}
 function to(y){stop();var s=scrollY,d=y-s;if(Math.abs(d)<2)return;var dur=Math.min(2400,Math.max(1000,Math.abs(d)*.7)),t0=performance.now();H.style.scrollBehavior='auto';
 (function f(n){var t=Math.min(1,(n-t0)/dur);scrollTo(0,s+d*ez(t));raf=t<1?requestAnimationFrame(f):0})(t0);}

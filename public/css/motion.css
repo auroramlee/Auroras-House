@@ -1,0 +1,25 @@
+/* Aurora's House motion: one curve everywhere. Outgoing velocity 99%, incoming 66%. */
+:root { --am-ease: cubic-bezier(.99, 0, .34, 1); }
+*, *::before, *::after {
+  transition-timing-function: var(--am-ease) !important;
+  animation-timing-function: var(--am-ease) !important;
+}
+
+/* Page-to-page morphs (browsers with cross-document View Transitions) */
+@view-transition { navigation: auto; }
+.hero-image { view-transition-name: am-hero; }
+.top-bar { view-transition-name: am-top-bar; }
+.title-row { view-transition-name: am-title-top; }
+.title-row.bottom { view-transition-name: am-title-bottom; }
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: .9s;
+  animation-timing-function: var(--am-ease);
+}
+::view-transition-group(am-hero) { animation-duration: 1.1s; }
+::view-transition-old(am-hero),
+::view-transition-new(am-hero) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

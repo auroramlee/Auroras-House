@@ -13,7 +13,7 @@
   var numEl = root.querySelector('[data-dbc-num]');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var pos = 0, target = 0, raf = 0, active = -1, w = 300, step = 280, pinTop = 0;
-  var down = false, dragged = false;
+  var down = false, dragged = false, lastShown = 0, booted = false;
 
   function pad(x) { return (x < 10 ? '0' : '') + x; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -64,7 +64,8 @@
         s.classList.toggle('is-active', i === cur);
         [].forEach.call(s.querySelectorAll('a,[role=link]'), function (el) { el.tabIndex = i === cur ? 0 : -1; });
       });
-      if (titleEl) titleEl.textContent = slides[cur].getAttribute('data-title');
+      var dir = cur > lastShown ? 1 : -1; lastShown = cur;
+      if (titleEl) { if (window.AM && booted) AM.morphText(titleEl, slides[cur].getAttribute('data-title'), dir); else titleEl.textContent = slides[cur].getAttribute('data-title'); }
       if (numEl) numEl.textContent = pad(cur + 1) + ' / ' + pad(n);
     }
     if (pos > 0.3) root.classList.add('is-moved');
@@ -84,12 +85,14 @@
   addEventListener('scroll', fromScroll, { passive: true });
 
   /* Gentle snap to the nearest card once scrolling stops */
-  var snapTimer = 0, snapping = false;
+  var snapTimer = 0, snapEnd = 0, snapping = false;
   function scrollToCard(i, smooth) {
     var y = pinTop + clamp(i, 0, n - 1) * step;
     snapping = true;
-    scrollTo({ top: y, behavior: smooth && !reduce ? 'smooth' : 'auto' });
-    setTimeout(function () { snapping = false; }, 700);
+    if (smooth && !reduce && window.AM) AM.scrollTo(y, 900);
+    else scrollTo({ top: y, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+    clearTimeout(snapEnd);
+    snapEnd = setTimeout(function () { snapping = false; }, 950);
   }
   addEventListener('scroll', function () {
     if (snapping || down) return;
@@ -151,8 +154,17 @@
   var rt = 0;
   addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(); fromScroll(); }, 100); });
   addEventListener('load', function () { measure(); fromScroll(); pos = target; layout(); });
+  window.AMCarousel = {
+    indexOf: function (path) {
+      for (var i = 0; i < n; i++) { var a = slides[i].querySelector('a[href]'); if (a && a.getAttribute('href') === path) return i; }
+      return -1;
+    },
+    jump: function (i) { measure(); var y = pinTop + clamp(i, 0, n - 1) * step; scrollTo(0, y); fromScroll(); pos = target; layout(); },
+    media: function (i) { return slides[i] && slides[i].querySelector('.image-41'); }
+  };
   measure();
   fromScroll();
   pos = target;
   layout();
+  booted = true;
 })();
