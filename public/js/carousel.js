@@ -29,7 +29,7 @@
   }
 
   // Shape of the curve, by distance from the centre (in cards)
-  function xAt(a) { return a <= 1 ? 1.08 * a : 1.08 + 0.3 * (a - 1) - 0.014 * (a - 1) * (a - 1); }
+  function xAt(a) { return a <= 1 ? 0.84 * a : 0.84 + 0.3 * (a - 1) - 0.014 * (a - 1) * (a - 1); }
   function rotAt(a) { return a <= 1 ? 46 * a : Math.max(18, 46 + 6 * Math.min(a - 1, 1) - 11 * Math.max(a - 2, 0)); }
   function scaleAt(a) { return Math.max(0.32, a <= 1 ? 1 - 0.3 * a : 0.7 - 0.08 * (a - 1)); }
 
@@ -115,14 +115,14 @@
     }
     var now = performance.now();
     vel = dx / Math.max(now - lt, 1); lx = e.clientX; lt = now;
-    scrollTo(0, scrollY - dx / (w * 1.08) * step);
+    scrollTo(0, scrollY - dx / (w * 0.84) * step);
   });
   function up() {
     if (!down) return;
     down = false;
     if (dragged) {
       root.classList.remove('is-dragging');
-      var raw = (scrollY - pinTop) / step - vel * 160 / (w * 1.08);
+      var raw = (scrollY - pinTop) / step - vel * 160 / (w * 0.84);
       scrollToCard(Math.round(raw), true);
     }
   }
