@@ -14,7 +14,7 @@ html, body { overflow-x: clip; }
 }
 
 .dbc {
-  --cw: clamp(260px, 26vw, 440px);
+  --cw: clamp(260px, 28vw, 480px);
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
@@ -29,7 +29,6 @@ html, body { overflow-x: clip; }
 .dbc-stage {
   position: relative;
   height: calc(var(--cw) * 1.25 + 80px);
-  perspective: 1500px;
   perspective-origin: 50% 50%;
   cursor: grab;
 }
@@ -41,7 +40,7 @@ html, body { overflow-x: clip; }
   left: 50%;
   width: var(--cw);
   transform-origin: 50% 50%;
-  will-change: transform, filter, opacity;
+  will-change: transform;
   backface-visibility: hidden;
 }
 .dbc-slide .featured-card,
@@ -68,7 +67,7 @@ html, body { overflow-x: clip; }
 
 @media (max-width: 767px) {
   .dbc { --cw: 62vw; }
-  .dbc-stage { height: calc(var(--cw) * 1.25 + 56px); perspective: 900px; }
+  .dbc-stage { height: calc(var(--cw) * 1.25 + 56px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .dbc-slide { will-change: auto; }
@@ -76,3 +75,18 @@ html, body { overflow-x: clip; }
 
 /* Works page: clear the fixed top bar */
 .works-page { padding-top: clamp(112px, 16vh, 180px); }
+
+/* Soft blurred edges, as in the reference */
+.dbc::before, .dbc::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 25%;
+  z-index: 2000;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(25px);
+  backdrop-filter: blur(25px);
+}
+.dbc::before { left: 0; -webkit-mask-image: linear-gradient(to right, #000, transparent); mask-image: linear-gradient(to right, #000, transparent); }
+.dbc::after { right: 0; -webkit-mask-image: linear-gradient(to left, #000, transparent); mask-image: linear-gradient(to left, #000, transparent); }

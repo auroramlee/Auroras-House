@@ -1,6 +1,6 @@
 /* Depth carousel for Selected Works.
    The section pins while you scroll: scrolling down moves through the cards, centre card in focus,
-   neighbours turned away (inner edge nearest), smaller and blurred further out.
+   cards flip open as they reach the centre; the screen edges are softly blurred.
    Drag or swipe sideways also works; clicking a side card brings it to the centre. */
 (function () {
   var root = document.querySelector('[data-dbc]');
@@ -28,25 +28,28 @@
     pinTop = pin.getBoundingClientRect().top + scrollY;
   }
 
-  // Shape of the curve, by distance from the centre (in cards)
-  function xAt(a) { return a <= 1 ? 0.84 * a : 0.84 + 0.3 * (a - 1) - 0.014 * (a - 1) * (a - 1); }
-  function rotAt(a) { return a <= 1 ? 46 * a : Math.max(18, 46 + 6 * Math.min(a - 1, 1) - 11 * Math.max(a - 2, 0)); }
-  function scaleAt(a) { return Math.max(0.32, a <= 1 ? 1 - 0.3 * a : 0.7 - 0.08 * (a - 1)); }
+  // Slot positions taken from the reference: side cards are 2/3 the size of the centre card and
+  // flip open as they arrive: 90deg (side-on) beyond 3 slots, then 70, 35, 0 in the centre.
+  var XS = [0, 1.383, 2.347, 3.31], RS = [0, 35, 70, 90];
+  function lerp(arr, a, tailStep) {
+    if (a >= arr.length - 1) return arr[arr.length - 1] + (a - (arr.length - 1)) * tailStep;
+    var i = Math.floor(a), f = a - i;
+    return arr[i] + (arr[i + 1] - arr[i]) * f;
+  }
 
   function layout() {
+    var ws = w * 2 / 3;
+    stage.style.perspective = Math.round(ws * 1.833) + 'px';
     slides.forEach(function (s, i) {
       var d = i - pos, a = Math.abs(d), sg = d < 0 ? -1 : 1;
-      var x = sg * w * xAt(a);
-      var rot = sg * rotAt(a);
-      var z = -Math.min(a, 6) * 60;
-      var sc = scaleAt(a);
-      var blur = a < 0.02 ? 0 : Math.min(a, 5) * (a < 1 ? 1.5 : 1.8);
-      var op = a > 6.5 ? 0 : a > 5 ? (6.5 - a) / 1.5 : 1;
+      var x = sg * lerp(XS, a, 0.963) * ws;
+      var z = -0.667 * a * ws;
+      var rot = sg * lerp(RS, a, 0);
+      var sc = a >= 1 ? 2 / 3 : 1 - a / 3;
+      var hide = a > 9;
       s.style.transform = 'translate(-50%,-50%) translate3d(' + x.toFixed(1) + 'px,0,' + z.toFixed(1) + 'px) rotateY(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
-      s.style.filter = blur ? 'blur(' + blur.toFixed(1) + 'px)' : 'none';
-      s.style.opacity = op.toFixed(2);
       s.style.zIndex = String(1000 - Math.round(a * 10));
-      s.style.visibility = a > 6.5 ? 'hidden' : 'visible';
+      s.style.visibility = hide ? 'hidden' : 'visible';
       s.setAttribute('aria-hidden', a < 0.5 ? 'false' : 'true');
       var v = s.querySelector('video');
       if (v) {
@@ -115,14 +118,14 @@
     }
     var now = performance.now();
     vel = dx / Math.max(now - lt, 1); lx = e.clientX; lt = now;
-    scrollTo(0, scrollY - dx / (w * 0.84) * step);
+    scrollTo(0, scrollY - dx / (w * 0.92) * step);
   });
   function up() {
     if (!down) return;
     down = false;
     if (dragged) {
       root.classList.remove('is-dragging');
-      var raw = (scrollY - pinTop) / step - vel * 160 / (w * 0.84);
+      var raw = (scrollY - pinTop) / step - vel * 160 / (w * 0.92);
       scrollToCard(Math.round(raw), true);
     }
   }
