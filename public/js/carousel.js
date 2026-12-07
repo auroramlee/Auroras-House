@@ -75,7 +75,7 @@
   });
 
   /* ---- Layout: slot positions from the reference, in side-card widths ---- */
-  var XS = [0, 1.383, 2.347, 3.31], RS = [0, 35, 70, 86];
+  var XS = [0, 1.383, 2.347, 3.31], RS = [0, 35, 70, 86]; // past slot 3: +1.1 per card
   function lerp(arr, a, tailStep) {
     if (a >= arr.length - 1) return arr[arr.length - 1] + (a - (arr.length - 1)) * tailStep;
     var i = Math.floor(a), f = a - i;
@@ -87,13 +87,13 @@
     stage.style.perspective = Math.round(ws * 1.833) + 'px';
     slides.forEach(function (s, i) {
       var d = wrap(i - pos), a = Math.abs(d), sg = d < 0 ? -1 : 1;
-      var x = sg * lerp(XS, a, 0.963) * ws;
-      var z = -0.667 * a * ws;
+      var x = sg * lerp(XS, a, 1.1) * ws;
+      var z = -0.667 * Math.min(a, 3) * ws; // beyond 3 slots cards stop receding and slide off-screen
       var rot = sg * lerp(RS, a, 0);
       var sc = a >= 1 ? 2 / 3 : 1 - a / 3;
       s.style.transform = 'translate(-50%,-50%) translate3d(' + x.toFixed(1) + 'px,0,' + z.toFixed(1) + 'px) rotateY(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
       s.style.zIndex = String(1000 - Math.round(a * 10));
-      s.style.visibility = a > 8.5 ? 'hidden' : 'visible';
+      s.style.visibility = a > 9.6 ? 'hidden' : 'visible'; // only the card wrapping round the back, far off-screen
       s.setAttribute('aria-hidden', a < 0.5 ? 'false' : 'true');
       var v = s.querySelector('video');
       if (v) {

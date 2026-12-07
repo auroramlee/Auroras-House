@@ -78,23 +78,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 }
 .dbc-sound:hover { opacity: 1; }
 
-/* Soft blurred edges, as in the reference */
-.dbc::before, .dbc::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 25%;
-  z-index: 2000;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(25px);
-  backdrop-filter: blur(25px);
-}
-.dbc::before { left: 0; -webkit-mask-image: linear-gradient(to right, #000, transparent); mask-image: linear-gradient(to right, #000, transparent); }
-.dbc::after { right: 0; -webkit-mask-image: linear-gradient(to left, #000, transparent); mask-image: linear-gradient(to left, #000, transparent); }
-
 @media (max-width: 767px) {
   .dbc { --cw: min(62vw, calc((100svh - 300px) / 1.25)); }
-  .dbc::before, .dbc::after { width: 15%; }
   .works-page { padding-top: 96px; }
 }
