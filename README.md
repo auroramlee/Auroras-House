@@ -9,4 +9,5 @@ Moved off Webflow in December 2026: `tools/mirror.py` copied the published Webfl
 - Pages: `public/<page>.html`, served without `.html` (`/mars`, `/oca` …)
 - Images and videos: `public/assets/`
 - Styles: `public/css/`; scripts: `public/js/`; fonts (PP Mori): `public/fonts/`
+- Drafts: `drafts/` isn't published. Nokia waits there; to launch it, move `drafts/nokia.html` into `public/` and point the Nokia links at `/nokia`.
 - Adobe Fonts kit `wzm6vjt` still loads from Adobe: the site's domain must be on the kit's allowed list.
