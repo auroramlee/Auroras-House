@@ -1,6 +1,6 @@
 /* Depth carousel for Selected Works (home page). Scrolling the page moves it while it's pinned. */
 html, body { overflow-x: clip; }
-.page-wrapper { overflow: clip; } /* 'hidden' would stop the carousel staying pinned */
+.page-wrapper, .home-wrapper { overflow: clip; } /* "hidden" would stop the carousel staying pinned */
 
 .dbc-pin { position: relative; width: 100%; }
 .dbc-sticky {
