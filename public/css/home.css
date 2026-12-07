@@ -30,15 +30,15 @@
 .works-cta:hover { color: var(--_colours---red--100); }
 .works-cta:hover .works-cta-arrow { transform: translateX(12px); }
 
-/* (04) Working hours: light version */
-.working-hours { background-color: var(--_colours---grey--100); }
+/* (04) Working hours: on Yellow 200, like About and the footer */
+.working-hours { background-color: var(--_colours---yellow--200); }
 .working-hours .hours-copy,
 .working-hours .hours-city { color: var(--_colours---grey--900); }
 .working-hours .hours-label,
 .working-hours .hours-key { color: var(--_colours---grey--700); }
-.working-hours .hour-ticks-3 { background-color: var(--_colours---grey--200) !important; }
-.working-hours .uk-3.hot .hour-ticks-3 { background-color: var(--_colours---grey--300) !important; }
-.working-hours .work-block { background-color: var(--_colours---yellow--500); opacity: .75; }
-.working-hours .uk-3.hot .work-block { background-color: var(--_colours---yellow--600); opacity: 1; }
-.working-hours .key-swatch-hours { background-color: var(--_colours---yellow--500); }
+.working-hours .hour-ticks-3 { background-color: var(--_colours---yellow--400) !important; }
+.working-hours .uk-3.hot .hour-ticks-3 { background-color: var(--_colours---yellow--500) !important; }
+.working-hours .work-block { background-color: var(--_colours---yellow--600); opacity: .7; filter: none; }
+.working-hours .uk-3.hot .work-block { background-color: var(--_colours---yellow--600); opacity: 1; filter: none; }
+.working-hours .key-swatch-hours { background-color: var(--_colours---yellow--600); }
 .hrs-tip { color: var(--_colours---grey--900) !important; }
