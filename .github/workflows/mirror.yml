@@ -1,7 +1,5 @@
 name: Mirror Webflow site
 on:
-  push:
-    paths: ['tools/mirror.py', '.github/workflows/mirror.yml']
   workflow_dispatch:
 permissions:
   contents: write

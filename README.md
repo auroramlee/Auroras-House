@@ -1,0 +1,12 @@
+# Aurora's House
+
+Portfolio site of Aurora Moruzzi-Lee, geometric brand identity designer, London.
+
+A static site in `public/`, deployed by Vercel on every push to `main`.
+Moved off Webflow in December 2026: `tools/mirror.py` copied the published Webflow site,
+`tools/build.py` turned that copy into `public/` (all images, videos, fonts and scripts are self-hosted).
+
+- Pages: `public/<page>.html`, served without `.html` (`/mars`, `/oca` …)
+- Images and videos: `public/assets/`
+- Styles: `public/css/`; scripts: `public/js/`; fonts (PP Mori): `public/fonts/`
+- Adobe Fonts kit `wzm6vjt` still loads from Adobe: the site's domain must be on the kit's allowed list.
