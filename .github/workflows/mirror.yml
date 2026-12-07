@@ -1,0 +1,19 @@
+name: Mirror Webflow site
+on:
+  push:
+    paths: ['tools/mirror.py', '.github/workflows/mirror.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/mirror.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add webflow-mirror
+          git commit -m "Mirror published Webflow site into webflow-mirror/" || echo "nothing to commit"
+          git push
