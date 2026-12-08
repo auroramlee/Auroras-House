@@ -370,6 +370,7 @@ try {
     split(el);
     chars(el).forEach(function (s, i) {
       s.getAnimations().forEach(function (a) { a.cancel(); });
+      s.style.removeProperty('color');
       s.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(-360deg)' }],
         { duration: 520, delay: i * 22, easing: window.AM ? AM.css : 'ease' });
     });
@@ -418,8 +419,34 @@ try {
     if (el.classList.contains('am-menu-link') && !el.closest('.is-open')) return null;
     return el;
   }
+  // The colour turns over with the letters: each letter is held at the colour it shows now, the word
+  // changes colour underneath, and each letter picks the new colour up as it flips past edge-on, one
+  // after another, as if the colour were printed on its back. Leaving plays the same thing back.
+  function flipColour(el, change) {
+    var cs = chars(el);
+    cs.forEach(function (c) {
+      c.getAnimations().forEach(function (a) { a.cancel(); });
+      c.style.setProperty('color', getComputedStyle(c).color, 'important');
+    });
+    change();
+    if (reduce) { cs.forEach(function (c) { c.style.removeProperty('color'); }); return; }
+    cs.forEach(function (c, i) {
+      var half = c.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(90deg)' }],
+        { duration: 150, delay: i * 28, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
+      half.onfinish = function () {
+        c.style.removeProperty('color');
+        half.cancel();
+        c.animate([{ transform: 'rotateX(-90deg)' }, { transform: 'rotateX(0deg)' }], { duration: 230, easing: 'cubic-bezier(0,0,.34,1)' });
+      };
+    });
+  }
   var current = null;
-  function leave() { if (current) { current.classList.remove('lh-red', 'lh-white'); current = null; } }
+  function leave() {
+    if (!current) return;
+    var el = current; current = null;
+    split(el);
+    flipColour(el, function () { el.classList.remove('lh-red', 'lh-white'); });
+  }
   function init() {
     // pre-split the words that animate before anyone points at them (menus, the toggle)
     [].forEach.call(d.querySelectorAll('.am-menu-link, .fc-toggle button'), split);
@@ -432,9 +459,12 @@ try {
       leave();
       if (!el) return;
       current = el;
-      // the corner title's colour comes from its row (so its menu can colour itself around it)
-      if (!el.closest('.title-row') || el.closest('.am-menu')) el.classList.add(onRed(el) ? 'lh-white' : 'lh-red');
-      spin(el);
+      split(el);
+      var white = onRed(el);
+      flipColour(el, function () {
+        // the corner title's colour comes from its row (so its menu can colour itself around it)
+        if (!el.closest('.title-row') || el.closest('.am-menu')) el.classList.add(white ? 'lh-white' : 'lh-red');
+      });
     }, { passive: true });
     d.addEventListener('mouseleave', leave);
     addEventListener('scroll', function () { if (current && !current.matches(':hover')) leave(); }, { passive: true });
