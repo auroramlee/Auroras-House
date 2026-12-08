@@ -65,7 +65,7 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 .top-bar .nav-info > * { flex: 0 0 auto !important; width: auto !important; max-width: none !important; }
 .top-bar .nav-name-link, .top-bar .nav-time, .top-bar .nav-time-link { pointer-events: none; cursor: default; }
 
-/* 3. Corner menu: hover/tap a corner title and the other pages drop out (js: nav) -------------- */
+/* 3. Corner menu: hover/tap a corner title and the other pages flip in below it (js: nav) ------ */
 .title-row { cursor: pointer; outline: none; }
 .title-row.is-open, .title-row.is-closing { overflow: visible !important; }
 .am-menu {
@@ -108,11 +108,13 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 .title-row.on-dark:has(.am-menu-link:hover) > .title-style { color: var(--_colours---grey--100) !important; }
 /* (:not(#_) only lifts this above the black rules, so the page you point at always wins) */
 .title-row .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---red--100) !important; }
+.title-row.lh-white .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---grey--100) !important; }  /* on red pages */
 /* Changing page: only the page you picked is red while the list turns, then it settles to the
    title colour; nothing else turns red on the way (even if the pointer is over it) */
 .title-row.is-switching:not(.on-dark) .title-style:not(#_) { color: var(--_colours---grey--900) !important; }
 .title-row.is-switching.on-dark .title-style:not(#_) { color: var(--_colours---grey--100) !important; }
 .title-row.is-switching .am-menu-link.is-chosen:not(.is-settled):not(#_) { color: var(--_colours---red--100) !important; }
+.title-row.is-switching.lh-white .am-menu-link.is-chosen:not(.is-settled):not(#_) { color: var(--_colours---grey--100) !important; }
 .title-row.is-switching .title-style { transition: color .25s var(--am-ease); }
 
 /* 4. Works carousel: the home page is one screen; scrolling moves the pictures (js: carousel) --- */
@@ -176,12 +178,12 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   font: 600 11px/130% "PP Mori", sans-serif;
   letter-spacing: .06em;
   text-transform: uppercase;
-  color: var(--_colours---grey--700);
+  color: var(--_colours---grey--900);
   cursor: pointer;
   transition: color .35s;
 }
 .fc-toggle button[aria-selected="true"] { color: var(--_colours---grey--100); }
-.fc-toggle button:not([aria-selected="true"]):hover { color: var(--_colours---grey--900); }
+.fc-toggle button:not([aria-selected="true"]):hover { color: var(--_colours---red--100); }
 /* the row of pictures */
 .fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25 + 72px); overflow: clip; cursor: grab; }
 /* while the cards flip, nothing is cut off at the top or bottom (the sides still are) */
@@ -251,22 +253,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .project-hero > .hero-video { position: relative; overflow: hidden; }
 .am-hero-probe { position: fixed; inset: var(--hero-y) var(--hero-x); visibility: hidden; pointer-events: none; }
 
-/* 5. Contact page and working hours (on Yellow 200, like About and the footer) ----------------- */
-.contact-big { display: flex; flex-direction: column; align-items: flex-start; gap: .15em; }
-.contact-email { color: inherit; text-decoration: none; overflow-wrap: anywhere; transition: color .3s; }
-.contact-email:hover { color: var(--_colours---grey--100); }
-.contact-social { opacity: .55; }
-.working-hours { background-color: var(--_colours---yellow--200); }
-.working-hours .hours-copy, .working-hours .hours-city { color: var(--_colours---grey--900); }
-.working-hours .hours-label, .working-hours .hours-key { color: var(--_colours---grey--700); }
-.working-hours .hour-ticks-3 { background-color: var(--_colours---yellow--400) !important; }
-.working-hours .uk-3.hot .hour-ticks-3 { background-color: var(--_colours---yellow--500) !important; }
-.working-hours .work-block, .working-hours .key-swatch-hours { background-color: var(--_colours---yellow--600); }
-.working-hours .work-block { opacity: .7; filter: none; }
-.working-hours .uk-3.hot .work-block { opacity: 1; }
-.hrs-tip { color: var(--_colours---grey--900) !important; }
-
-/* 6. About and Contact: each is one screen, no scrolling ------------------------------------- */
+/* 5. About and Contact: each is one screen, no scrolling ------------------------------------- */
 @media (min-width: 768px) {
   html.page-screen, html.page-screen body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 }
@@ -321,7 +308,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .screen-contact .screen-side { padding-top: .3em; }
 /* email and Instagram as body copy at the top, the paragraph at the bottom; the clock on the right */
 .contact-text { grid-column: 2 / 4; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
-.screen-contact .contact-social { opacity: 1; }
+.contact-email { color: inherit; text-decoration: none; overflow-wrap: anywhere; transition: color .3s var(--am-ease); }
 .tz-wrap { grid-column: 4 / 7; display: flex; align-items: center; justify-content: flex-end; min-height: 0; }
 
 /* The time: a square clock face. Each place sits on the edge of the square where its local time
