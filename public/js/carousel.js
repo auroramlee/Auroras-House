@@ -184,18 +184,47 @@
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
   // and the other set's cards are on their backs
   var flipping = false;
+  // Sideways motion blur for the flip: an SVG blur that only smears along x (CSS blur smears every way)
+  var MB = [0, 2, 5, 9];
+  (function () {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    var defs = document.createElementNS(ns, 'defs');
+    MB.forEach(function (d, k) {
+      if (!k) return;
+      var f = document.createElementNS(ns, 'filter'); f.id = 'am-mb' + k;
+      f.setAttribute('x', '-20%'); f.setAttribute('width', '140%');
+      var g = document.createElementNS(ns, 'feGaussianBlur'); g.setAttribute('in', 'SourceGraphic'); g.setAttribute('stdDeviation', d + ' 0');
+      f.appendChild(g); defs.appendChild(f);
+    });
+    svg.appendChild(defs); document.body.appendChild(svg);
+  })();
+  // keyframes for a quarter turn; the blur builds up as the card turns edge-on (fastest) and clears as it settles
+  function quarter(tf, base, from, to, inward) {
+    var steps = [0, 1, 2, 3], kf = [];
+    steps.forEach(function (k) {
+      var p = k / 3, ang = from + (to - from) * p;
+      var level = Math.round((inward ? 1 - p : p) * 3);
+      kf.push({ offset: p, transform: tf + ' perspective(2400px) rotateY(' + ang + 'deg)', filter: (base === 'none' ? '' : base + ' ') + (level ? 'url(#am-mb' + level + ')' : 'blur(0px)') });
+    });
+    return kf;
+  }
+  // Switching between Case studies and Archive: the cards flip over, from the middle outwards.
+  // Speeding into the turn and out of it, so no time is spent with the cards edge-on.
   function show(name) {
     if (flipping || (set && set.getAttribute('data-fc-set') === name)) return;
-    var F = reduce || !AM ? 1 : 380, ease = AM ? AM.css : 'ease';
+    var F = reduce || !AM ? 1 : 260;
+    var IN = 'cubic-bezier(.66,0,1,1)', OUT = 'cubic-bezier(0,0,.34,1)';
     function seen() { return slides.filter(function (s) { return s.style.visibility !== 'hidden'; }); }
-    function stagger(s) { return reduce ? 0 : Math.min(4, Math.abs(wrap(slides.indexOf(s) - pos))) * 45; }
+    function stagger(s) { return reduce ? 0 : Math.min(4, Math.abs(wrap(slides.indexOf(s) - pos))) * 30; }
     flipping = true;
+    root.classList.add('is-flipping');
     var out = seen(), left = out.length;
     if (!left) swap();
     out.forEach(function (s) {
-      var tf = s.style.transform;
-      var an = s.animate([{ transform: tf + ' perspective(1400px) rotateY(0deg)' }, { transform: tf + ' perspective(1400px) rotateY(90deg)' }],
-        { duration: F, delay: stagger(s), easing: ease, fill: 'forwards' });
+      var an = s.animate(quarter(s.style.transform, s.style.filter || 'none', 0, 90, false),
+        { duration: F, delay: stagger(s), easing: IN, fill: 'forwards' });
       an.onfinish = function () { if (--left === 0) { out.forEach(function (o) { o.getAnimations().forEach(function (x) { x.cancel(); }); }); swap(); } };
     });
     function swap() {
@@ -203,11 +232,11 @@
       offset = pos = 0; active = -1; lastShown = 0;
       measure(); layout();
       var back = seen(), n2 = back.length;
-      if (!n2) { flipping = false; return; }
+      function done() { flipping = false; root.classList.remove('is-flipping'); }
+      if (!n2) return done();
       back.forEach(function (s) {
-        var tf = s.style.transform;
-        s.animate([{ transform: tf + ' perspective(1400px) rotateY(-90deg)' }, { transform: tf + ' perspective(1400px) rotateY(0deg)' }],
-          { duration: F, delay: stagger(s), easing: ease, fill: 'backwards' }).onfinish = function () { if (--n2 === 0) flipping = false; };
+        s.animate(quarter(s.style.transform, s.style.filter || 'none', -90, 0, true),
+          { duration: F * 1.4, delay: stagger(s), easing: OUT, fill: 'backwards' }).onfinish = function () { if (--n2 === 0) done(); };
       });
     }
   }

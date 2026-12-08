@@ -156,6 +156,8 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .fc-toggle button:not([aria-selected="true"]):hover { color: var(--_colours---grey--900); }
 /* the row of pictures */
 .fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25 + 72px); overflow: clip; cursor: grab; }
+/* while the cards flip, nothing is cut off at the top or bottom (the sides still are) */
+.fc.is-flipping .fc-stage { overflow-x: clip; overflow-y: visible; }
 .fc.is-dragging .fc-stage { cursor: grabbing; }
 .fc.is-dragging .fc-slide { pointer-events: none; }
 .fc-set { position: absolute; inset: 0; }
