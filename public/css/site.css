@@ -46,7 +46,7 @@
 
 /* 3. Corner menu: hover/tap a corner title and the other pages drop out (js: nav) -------------- */
 .title-row { cursor: pointer; outline: none; }
-.title-row.is-open { overflow: visible !important; }
+.title-row.is-open, .title-row.is-closing { overflow: visible !important; }
 .am-menu {
   position: absolute;
   top: 100%;
@@ -63,16 +63,21 @@
   white-space: nowrap;
   opacity: 0;
   transform: translateY(-60%);
-  clip-path: inset(0 0 100% 0);
-  transition: transform .55s, clip-path .55s, opacity .35s, color .25s;
-  transition-delay: calc(var(--i, 0) * 60ms);
+  clip-path: inset(0 -40% 100% 0);
+  transition: transform .5s var(--am-ease), clip-path .5s var(--am-ease), opacity .4s var(--am-ease), color .25s var(--am-ease);
+  /* closing: the lowest page tucks away first, back up into the title */
+  transition-delay: calc(var(--r, 0) * 50ms);
 }
 .title-row.is-open .am-menu { pointer-events: auto; }
-.title-row.is-open .am-menu-link { opacity: 1; transform: none; clip-path: inset(-20% -40% -20% 0); transition-delay: 0s; }
-/* the page you point at turns red (rules below) */
+.title-row.is-open .am-menu-link { opacity: 1; transform: none; clip-path: inset(-20% -40% -20% 0); transition-delay: calc(var(--i, 0) * 50ms), calc(var(--i, 0) * 50ms), calc(var(--i, 0) * 50ms), 0s; }
+.title-row > .title-style { transition: color .25s var(--am-ease); }
+/* Colours: the page you point at turns red and everything else in the menu stays black (white on
+   dark backgrounds), including the current page's title. Pointing at the title itself turns it red. */
 .title-row.lh-red:not(.on-dark) .am-menu-link,
-.title-row.lh-white:not(.on-dark) .am-menu-link { color: var(--_colours---grey--900) !important; }
-.title-row.on-dark .am-menu-link { color: var(--_colours---grey--100) !important; }
+.title-row.lh-white:not(.on-dark) .am-menu-link,
+.title-row:not(.on-dark):has(.am-menu-link:hover) > .title-style { color: var(--_colours---grey--900) !important; }
+.title-row.on-dark .am-menu-link,
+.title-row.on-dark:has(.am-menu-link:hover) > .title-style { color: var(--_colours---grey--100) !important; }
 .title-row .am-menu-link:hover,
 .title-row .am-menu-link:focus-visible { color: var(--_colours---red--100) !important; }
 
@@ -115,6 +120,8 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
   border-radius: 999px;
   background: var(--_colours---grey--200);
 }
+html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
+
 .fc-toggle-pill {
   position: absolute;
   top: 3px;

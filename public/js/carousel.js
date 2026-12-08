@@ -44,7 +44,12 @@
     placePill();
     // the toggle sits on the same line as the corner title
     var p = document.querySelector('.title-row:not(.bottom) > .title-style');
-    if (p && toggleEl) { var r = p.getBoundingClientRect(); if (r.height) toggleEl.style.top = Math.round(r.top + r.height / 2 - toggleEl.offsetHeight / 2) + 'px'; }
+    // (measured from the layout, not the screen, so the loader moving the titles doesn't move it)
+    if (p && toggleEl) {
+      var row = p.closest('.title-row'), y = 0, e = p;
+      while (e && e !== document.body) { y += e.offsetTop; if (e === row) break; e = e.offsetParent; }
+      if (p.offsetHeight) toggleEl.style.top = Math.round(y + p.offsetHeight / 2 - toggleEl.offsetHeight / 2) + 'px';
+    }
   }
 
   // Get the centre project's page ready in the background, so opening it is instant

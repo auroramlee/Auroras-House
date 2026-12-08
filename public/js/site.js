@@ -261,6 +261,7 @@ try {
       a.className = 'am-menu-link title-style';
       a.textContent = p[0];
       a.style.setProperty('--i', i);
+      a.style.setProperty('--r', LIST.length - 1 - i);
       menu.appendChild(a);
     });
     row.appendChild(menu);
@@ -272,8 +273,12 @@ try {
       if (!title) return;
       var gap = Math.round(title.offsetHeight * 0.3);
       pitch = title.offsetHeight + gap;
-      menu.style.top = (title.offsetTop + title.offsetHeight + gap) + 'px';
-      menu.style.left = title.offsetLeft + 'px';
+      // the menu starts right under the title and pads the gap, so the pointer never "leaves"
+      // on the way down from the title to a page (that gap used to make it close and reopen)
+      menu.style.top = (title.offsetTop + title.offsetHeight) + 'px';
+      menu.style.paddingTop = gap + 'px';
+      menu.style.left = (title.offsetLeft - 24) + 'px';
+      menu.style.paddingLeft = menu.style.paddingRight = '24px';
       menu.style.gap = gap + 'px';
     }
     place();
@@ -281,8 +286,16 @@ try {
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
 
     var t = 0, switching = false;
-    function open() { clearTimeout(t); place(); row.classList.add('is-open'); }
-    function close() { if (switching) return; clearTimeout(t); t = setTimeout(function () { row.classList.remove('is-open'); }, 120); }
+    // the row clips its contents when shut, so keep it open-edged until the pages have tucked away
+    var shut = 0;
+    function open() { clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); }
+    function close() {
+      if (switching) return; clearTimeout(t);
+      t = setTimeout(function () {
+        row.classList.add('is-closing'); row.classList.remove('is-open');
+        clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 500 + LIST.length * 50 + 50);
+      }, 120);
+    }
     if (hover) {
       row.addEventListener('mouseenter', open);
       row.addEventListener('mouseleave', close);
@@ -333,7 +346,7 @@ try {
       if (e.target.closest('.am-menu-link')) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!switching) row.classList.toggle('is-open');
+      if (!switching) { if (row.classList.contains('is-open')) { clearTimeout(t); row.classList.add('is-closing'); row.classList.remove('is-open'); clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 700); } else open(); }
     }, true);
     row.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !switching) { row.classList.remove('is-open'); row.blur(); }
