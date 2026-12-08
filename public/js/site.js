@@ -775,7 +775,7 @@ try {
         pic.up = el.animate([{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }],
           { duration: reduce ? 1 : DEAL, delay: reduce ? 0 : delay, easing: PULL, fill: 'forwards' });
         pic.up.onfinish = function () { el.style.transform = 'none'; pic.up = null; if (window.AMClick) AMClick(); };
-        while (stack.length > 6) { stack.shift().el.remove(); }   // the oldest are long covered
+        while (stack.length > 9) { stack.shift().el.remove(); }   // the oldest are long covered
         filled();
       },
       // scrolling up: the newest falls back out
@@ -800,10 +800,17 @@ try {
     if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var n = frames.length, acc = 0, lastT = 0, busy = 0, idle = 0;
-    var NEED = 260;      // scroll needed to deal one picture
-    var REST = 520;      // after a picture is dealt, scrolling waits this long before it counts again
+    var n = frames.length, acc = 0, lastT = 0, idle = 0, queue = 0, qdir = 1, pumping = 0;
+    var NEED = 130;      // scroll needed for each picture: a gentle scroll brings one, a long or strong one several
+    var GAP = 150;       // pictures that come from one scroll follow each other this far apart (ms)
     function each(fn, rightFirst) { frames.forEach(function (fr, i) { fn(fr, (rightFirst ? n - 1 - i : i) * STAGGER); }); }
+    function pump() {
+      if (!queue) { pumping = 0; return; }
+      queue--; pumping = 1;
+      if (qdir > 0) each(function (fr, t) { fr.deal(t); });              // left card first
+      else each(function (fr, t) { fr.undeal(t); }, true);              // right card first
+      setTimeout(pump, GAP);
+    }
     function push(dy) {
       if (!dy) return;
       var now = performance.now();
@@ -811,12 +818,13 @@ try {
       lastT = now;
       clearTimeout(idle);
       idle = setTimeout(function () { frames.forEach(function (fr, i) { fr.sweep(i * 40); }); }, 1100);
-      if (now < busy) return;                         // one deliberate move at a time
-      acc += Math.max(-60, Math.min(60, dy));
-      if (Math.abs(acc) < NEED) return;
-      var down = acc > 0; acc = 0; busy = now + REST;
-      if (down) each(function (fr, t) { fr.deal(t); });               // left card first
-      else each(function (fr, t) { fr.undeal(t); }, true);            // right card first
+      acc += Math.max(-120, Math.min(120, dy));
+      while (Math.abs(acc) >= NEED) {
+        var dir = acc > 0 ? 1 : -1; acc -= dir * NEED;
+        if (dir !== qdir) { queue = 0; qdir = dir; }
+        queue = Math.min(queue + 1, 4);               // never more than a handful waiting
+      }
+      if (queue && !pumping) pump();
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
