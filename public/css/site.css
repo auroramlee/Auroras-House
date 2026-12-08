@@ -311,22 +311,48 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .screen-links .cv-link:hover .link-text { color: var(--_colours---grey--100); }
 /* Contact: the email big at the top, the working hours below */
 .screen-contact-grid { flex: 1; min-height: 0; align-items: stretch; }
-.screen-contact .screen-side .key { margin-top: auto; }
-.screen-contact .screen-hours { height: 100%; }
-/* email and Instagram as body copy, at the top; the hours sit at the bottom */
-.screen-contact .contact-lines { margin-bottom: auto; }
-.screen-contact .contact-social { opacity: 1; }
 .screen-contact .screen-side { padding-top: .3em; }
+/* email and Instagram as body copy at the top, the paragraph at the bottom; the clock on the right */
+.contact-text { grid-column: 2 / 4; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+.screen-contact .contact-social { opacity: 1; }
+.tz-wrap { grid-column: 4 / 7; display: flex; align-items: center; justify-content: flex-end; min-height: 0; }
+
+/* The time: a square clock face. Each place sits on the edge of the square where its local time
+   points (midnight at the top, going round clockwise over 24 hours), turned to follow the edge:
+   the time on the outside, the place on the inside (js: tzsquare) */
+.tz-square {
+  position: relative;
+  width: min(100%, 64vh);
+  aspect-ratio: 1;
+  max-width: 100%;
+  border: 1px solid var(--_colours---grey--900);
+  container-type: inline-size;
+}
+.tz-label {
+  position: absolute; left: 0; top: 0;
+  display: flex; flex-direction: column; align-items: flex-start;
+  color: var(--_colours---grey--900);
+  font-family: PP Mori, sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+  line-height: 1;
+  transform-origin: 0 0;
+  opacity: 0;
+}
+.tz-square.is-ready .tz-label { opacity: 1; transition: left .8s var(--am-ease), top .8s var(--am-ease), transform .8s var(--am-ease), opacity .3s; }
+.tz-time { font-size: clamp(12px, 4.2cqi, 24px); letter-spacing: .02em; }
+.tz-city { font-size: clamp(16px, 6.2cqi, 34px); letter-spacing: -.01em; margin-top: .12em; }
+@media (max-width: 767px) {
+  .contact-text, .tz-wrap { grid-column: 1 / -1; }
+  .tz-wrap { justify-content: center; }
+  .tz-square { width: 100%; }
+}
 .screen-contact .contact-email:hover { color: var(--_colours---red--100); }
-.screen-hours { grid-column: 2 / 7; display: flex; flex-direction: column; gap: clamp(16px, 3vh, 32px); }
-.screen-hours .screen-copy { max-width: 40em; }
-.screen-hours .chart-2 { width: 100%; }
-.screen-hours .hour-ticks-3 { grid-template-rows: clamp(24px, 4.2vh, 42px); grid-auto-rows: clamp(24px, 4.2vh, 42px); }
 
 @media (max-width: 767px) {
   .screen { height: auto; min-height: 100svh; padding-top: 96px; padding-bottom: 96px; }
   .screen-grid { grid-template-columns: 1fr; row-gap: 16px; }
-  .screen-side, .screen-lead, .screen-copy, .screen-links, .screen-hours { grid-column: 1 / -1; }
+  .screen-side, .screen-lead, .screen-copy, .screen-links { grid-column: 1 / -1; }
   .screen-lead { font-size: clamp(28px, 8.5vw, 44px); }
 }
 

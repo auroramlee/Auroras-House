@@ -457,3 +457,66 @@ try {
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
 } catch (e) { console.error('flip.js', e); }
+
+/* ---- Contact: the square clock ----
+   Each place sits on the edge of the square where its local time points: midnight at the top centre,
+   going round clockwise once a day. Its label turns to follow that edge (upright along the top, on
+   its side down the right, upside down along the bottom, on its side up the left), with the time on
+   the outside and the place on the inside. Labels that would overlap on the same edge step inwards. */
+try {
+(function () {
+  var d = document;
+  function parts(tz, now) {
+    var o = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' })
+      .formatToParts(now).forEach(function (x) { o[x.type] = x.value; });
+    return { h: (+o.hour) % 24, m: +o.minute, zone: o.timeZoneName };
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function place(sq) {
+    var now = new Date(), S = sq.clientWidth, h = S / 2, inset = Math.max(10, S * 0.035), gap = Math.max(6, S * 0.02);
+    var labels = [].slice.call(sq.querySelectorAll('.tz-label')), placed = [];
+    labels.forEach(function (el) {
+      var p = parts(el.getAttribute('data-tz'), now), mins = p.h * 60 + p.m;
+      var time = el.querySelector('.tz-time'), city = el.querySelector('.tz-city');
+      var txt = pad(p.h) + ':' + pad(p.m);
+      if (time.textContent !== txt && time.getAttribute('aria-label') !== txt) { if (window.AMFlip && time.querySelector('.am-ch')) AMFlip.to(time, txt); else time.textContent = txt; }
+      if (el.hasAttribute('data-home') && city.textContent !== p.zone) city.textContent = p.zone;
+      // where the time points: angle from the top, clockwise; then out to the edge of the square
+      var a = mins / 1440 * Math.PI * 2, dx = Math.sin(a), dy = -Math.cos(a), k = h / Math.max(Math.abs(dx), Math.abs(dy));
+      var x = h + dx * k, y = h + dy * k, edge;
+      if (Math.abs(dy) >= Math.abs(dx)) edge = dy < 0 ? 'top' : 'bottom'; else edge = dx > 0 ? 'right' : 'left';
+      var w = el.offsetWidth, ht = el.offsetHeight;
+      // keep the label on its edge, clear of the corners
+      var along = (edge === 'top' || edge === 'bottom') ? x : y, lo = inset + w / 2, hi = S - inset - w / 2;
+      along = Math.min(hi, Math.max(lo, along));
+      // step inwards if it would overlap a label already on this edge
+      var depth = inset;
+      placed.forEach(function (q) { if (q.edge === edge && Math.abs(q.along - along) < (q.w + w) / 2 + 4 && q.depth + q.ht + gap > depth) depth = Math.max(depth, q.depth + q.ht + gap); });
+      placed.push({ edge: edge, along: along, w: w, ht: ht, depth: depth });
+      // position the label's top-left corner, then turn it so its top faces the edge
+      var L, T, R;
+      if (edge === 'top') { L = along - w / 2; T = depth; R = 0; }
+      else if (edge === 'right') { L = S - depth; T = along - w / 2; R = 90; }
+      else if (edge === 'bottom') { L = along + w / 2; T = S - depth; R = 180; }
+      else { L = depth; T = along + w / 2; R = -90; }
+      el.style.left = L + 'px'; el.style.top = T + 'px'; el.style.transform = 'rotate(' + R + 'deg)';
+      el.setAttribute('aria-label', city.textContent + ' ' + txt);
+    });
+    if (!sq.classList.contains('is-ready')) requestAnimationFrame(function () { requestAnimationFrame(function () { sq.classList.add('is-ready'); }); });
+  }
+  function init() {
+    var sq = d.querySelector('[data-tz-square]');
+    if (!sq) return;
+    [].forEach.call(sq.querySelectorAll('.tz-time'), function (t) { t.textContent = '00:00'; });
+    place(sq);
+    // split the times so their digits flip as the minutes change
+    setTimeout(function () { if (window.AMFlip) [].forEach.call(sq.querySelectorAll('.tz-time'), AMFlip.split); place(sq); }, 50);
+    var ms = 60000 - (Date.now() % 60000);
+    setTimeout(function () { place(sq); setInterval(function () { place(sq); }, 60000); }, ms + 50);
+    var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { place(sq); }, 80); });
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { place(sq); });
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+})();
+} catch (e) { console.error('tzsquare.js', e); }
