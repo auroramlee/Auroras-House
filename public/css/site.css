@@ -197,7 +197,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   appearance: none;
   border: 0;
   background: none;
-  padding: 12px 24px;    /* roomy buttons, tight margins */
+  padding: 13px 24px 11px;    /* roomy buttons, tight margins; a touch lower so capitals sit optically centred */
   border-radius: 999px;
   /* same type as the name and clock in the top bar */
   font: 600 11px/130% "PP Mori", sans-serif;

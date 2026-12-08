@@ -438,12 +438,15 @@ try {
     }
     el.classList.add('am-peek');
   }
-  function now(el) { var v = parseFloat(getComputedStyle(el).getPropertyValue('--pkp')); return isNaN(v) ? 1 : v; }
+  // the slide is animated on each letter itself (not just on the word): Chrome doesn't always repaint
+  // letters that inherit an animated value, which left the menu pages without their colour
+  function layers(el) { var cs = chars(el); return cs.length ? cs : [el]; }
+  function now(el) { var v = parseFloat(getComputedStyle(layers(el)[0]).getPropertyValue('--pkp')); return isNaN(v) ? 1 : v; }
   function slide(el, from, to, done) {
     (el._pk || []).forEach(function (a) { a.cancel(); });
-    var a = el.animate([{ '--pkp': from }, { '--pkp': to }], { duration: reduce ? 1 : 480, easing: window.AM ? AM.css : 'ease', fill: 'forwards' });
-    el._pk = [a];
-    if (done) a.onfinish = done;
+    var opts = { duration: reduce ? 1 : 480, easing: window.AM ? AM.css : 'ease', fill: 'forwards' };
+    el._pk = layers(el).map(function (l) { return l.animate([{ '--pkp': from }, { '--pkp': to }], opts); });
+    if (done) el._pk[0].onfinish = done;
   }
   // dir: +1 = the pointer is travelling rightwards (on screen)
   function peekIn(el, dir) {
