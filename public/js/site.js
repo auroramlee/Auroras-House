@@ -664,3 +664,64 @@ try {
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
 } catch (e) { console.error('faq.js', e); }
+
+/* ---- Contact: scroll to fill the clock with work ----
+   Scrolling on Contact raises a picture into the clock panel from the bottom; keep scrolling and it
+   fills further while the pictures go round, each new one rising up over the last. Stop, and the
+   pictures sink back down out of the panel. (The page itself never scrolls, so the wheel is free.) */
+try {
+(function () {
+  var d = document;
+  var PICS = ['/assets/6ae78455322a48c7c2aa48fb_ipad3.webp', '/assets/6b04367417757a8009e5bbf4_bird_purple_lounge.jpg',
+    '/assets/6ae78455322a48c7c2aa486e_2x3-portrait-canvas-mockup-hanging-on-wall-front-view.webp', '/assets/6ae78455322a48c7c2aa47ff_53.webp',
+    '/assets/6ae78455322a48c7c2aa49df_Mockup_busstop.webp', '/assets/6ae78455322a48c7c2aa46bf_archway.webp',
+    '/assets/6ae78455322a48c7c2aa49d4_Open_back.webp', '/assets/6ae78455322a48c7c2aa481e_MM_Billboard_BB-LDN-06.webp',
+    '/assets/6ae78455322a48c7c2aa468c_114.webp', '/assets/6ae78455322a48c7c2aa483c_OCA_IdentityUpdate_IS_240605-01.webp',
+    '/assets/6ae78455322a48c7c2aa490e_Bendito_Mockup-N-Free-T_Shirt.webp', '/assets/6ae7bfae1ec8070a642cf2da_Hero-image.webp',
+    '/assets/6ae78455322a48c7c2aa4785_370115100_990556675530854_4452422369331295897_n.webp'];
+  var STEP = 240;          // scroll distance per picture
+  var FILL = 520;          // scroll distance to fill the whole panel
+  function init() {
+    var sq = d.querySelector('[data-tz-square]');
+    if (!sq) return;
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var reel = d.createElement('div'); reel.className = 'tz-reel'; reel.setAttribute('aria-hidden', 'true');
+    sq.insertBefore(reel, sq.firstChild);
+    var imgs = [], fill = 0, dist = 0, idx = -1, idle = 0, back = null;
+    function pic(i) {
+      if (!imgs[i]) { var im = new Image(); im.src = PICS[i]; im.alt = ''; im.decoding = 'async'; reel.appendChild(im); imgs[i] = im; }
+      return imgs[i];
+    }
+    function draw() { reel.style.clipPath = 'inset(' + ((1 - fill) * 100).toFixed(2) + '% 0 0 0)'; sq.classList.toggle('is-filled', fill > 0.02); }
+    function show(i) {
+      var im = pic(i);
+      reel.appendChild(im);                     // newest on top
+      if (!reduce) im.animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 450, easing: window.AM ? AM.css : 'ease' });
+      pic((i + 1) % PICS.length);                // have the next one ready
+    }
+    function push(dy) {
+      if (back) { back.stop = true; back = null; }
+      fill = Math.min(1, fill + Math.abs(dy) / FILL);
+      dist += Math.abs(dy);
+      var n = Math.floor(dist / STEP) % PICS.length;
+      if (n !== idx) { idx = n; show(n); }
+      draw();
+      clearTimeout(idle);
+      idle = setTimeout(settle, 200);
+    }
+    // stopped scrolling: the pictures sink back down
+    function settle() {
+      var from = fill;
+      if (reduce || !window.AM) { fill = 0; draw(); return; }
+      back = AM.tween(800, function (e) { fill = from * (1 - e); draw(); }, function () { back = null; });
+    }
+    pic(0); draw();
+    addEventListener('wheel', function (e) { push(e.deltaY || e.deltaX); }, { passive: true });
+    var ty = null;
+    addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
+    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push((ty - y) * 1.5); ty = y; }, { passive: true });
+    addEventListener('touchend', function () { ty = null; }, { passive: true });
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+})();
+} catch (e) { console.error('tzreel.js', e); }

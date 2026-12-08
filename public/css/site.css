@@ -376,6 +376,12 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   background: var(--_colours---yellow--300);
   container-type: inline-size;
 }
+.tz-reel { position: absolute; inset: 0; overflow: hidden; clip-path: inset(100% 0 0 0); pointer-events: none; }
+.tz-reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* while pictures fill the panel, the place labels stay readable over both the pictures and the yellow */
+.tz-square .tz-label { z-index: 1; }
+.tz-square.is-filled .tz-label { mix-blend-mode: difference; }
+.tz-square.is-filled .tz-time, .tz-square.is-filled .tz-city { color: var(--_colours---grey--100); }
 .tz-label {
   position: absolute; left: 0; top: 0;
   display: flex; flex-direction: column; align-items: flex-start;
