@@ -105,6 +105,12 @@
 .title-row.on-dark:has(.am-menu-link:hover) > .title-style { color: var(--_colours---grey--100) !important; }
 /* (:not(#_) only lifts this above the black rules, so the page you point at always wins) */
 .title-row .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---red--100) !important; }
+/* Changing page: only the page you picked is red while the list turns, then it settles to the
+   title colour; nothing else turns red on the way (even if the pointer is over it) */
+.title-row.is-switching:not(.on-dark) .title-style:not(#_) { color: var(--_colours---grey--900) !important; }
+.title-row.is-switching.on-dark .title-style:not(#_) { color: var(--_colours---grey--100) !important; }
+.title-row.is-switching .am-menu-link.is-chosen:not(.is-settled):not(#_) { color: var(--_colours---red--100) !important; }
+.title-row.is-switching .title-style { transition: color .25s var(--am-ease); }
 
 /* 4. Works carousel: the home page is one screen; scrolling moves the pictures (js: carousel) --- */
 html.page-works, html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -304,9 +310,14 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .screen-links { grid-column: 5 / 7; display: flex; flex-direction: column; gap: 4px; }
 .screen-links .cv-link:hover .link-text { color: var(--_colours---grey--100); }
 /* Contact: the email big at the top, the working hours below */
-.screen-contact .screen-lead { font-size: clamp(30px, min(5.6vw, 8vh), 96px); }
+.screen-contact-grid { flex: 1; min-height: 0; align-items: stretch; }
+.screen-contact .screen-side .key { margin-top: auto; }
+.screen-contact .screen-hours { height: 100%; }
+/* email and Instagram as body copy, at the top; the hours sit at the bottom */
+.screen-contact .contact-lines { margin-bottom: auto; }
+.screen-contact .contact-social { opacity: 1; }
+.screen-contact .screen-side { padding-top: .3em; }
 .screen-contact .contact-email:hover { color: var(--_colours---red--100); }
-.screen-contact .screen-side .key { margin-top: 0; }
 .screen-hours { grid-column: 2 / 7; display: flex; flex-direction: column; gap: clamp(16px, 3vh, 32px); }
 .screen-hours .screen-copy { max-width: 40em; }
 .screen-hours .chart-2 { width: 100%; }
