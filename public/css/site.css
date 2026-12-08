@@ -5,8 +5,8 @@
 /* 1. Motion: one curve everywhere (outgoing velocity 99%, incoming 66%) ------------------------ */
 :root {
   --am-ease: cubic-bezier(.99, 0, .34, 1);
-  --hero-x: clamp(24px, 3.7vw, 64px);   /* project main image: side margin */
-  --hero-y: clamp(72px, 14vh, 140px);   /* and top/bottom room for the corner titles */
+  --hero-x: 0px;   /* project main image: full screen (side margin) */
+  --hero-y: 0px;   /* (top/bottom margin) */
 }
 *, *::before, *::after {
   transition-timing-function: var(--am-ease) !important;
@@ -24,6 +24,10 @@
 }
 ::view-transition-group(am-hero) { animation-duration: 1.1s; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; } /* the page behind barely changes */
+/* corner titles: no cross-fade or stretching; the new page's title simply takes over in place */
+::view-transition-group(am-title-top), ::view-transition-group(am-title-bottom),
+::view-transition-new(am-title-top), ::view-transition-new(am-title-bottom) { animation: none; }
+::view-transition-old(am-title-top), ::view-transition-old(am-title-bottom) { display: none; }
 ::view-transition-old(am-hero), ::view-transition-new(am-hero) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }

@@ -275,6 +275,8 @@
       fixed(el, { left: r.left, top: r.top, width: 0, height: 0 });
       el.style.width = 'auto'; el.style.height = 'auto'; el.style.whiteSpace = 'nowrap'; el.style.lineHeight = ls.lineHeight;
       el.style.color = ds.color; el.style.transformOrigin = '0 0';
+      // end up typographically identical to the corner title it turns into
+      el.style.fontFamily = ds.fontFamily; el.style.fontWeight = ds.fontWeight; el.style.letterSpacing = ds.letterSpacing; el.style.textTransform = ds.textTransform; el.style.lineHeight = ds.lineHeight;
       hide(lab);
       var fromFs = parseFloat(ls.fontSize) * scale + 'px';
       el.style.fontSize = fromFs;
