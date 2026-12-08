@@ -23,6 +23,7 @@
   animation-timing-function: var(--am-ease);
 }
 ::view-transition-group(am-hero) { animation-duration: 1.1s; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; } /* the page behind barely changes */
 ::view-transition-old(am-hero), ::view-transition-new(am-hero) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
@@ -64,10 +65,7 @@
 }
 .title-row.is-open .am-menu { pointer-events: auto; }
 .title-row.is-open .am-menu-link { opacity: 1; transform: none; clip-path: inset(-20% -40% -20% 0); transition-delay: 0s; }
-/* the page you point at slides out and turns red; the other steps back */
-.title-row.is-open .am-menu:hover .am-menu-link { opacity: .35; }
-.title-row.is-open .am-menu .am-menu-link:hover,
-.title-row.is-open .am-menu .am-menu-link:focus-visible { opacity: 1; transform: translateX(12px); }
+/* the page you point at turns red (rules below) */
 .title-row.lh-red:not(.on-dark) .am-menu-link,
 .title-row.lh-white:not(.on-dark) .am-menu-link { color: var(--_colours---grey--900) !important; }
 .title-row.on-dark .am-menu-link { color: var(--_colours---grey--100) !important; }
@@ -103,7 +101,11 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
 }
 /* toggle: Case studies / Archive; the dark pill slides to the chosen one */
 .fc-toggle {
-  position: relative;
+  position: fixed;
+  top: 16px;              /* lined up with the corner title by js: carousel */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9100;
   display: inline-flex;
   padding: 3px;
   border-radius: 999px;

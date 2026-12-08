@@ -18,7 +18,7 @@
 
   var set, slides, n;
   var pos = 0, offset = 0, raf = 0, active = -1, lastShown = 0, booted = false, W = 400;
-  var down = false, dragged = false, offTween = null;
+  var down = false, dragged = false, offTween = null, readyT = 0;
 
   function mod(i) { return ((i % n) + n) % n; }
   function wrap(d) { d = ((d % n) + n) % n; return d > n / 2 ? d - n : d; }
@@ -38,9 +38,31 @@
     pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
   }
 
+  var toggleEl = root.querySelector('.fc-toggle');
   function measure() {
     W = slides[0].offsetWidth || parseFloat(getComputedStyle(slides[0]).width) || 400;
     placePill();
+    // the toggle sits on the same line as the corner title
+    var p = document.querySelector('.title-row:not(.bottom) > .title-style');
+    if (p && toggleEl) { var r = p.getBoundingClientRect(); if (r.height) toggleEl.style.top = Math.round(r.top + r.height / 2 - toggleEl.offsetHeight / 2) + 'px'; }
+  }
+
+  // Get the centre project's page ready in the background, so opening it is instant
+  var readied = {};
+  function ready(href) {
+    if (!href || readied[href]) return;
+    readied[href] = 1;
+    if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+      var sr = document.createElement('script');
+      sr.type = 'speculationrules';
+      sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: [href], eagerness: 'eager' }] });
+      document.head.appendChild(sr);
+    } else {
+      var l = document.createElement('link'); l.rel = 'prefetch'; l.href = href; document.head.appendChild(l);
+    }
+    var hero = slides.filter(function (x) { return x.getAttribute('href') === href; })[0];
+    hero = hero && hero.getAttribute('data-hero');
+    if (hero) { var im = new Image(); im.src = hero; }
   }
 
   /* ---- Sound: a short mechanical click made in the browser (no audio file). Browsers keep sound
@@ -84,7 +106,7 @@
       var op = a <= 1 ? 1 : Math.max(0, 1 - 0.13 * (a - 1)) * (a > 4 ? Math.max(0, 1 - (a - 4) / 1.5) : 1);
       var blur = Math.max(0, a - 1) * 2.5;
       s.style.transform = 'translate(-50%,-50%) translateX(' + x.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
-      s.style.filter = a < 0.01 ? 'none' : 'grayscale(' + near.toFixed(2) + ') brightness(' + (1 - 0.08 * near).toFixed(3) + ')' + (blur ? ' blur(' + blur.toFixed(1) + 'px)' : '');
+      s.style.filter = blur ? 'blur(' + blur.toFixed(1) + 'px)' : 'none';
       s.style.opacity = op.toFixed(3);
       s.style.visibility = op < 0.01 ? 'hidden' : 'visible';
       s.style.zIndex = String(100 - Math.round(a * 10));
@@ -92,7 +114,7 @@
       s.tabIndex = a < 0.5 ? 0 : -1;
       var v = s.querySelector('video');
       if (v) {
-        if (a < 0.6) {
+        if (op > 0.05) { // every picture on screen keeps moving
           if (v.preload !== 'auto') v.preload = 'auto';
           if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
         } else if (!v.paused) v.pause();
@@ -104,6 +126,8 @@
       slides.forEach(function (s, i) { s.classList.toggle('is-active', i === cur); });
       lastShown = cur;
       if (booted) click();
+      clearTimeout(readyT);
+      readyT = setTimeout(function () { if (slides[active] && slides[active].tagName === 'A') ready(slides[active].getAttribute('href')); }, 400);
     }
   }
 
