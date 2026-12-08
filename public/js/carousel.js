@@ -277,17 +277,21 @@
     // card in the same place turns in, from the middle outwards
     out.forEach(function (p) {
       var s = p[0], d = reduce ? 0 : p[1] * 30;
-      s.animate(quarter(s.style.transform, s.style.filter || 'none', 0, 90, false), { duration: F, delay: d, easing: IN, fill: 'forwards' });
+      // once it's edge-on its job is done: its edge hands over to the new card's in the same place
+      s.animate(quarter(s.style.transform, s.style.filter || 'none', 0, 90, false), { duration: F, delay: d, easing: IN, fill: 'forwards' })
+        .onfinish = function () { s.classList.add('fc-wait'); };
     });
     inn.forEach(function (p) {
       var s = p[0], d = (reduce ? 0 : p[1] * 30) + F;
+      // waiting edge-on for its turn, a card stays out of sight (its edge would show as a line)
+      s.classList.add('fc-wait'); setTimeout(function () { s.classList.remove('fc-wait'); }, d);
       var an = s.animate(quarter(s.style.transform, s.style.filter || 'none', -90, 0, true), { duration: F * 1.4, delay: d, easing: OUT, fill: 'backwards' });
       an.onfinish = function () { if (--left === 0) finish(); };
     });
     if (!inn.length) setTimeout(finish, F * 2);
     function finish() {
       oldSet.hidden = true;
-      out.forEach(function (p) { p[0].getAnimations().forEach(function (x) { x.cancel(); }); });
+      out.forEach(function (p) { p[0].classList.remove('fc-wait'); p[0].getAnimations().forEach(function (x) { x.cancel(); }); });
       flipping = false; root.classList.remove('is-flipping');
     }
   }

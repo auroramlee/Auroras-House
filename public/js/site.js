@@ -278,7 +278,7 @@ try {
           if (!cs.length || reduce) { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduce ? 1 : 220, easing: ease, fill: 'forwards' }); return; }
           [].forEach.call(cs, function (c, i) {
             c.getAnimations().forEach(function (a) { a.cancel(); });
-            c.animate([{ transform: 'rotateX(0deg)', opacity: 1 }, { transform: 'rotateX(90deg)', opacity: 0 }],
+            c.animate([{ transform: 'perspective(600px) rotateX(0deg)', opacity: 1 }, { transform: 'perspective(600px) rotateX(90deg)', opacity: 0 }],
               { duration: 280, delay: i * 18, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
             longest = Math.max(longest, 280 + i * 18);
           });
@@ -371,7 +371,7 @@ try {
     chars(el).forEach(function (s, i) {
       s.getAnimations().forEach(function (a) { a.cancel(); });
       s.style.removeProperty('color');
-      s.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(-360deg)' }],
+      s.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(-360deg)' }],
         { duration: 520, delay: i * 22, easing: window.AM ? AM.css : 'ease' });
     });
   }
@@ -386,10 +386,10 @@ try {
       if (/\s/.test(ch)) return;
       var s = cs[k++];
       if (s.textContent === ch) return;
-      var a = s.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(90deg)' }], { duration: 160, delay: (k - 1) * 30, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
+      var a = s.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(90deg)' }], { duration: 160, delay: (k - 1) * 30, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
       a.onfinish = function () {
         s.textContent = ch; a.cancel();
-        s.animate([{ transform: 'rotateX(-90deg)' }, { transform: 'rotateX(0deg)' }], { duration: 260, easing: 'cubic-bezier(0,0,.34,1)' });
+        s.animate([{ transform: 'perspective(600px) rotateX(-90deg)' }, { transform: 'perspective(600px) rotateX(0deg)' }], { duration: 260, easing: 'cubic-bezier(0,0,.34,1)' });
       };
     });
     el.setAttribute('aria-label', text.trim());

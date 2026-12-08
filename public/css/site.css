@@ -65,9 +65,10 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 /* letters always take their word's colour, so a word changes colour as one */
 .am-w, .am-ch { color: inherit !important; }
 /* Flipping letters (js: flip). Each letter turns on its own; the word keeps its normal spacing. */
-.am-split { perspective: 600px; }
 .am-w { display: inline-block; white-space: nowrap; }
-.am-ch { display: inline-block; transform-origin: 50% 55%; backface-visibility: hidden; white-space: pre; }
+/* (the 3D depth is in each letter's own transform, not a perspective on the word: a 3D context there
+   stops Chrome repainting the letters, which broke the hover colour on the menu pages) */
+.am-ch { display: inline-block; transform-origin: 50% 55%; white-space: pre; }
 
 /* the big email can still break onto two lines on a phone */
 .contact-email .am-w { display: inline; white-space: normal; }
@@ -82,6 +83,15 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 }
 .top-bar .nav-info > * { flex: 0 0 auto !important; width: auto !important; max-width: none !important; }
 .top-bar .nav-name-link, .top-bar .nav-time, .top-bar .nav-time-link { pointer-events: none; cursor: default; }
+
+/* Text colour says what you can do: anything you can click is black; text you can't click (the name
+   and clock, small labels, Instagram until it has a link) is grey. Slightly deeper grey on red. */
+:root { --am-meta: var(--_colours---grey--700); }
+.screen-about, .project, [data-bg-section="hero"] { --am-meta: var(--_colours---grey--800); }
+.top-bar .nav-name, .top-bar .nav-time,
+.screen-side .link-text, .screen-links span.link-text, .contact-social,
+p.label-style, .hours-key, .hours-label { color: var(--am-meta) !important; }
+a, button, .title-row > .title-style, .am-menu-link { color: var(--_colours---grey--900); }
 
 /* 3. Corner menu: hover/tap a corner title and the other pages flip in below it (js: nav) ------ */
 .title-row { cursor: pointer; outline: none; }
@@ -100,12 +110,11 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
   display: block;
   text-decoration: none;
   white-space: nowrap;
-  perspective: 600px;
 }
 /* each page flips in letter by letter, one page after the other; closing, they flip away from the bottom up */
 .am-menu-link .am-ch {
   opacity: 0;
-  transform: rotateX(-90deg);
+  transform: perspective(600px) rotateX(-90deg);
   transition: transform .42s var(--am-ease), opacity .2s var(--am-ease);
   transition-delay: calc(var(--r, 0) * 50ms + (var(--n, 1) - var(--c, 0)) * 12ms);
 }
@@ -209,6 +218,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .fc-edge i { position: absolute; top: 0; bottom: 0; width: 5px; background: var(--_colours---grey--300); }
 .fc-edge-l { left: 0; transform-origin: 0 50%; transform: rotateY(90deg); }
 .fc-edge-r { right: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); }
+.fc-wait { visibility: hidden; }
 /* the little loader: a square flipping over, shown only if the next pictures take a moment */
 .fc-loading {
   position: fixed; left: 50%; top: 50%; z-index: 9050;
