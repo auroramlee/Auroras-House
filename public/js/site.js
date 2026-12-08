@@ -752,6 +752,10 @@ try {
     var reel = d.createElement('div'); reel.className = 'am-reel'; reel.setAttribute('aria-hidden', 'true');
     host.insertBefore(reel, host.firstChild);
     var stack = [], next = 0, z = 1;
+    // In a wide frame (Contact's clock) a picture at full width would be taller than the frame, so there
+    // pictures keep their shape at up to the frame's height instead, placed left, right or in the middle.
+    var wide = host.offsetWidth > host.offsetHeight * 1.3;
+    reel.classList.toggle('is-wide', wide);
     new Image().src = PICS[mod(shift)];
     function filled() { host.classList.toggle('is-filled', stack.length > 0); }
     function drop(pic, delay) {
@@ -768,6 +772,7 @@ try {
       deal: function (delay) {
         var el = new Image(); el.src = PICS[mod(next + shift)]; el.alt = ''; el.decoding = 'async';
         el.style.zIndex = z++; el.style.transform = 'translateY(101%)';
+        if (wide) el.className = ['at-l', 'at-r', 'at-c'][next % 3];   // wide frame: left, right, middle in turn
         reel.appendChild(el); new Image().src = PICS[mod(next + 1 + shift)];
         next++;
         var pic = { el: el };
@@ -801,8 +806,8 @@ try {
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
     var n = frames.length, acc = 0, lastT = 0, idle = 0, queue = 0, qdir = 1, pumping = 0;
-    var NEED = 130;      // scroll needed for each picture: a gentle scroll brings one, a long or strong one several
-    var GAP = 150;       // pictures that come from one scroll follow each other this far apart (ms)
+    var NEED = 230;      // scroll needed for each picture: a gentle scroll brings one, a long or strong one several
+    var GAP = 190;       // pictures that come from one scroll follow each other this far apart (ms)
     function each(fn, rightFirst) { frames.forEach(function (fr, i) { fn(fr, (rightFirst ? n - 1 - i : i) * STAGGER); }); }
     function pump() {
       if (!queue) { pumping = 0; return; }
@@ -822,7 +827,7 @@ try {
       while (Math.abs(acc) >= NEED) {
         var dir = acc > 0 ? 1 : -1; acc -= dir * NEED;
         if (dir !== qdir) { queue = 0; qdir = dir; }
-        queue = Math.min(queue + 1, 4);               // never more than a handful waiting
+        queue = Math.min(queue + 1, 3);               // never more than a handful waiting
       }
       if (queue && !pumping) pump();
     }

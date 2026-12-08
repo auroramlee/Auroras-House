@@ -381,6 +381,10 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .am-reel { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
 /* each picture keeps its own shape: full width, its own height (no taller than the frame), on the bottom edge */
 .am-reel img { position: absolute; left: 0; right: 0; bottom: 0; top: auto; width: 100%; height: auto; min-height: 0; max-height: 100%; object-fit: cover; display: block; }
+.am-reel.is-wide img { width: auto; height: auto; max-width: 100%; max-height: 100%; }
+.am-reel.is-wide img.at-l { left: 0; right: auto; }
+.am-reel.is-wide img.at-r { left: auto; right: 0; }
+.am-reel.is-wide img.at-c { left: 0; right: 0; margin: 0 auto; }
 .tz-square, .faq-front { isolation: isolate; }
 /* while pictures are in, the words stay readable over both the pictures and the colour behind */
 .tz-square .tz-label { z-index: 1; }
