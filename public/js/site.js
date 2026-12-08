@@ -580,7 +580,7 @@ try {
 })();
 } catch (e) { console.error('flip.js', e); }
 
-/* ---- Contact: the square clock ----
+/* ---- Contact: the clock panel (a rectangle; it began as a square) ----
    Each place sits on the edge of the square where its local time points: midnight at the top centre,
    going round clockwise once a day. Its label turns to follow that edge (upright along the top, on
    its side down the right, upside down along the bottom, on its side up the left), with the time on
@@ -596,7 +596,8 @@ try {
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function place(sq) {
-    var now = new Date(), S = sq.clientWidth, h = S / 2, inset = Math.max(10, S * 0.035), gap = Math.max(6, S * 0.02);
+    // works for any rectangle, not just a square
+    var now = new Date(), W = sq.clientWidth, H = sq.clientHeight, hw = W / 2, hh = H / 2, inset = Math.max(10, Math.min(W, H) * 0.035), gap = Math.max(6, Math.min(W, H) * 0.02);
     var labels = [].slice.call(sq.querySelectorAll('.tz-label')), placed = [];
     labels.forEach(function (el) {
       var p = parts(el.getAttribute('data-tz'), now), mins = p.h * 60 + p.m;
@@ -605,12 +606,13 @@ try {
       if (time.textContent !== txt && time.getAttribute('aria-label') !== txt) { if (window.AMFlip && time.querySelector('.am-ch')) AMFlip.to(time, txt); else time.textContent = txt; }
       if (el.hasAttribute('data-home') && city.textContent !== p.zone) city.textContent = p.zone;
       // where the time points: angle from the top, clockwise; then out to the edge of the square
-      var a = mins / 1440 * Math.PI * 2, dx = Math.sin(a), dy = -Math.cos(a), k = h / Math.max(Math.abs(dx), Math.abs(dy));
-      var x = h + dx * k, y = h + dy * k, edge;
-      if (Math.abs(dy) >= Math.abs(dx)) edge = dy < 0 ? 'top' : 'bottom'; else edge = dx > 0 ? 'right' : 'left';
+      var a = mins / 1440 * Math.PI * 2, dx = Math.sin(a), dy = -Math.cos(a);
+      var k = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+      var x = hw + dx * k, y = hh + dy * k, edge;
+      if (Math.abs(dy) * hw >= Math.abs(dx) * hh) edge = dy < 0 ? 'top' : 'bottom'; else edge = dx > 0 ? 'right' : 'left';
       var w = el.offsetWidth, ht = el.offsetHeight;
       // keep the label on its edge, clear of the corners
-      var along = (edge === 'top' || edge === 'bottom') ? x : y, lo = inset + w / 2, hi = S - inset - w / 2;
+      var horiz = edge === 'top' || edge === 'bottom', along = horiz ? x : y, lo = inset + w / 2, hi = (horiz ? W : H) - inset - w / 2;
       along = Math.min(hi, Math.max(lo, along));
       // step inwards if it would overlap a label already on this edge
       var depth = inset;
@@ -619,8 +621,8 @@ try {
       // position the label's top-left corner, then turn it so its top faces the edge
       var L, T, R;
       if (edge === 'top') { L = along - w / 2; T = depth; R = 0; }
-      else if (edge === 'right') { L = S - depth; T = along - w / 2; R = 90; }
-      else if (edge === 'bottom') { L = along + w / 2; T = S - depth; R = 180; }
+      else if (edge === 'right') { L = W - depth; T = along - w / 2; R = 90; }
+      else if (edge === 'bottom') { L = along + w / 2; T = H - depth; R = 180; }
       else { L = depth; T = along + w / 2; R = -90; }
       el.style.left = L + 'px'; el.style.top = T + 'px'; el.style.transform = 'rotate(' + R + 'deg)';
       el.setAttribute('aria-label', city.textContent + ' ' + txt);

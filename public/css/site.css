@@ -52,6 +52,8 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
 }
 .contact-links a { text-decoration: none; }
+/* on Contact the list sits beside the paragraph (it glides there from About during the swipe) */
+:root:has(.screen-contact) .contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }
 @media (max-width: 767px) { .contact-links { position: static; padding: 0 var(--_layout---grid-margin) 96px; } }
 @keyframes amSwipeOut { to { transform: translateY(-100%); } }
 @keyframes amSwipeIn { from { transform: translateY(100%); } }
@@ -355,22 +357,23 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   letter-spacing: -.02em;
 }
 /* Contact: the email big at the top, the working hours below */
-.screen-contact-grid { flex: 1; min-height: 0; align-items: stretch; }
-.screen-contact .screen-side { padding-top: .3em; }
+.screen-contact { justify-content: flex-start; }
+/* Contact (from the Figma redesign at 1440 x 900): the clock is a wide panel over columns 2–5, the
+   paragraph sits under it in columns 2–3, and the email/CV/Instagram list sits beside the paragraph */
+.screen-contact-grid { padding-top: calc(18.6svh - clamp(72px, 10vh, 112px)); grid-template-rows: 42.6svh auto; row-gap: 10.3svh; align-items: start; }
 /* email and Instagram as body copy at the top, the paragraph at the bottom; the clock on the right */
-.contact-text { grid-column: 2 / 4; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+.contact-text { grid-column: 2 / 4; grid-row: 2; }
 .contact-email { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-.tz-wrap { grid-column: 4 / 7; display: flex; align-items: center; justify-content: flex-end; min-height: 0; }
+.tz-wrap { grid-column: 2 / 6; grid-row: 1; height: 100%; min-height: 0; }
 
 /* The time: a square clock face. Each place sits on the edge of the square where its local time
    points (midnight at the top, going round clockwise over 24 hours), turned to follow the edge:
    the time on the outside, the place on the inside (js: tzsquare) */
 .tz-square {
   position: relative;
-  width: min(100%, 64vh);
-  aspect-ratio: 1;
-  max-width: 100%;
-  border: 1px solid var(--_colours---grey--900);
+  width: 100%;
+  height: 100%;
+  background: var(--_colours---yellow--300);
   container-type: inline-size;
 }
 .tz-label {
@@ -390,8 +393,10 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 
 @media (max-width: 767px) {
   .contact-text, .tz-wrap { grid-column: 1 / -1; }
-  .tz-wrap { justify-content: center; }
-  .tz-square { width: 100%; }
+  .screen-contact-grid { padding-top: 0; grid-template-rows: auto; row-gap: 24px; }
+  .tz-wrap, .contact-text { grid-row: auto; }
+  .tz-square { height: auto; aspect-ratio: 4 / 3; }
+  :root:has(.screen-contact) .contact-links { position: static; }
 }
 
 @media (max-width: 767px) {
