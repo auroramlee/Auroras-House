@@ -3,8 +3,7 @@
    - Mouse wheel / trackpad, swiping (any direction), dragging, clicking a side card or the arrow
      keys turn the ring; it always settles on a card, easing with the site curve.
    - Cards flip open as they reach the centre (side-on -> 70 -> 35 -> 0deg), like the reference.
-   - A soft click plays as each card passes the centre (after the first tap/click/key, as browsers
-     require); "Sound on/off" toggles it and is remembered.
+   - A soft click plays as each card passes the centre (from the first tap/click/key, as browsers require).
    - Only cards near the centre play their video. */
 (function () {
   var root = document.querySelector('[data-dbc]');
@@ -14,7 +13,6 @@
   var n = slides.length;
   var titleEl = root.querySelector('[data-dbc-title]');
   var numEl = root.querySelector('[data-dbc-num]');
-  var soundBtn = root.querySelector('[data-dbc-sound]');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var AM = window.AM;
 
@@ -32,17 +30,11 @@
     stage.style.height = Math.ceil(h + 40) + 'px';
   }
 
-  /* ---- Sound: a short, soft mechanical click made in the browser (no audio file) ---- */
-  var ctx = null, noise = null, soundOn = true, lastClick = 0;
-  try { soundOn = localStorage.getItem('am-sound') !== 'off'; } catch (e) {}
-  function setSoundUi() {
-    if (!soundBtn) return;
-    soundBtn.textContent = soundOn ? 'Sound on' : 'Sound off';
-    soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
-  }
-  setSoundUi();
+  /* ---- Sound: a short, soft mechanical click made in the browser (no audio file).
+     Always on; browsers only allow sound after the first click/tap/key on the page. ---- */
+  var ctx = null, noise = null, lastClick = 0;
   function unlock() {
-    if (ctx || !soundOn) return;
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
@@ -52,13 +44,13 @@
     for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { addEventListener(ev, unlock, { passive: true }); });
-  function click(strength) {
-    if (!soundOn || !ctx) return;
+  function click() {
+    if (!ctx) return;
     var now = performance.now();
     if (now - lastClick < 45) return;
     lastClick = now;
     if (ctx.state === 'suspended') ctx.resume();
-    var t = ctx.currentTime, vol = 0.16 * (strength || 1);
+    var t = ctx.currentTime, vol = 0.16;
     var src = ctx.createBufferSource(); src.buffer = noise;
     var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200 + Math.random() * 500; bp.Q.value = 1.6;
     var g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
@@ -67,11 +59,17 @@
     var g2 = ctx.createGain(); g2.gain.setValueAtTime(vol * 0.35, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.025);
     o.connect(g2); g2.connect(ctx.destination); o.start(t); o.stop(t + 0.03);
   }
-  if (soundBtn) soundBtn.addEventListener('click', function () {
-    soundOn = !soundOn;
-    try { localStorage.setItem('am-sound', soundOn ? 'on' : 'off'); } catch (e) {}
-    setSoundUi();
-    if (soundOn) { unlock(); click(); }
+
+  /* ---- Every card shows its still straight away (the video's poster frame), so a card is never
+     blank while its video loads or when it's paused off to the side ---- */
+  slides.forEach(function (s) {
+    var box = s.querySelector('.image-41'), bv = s.querySelector('[data-poster-url]');
+    if (box && bv) {
+      box.style.backgroundImage = 'url("' + bv.getAttribute('data-poster-url') + '")';
+      box.style.backgroundSize = 'cover';
+      box.style.backgroundPosition = '50% 50%';
+    }
+    [].forEach.call(s.querySelectorAll('img[loading="lazy"]'), function (im) { im.loading = 'eager'; });
   });
 
   /* ---- Layout: slot positions from the reference, in side-card widths ---- */
@@ -154,7 +152,7 @@
   /* Drag / swipe in any direction */
   var sx = 0, sy = 0, lx = 0, ly = 0, lt = 0, vel = 0, startOff = 0, axis = '';
   root.addEventListener('pointerdown', function (e) {
-    if (e.button !== 0 || e.target.closest('.dbc-sound')) return;
+    if (e.button !== 0) return;
     down = true; dragged = false; axis = ''; sx = lx = e.clientX; sy = ly = e.clientY; lt = performance.now(); vel = 0; startOff = offset;
     if (offTween) offTween.stop = true;
   });

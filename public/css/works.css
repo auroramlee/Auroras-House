@@ -20,7 +20,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 
 .dbc {
   /* card size fits the screen height as well as the width */
-  --cw: min(28vw, 480px, calc((100svh - 440px) / 1.25));
+  --cw: min(28vw, 480px, calc((100svh - 300px) / 1.25));
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
@@ -74,14 +74,14 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .dbc-count [data-dbc-num], .dbc-hint { opacity: .5; font-variant-numeric: tabular-nums; }
 .dbc-hint { margin: 0; transition: opacity .4s; }
 .dbc.is-moved .dbc-hint { opacity: 0; }
-.dbc-sound {
-  appearance: none; background: none; border: 0; padding: 0;
-  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
-  opacity: .5; cursor: pointer; transition: opacity .2s;
-}
-.dbc-sound:hover { opacity: 1; }
 
 @media (max-width: 767px) {
-  .dbc { --cw: min(62vw, calc((100svh - 360px) / 1.25)); }
+  .dbc { --cw: min(62vw, calc((100svh - 260px) / 1.25)); }
   .works-page { padding-top: 96px; }
 }
+
+/* Cards keep their still image showing: no grey loading pulse, videos never hidden */
+.dbc-slide .am-sk::before { display: none !important; }
+.dbc-slide .am-wait { opacity: 1 !important; }
+.dbc-slide .image-41 { background-color: transparent; }
+.works-page { padding-top: clamp(72px, 10vh, 120px); }
