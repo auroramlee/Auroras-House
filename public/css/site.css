@@ -217,7 +217,8 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .fc-slide.is-blank:nth-child(3n + 2) .fc-media { background-color: var(--_colours---grey--400); }
 .fc-slide.is-soon { cursor: default; }
 /* names: the card corners (top-left, and upside down bottom-right), as on the original cards */
-.fc-slide .card-corner, .fc-slide .card-corner-bottom { flex: none; }
+.fc-slide .card-corner, .fc-slide .card-corner-bottom { flex: none; height: auto; padding-bottom: 6px; }  /* names sit close to the picture */
+.fc-slide .card-corner .title-style, .fc-slide .card-corner-bottom .title-style { line-height: 1; }
 .fc-slide .title-style { white-space: nowrap; }
 
 /* Project pages open on their main image, framed by the corner titles; the intro follows */
