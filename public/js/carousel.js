@@ -129,7 +129,7 @@
   }
 
   /* ---- Layout (sizes from the reference, in centre-picture widths) ---- */
-  var SIDE = 0.52, GAP = 0.055;
+  var SIDE = 0.52, GAP = 0.03;   // cards sit close together
   function layout() {
     slides.forEach(function (s, i) {
       var d = wrap(i - pos), a = Math.abs(d), sg = d < 0 ? -1 : 1;

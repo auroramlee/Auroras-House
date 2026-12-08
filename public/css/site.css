@@ -5,6 +5,7 @@
 /* 1. Motion: one curve everywhere (outgoing velocity 99%, incoming 66%) ------------------------ */
 :root {
   --am-ease: cubic-bezier(.99, 0, .34, 1);
+  --_layout---grid-margin: 12px;   /* tight margins: everything sits close to the screen edge */
   --hero-x: 0px;   /* project main image: full screen (side margin) */
   --hero-y: 0px;   /* (top/bottom margin) */
 }
@@ -39,6 +40,17 @@
 @media (hover: hover) and (pointer: fine) { html, html * { cursor: none !important; } }
 .cursor-wrapper { z-index: 9700 !important; }  /* (also set in js: cursor) */
 
+/* Flipping letters (js: flip). Each letter turns on its own; the word keeps its normal spacing. */
+.am-split { perspective: 600px; }
+.am-w { display: inline-block; white-space: nowrap; }
+.am-ch { display: inline-block; transform-origin: 50% 55%; backface-visibility: hidden; white-space: pre; }
+
+/* The Enter screen's word flips in letter by letter */
+.am-enter .am-ch { opacity: 0; transform: rotateX(-90deg); transition: transform .5s var(--am-ease), opacity .25s var(--am-ease); transition-delay: calc(var(--c, 0) * 40ms); }
+.am-enter.on .am-ch { opacity: 1; transform: none; }
+/* the big email can still break onto two lines on a phone */
+.contact-email .am-w { display: inline; white-space: normal; }
+
 /* 2. Top bar: name and clock, top right, not clickable ---------------------------------------- */
 .top-bar .nav-info {
   grid-column: 1 / -1 !important;
@@ -67,15 +79,22 @@
   display: block;
   text-decoration: none;
   white-space: nowrap;
+  perspective: 600px;
+}
+/* each page flips in letter by letter, one page after the other; closing, they flip away from the bottom up */
+.am-menu-link .am-ch {
   opacity: 0;
-  transform: translateY(-60%);
-  clip-path: inset(0 -40% 100% 0);
-  transition: transform .5s var(--am-ease), clip-path .5s var(--am-ease), opacity .4s var(--am-ease), color .25s var(--am-ease);
-  /* closing: the lowest page tucks away first, back up into the title */
-  transition-delay: calc(var(--r, 0) * 50ms);
+  transform: rotateX(-90deg);
+  transition: transform .42s var(--am-ease), opacity .2s var(--am-ease);
+  transition-delay: calc(var(--r, 0) * 50ms + (var(--n, 1) - var(--c, 0)) * 12ms);
 }
 .title-row.is-open .am-menu { pointer-events: auto; }
-.title-row.is-open .am-menu-link { opacity: 1; transform: none; clip-path: inset(-20% -40% -20% 0); transition-delay: calc(var(--i, 0) * 50ms), calc(var(--i, 0) * 50ms), calc(var(--i, 0) * 50ms), 0s; }
+.title-row.is-open .am-menu-link .am-ch {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--i, 0) * 70ms + var(--c, 0) * 18ms);
+}
+.am-menu-link { transition: color .25s var(--am-ease); }
 .title-row > .title-style { transition: color .25s var(--am-ease); }
 /* Colours: the page you point at turns red and everything else in the menu stays black (white on
    dark backgrounds), including the current page's title. Pointing at the title itself turns it red. */
@@ -122,7 +141,7 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
   transform: translateX(-50%);
   z-index: 9100;
   display: inline-flex;
-  padding: 3px;
+  padding: 4px;
   border-radius: 999px;
   background: var(--_colours---grey--200);
 }
@@ -130,8 +149,8 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 
 .fc-toggle-pill {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 4px;
+  bottom: 4px;
   left: 0;
   border-radius: 999px;
   background: var(--_colours---grey--900);
@@ -142,7 +161,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   appearance: none;
   border: 0;
   background: none;
-  padding: 7px 16px;
+  padding: 12px 24px;    /* roomy buttons, tight margins */
   border-radius: 999px;
   /* same type as the name and clock in the top bar */
   font: 600 11px/130% "PP Mori", sans-serif;

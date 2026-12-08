@@ -11,7 +11,7 @@ if(z==='GMT+1'){z='BST';}
 return 'UK — '+t+' '+z;}
 function targets(){var out=[];var all=document.querySelectorAll('.top-bar *');for(var i=0;i<all.length;i++){var el=all[i];if(el.children.length===0&&/^\s*UK\s*—/.test(el.textContent)){out.push(el);}}return out;}
 var els=[];
-function tick(){var s=now();for(var i=0;i<els.length;i++){els[i].textContent=s;}}
+function tick(){var s=now();for(var i=0;i<els.length;i++){if(window.AMFlip&&els[i].querySelector('.am-ch'))AMFlip.to(els[i],s);else els[i].textContent=s;}}
 function start(){els=targets();if(!els.length){return;}tick();var ms=60000-(Date.now()%60000);setTimeout(function(){tick();setInterval(tick,60000);},ms);}
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}else{start();}
 })();
@@ -371,3 +371,87 @@ try {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 } catch (e) { console.error('nav.js', e); }
+
+/* ---- Flips: letters turn over like a split-flap board ----
+   The site's motion is the flip: cards flip, and so do letters. Text that should flip is split into
+   one span per letter (.am-ch, numbered --c). Menu pages flip in letter by letter, links and buttons
+   flip their letters on hover, the clock flips only the digits that change, and AMFlip.to() flips
+   any split text over to new words. */
+try {
+(function () {
+  var d = document, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function split(el) {
+    if (!el || el.querySelector('.am-ch') || el.children.length) return el;
+    var txt = el.textContent, c = 0;
+    if (!el.getAttribute('aria-label') && el.tagName !== 'BUTTON') el.setAttribute('aria-label', txt.trim());
+    el.textContent = '';
+    txt.split(/(\s+)/).forEach(function (part) {
+      if (!part) return;
+      if (/^\s+$/.test(part)) { el.appendChild(d.createTextNode(' ')); return; }
+      var w = d.createElement('span'); w.className = 'am-w'; w.setAttribute('aria-hidden', 'true');
+      for (var i = 0; i < part.length; i++) {
+        var s = d.createElement('span'); s.className = 'am-ch'; s.textContent = part[i]; s.style.setProperty('--c', c++);
+        w.appendChild(s);
+      }
+      el.appendChild(w);
+    });
+    el.style.setProperty('--n', c);
+    el.classList.add('am-split');
+    return el;
+  }
+  function chars(el) { return [].slice.call(el.querySelectorAll('.am-ch')); }
+  // flip every letter over once (a full turn), starting from the left
+  function spin(el) {
+    if (reduce) return;
+    chars(el).forEach(function (s, i) {
+      s.getAnimations().forEach(function (a) { a.cancel(); });
+      s.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(-360deg)' }],
+        { duration: 520, delay: i * 22, easing: window.AM ? AM.css : 'ease' });
+    });
+  }
+  // flip the text over to new words: only the letters that change turn
+  function to(el, text) {
+    var cs = chars(el);
+    if (cs.length !== text.replace(/\s+/g, '').length || reduce) {
+      el.classList.remove('am-split'); el.textContent = text; split(el); return;
+    }
+    var k = 0;
+    text.split('').forEach(function (ch) {
+      if (/\s/.test(ch)) return;
+      var s = cs[k++];
+      if (s.textContent === ch) return;
+      var a = s.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(90deg)' }], { duration: 160, delay: (k - 1) * 30, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
+      a.onfinish = function () {
+        s.textContent = ch; a.cancel();
+        s.animate([{ transform: 'rotateX(-90deg)' }, { transform: 'rotateX(0deg)' }], { duration: 260, easing: 'cubic-bezier(0,0,.34,1)' });
+      };
+    });
+    el.setAttribute('aria-label', text.trim());
+  }
+  window.AMFlip = { split: split, spin: spin, to: to };
+
+  var HOVER = '.am-menu-link, .screen-links .link-text, .contact-email, .contact-social, .fc-toggle button, .am-enter .title-style';
+  function init() {
+    [].forEach.call(d.querySelectorAll(HOVER), split);
+    // the clock: split so its digits can flip as the minutes change
+    [].forEach.call(d.querySelectorAll('.top-bar *'), function (el) { if (!el.children.length && /^\s*UK\s*—/.test(el.textContent)) split(el); });
+    // hover: the letters flip over once
+    d.addEventListener('mouseover', function (e) {
+      var el = e.target.closest && e.target.closest(HOVER);
+      if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+      if (el.classList.contains('am-menu-link') && !el.closest('.is-open')) return;
+      spin(el.querySelector('.am-split') || el);
+    });
+    // switching Case studies / Archive: both labels flip as the pill moves
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.fc-toggle button');
+      if (b && b.getAttribute('aria-selected') !== 'true') [].forEach.call(b.parentNode.querySelectorAll('button'), spin);
+    }, true);
+    // the Enter screen appears letter by letter
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) { if (n.classList && n.classList.contains('am-enter')) split(n.querySelector('.title-style')); }); });
+    }).observe(d.body, { childList: true });
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+})();
+} catch (e) { console.error('flip.js', e); }
