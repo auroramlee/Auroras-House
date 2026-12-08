@@ -48,7 +48,6 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 
 /* The one hover, "peek" (js: flip): the colour slides across the word from the side the pointer came
    in and out the side it leaves; red, or white on red backgrounds */
-@property --pkp { syntax: '<number>'; inherits: true; initial-value: 1; }
 .am-peek { -webkit-text-fill-color: transparent; }
 .am-peek:not(.am-split),
 .am-peek.am-split .am-ch {
@@ -57,9 +56,9 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
   background-clip: text;
   background-repeat: no-repeat;
 }
-.am-peek:not(.am-split) { background-size: 300% 100%; background-position: calc(var(--pkp) * 100%) 0; }
+.am-peek:not(.am-split) { background-size: 300% 100%; background-position: 100% 0; }
 /* split words (menu pages, the toggle): each letter shows its own slice of the one moving gradient */
-.am-peek.am-split .am-ch { background-size: calc(var(--pkw) * 3) 100%; background-position: calc(var(--pkp) * var(--pkw) * -2 - var(--x, 0px)) 0; }
+.am-peek.am-split .am-ch { background-size: calc(var(--pkw) * 3) 100%; background-position: calc(var(--pkw) * -2 - var(--x, 0px)) 0; }
 .lh-red, .lh-red * { color: var(--_colours---red--100) !important; }
 .lh-white, .lh-white * { color: var(--_colours---grey--100) !important; }
 /* letters always take their word's colour, so a word changes colour as one */

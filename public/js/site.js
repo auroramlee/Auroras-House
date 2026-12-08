@@ -424,7 +424,7 @@ try {
      it, and slides on out the side you leave by, so it follows your hand in one continuous movement.
      The corner titles are the two corners of one card: point at one and its upside-down twin peeks
      too, mirrored, like a real card's indices. (The sliding colour is a three-band gradient clipped to
-     the text: base | colour | base, moved by --pkp from 1 (right band) through .5 (colour) to 0.) */
+     the text: base | colour | base, slid from the right band through the colour to the left one.) */
   var lastX = null, moveDX = 0;
   d.addEventListener('mousemove', function (e) { if (lastX !== null) moveDX = e.clientX - lastX; lastX = e.clientX; }, { passive: true });
   function flipped(el) { return !!el.closest('.title-row.bottom, .card-corner-bottom'); } // drawn upside down
@@ -438,14 +438,25 @@ try {
     }
     el.classList.add('am-peek');
   }
-  // the slide is animated on each letter itself (not just on the word): Chrome doesn't always repaint
-  // letters that inherit an animated value, which left the menu pages without their colour
+  // The slide animates background-position directly (on each letter for split words): animating a
+  // custom property instead left Chrome skipping repaints, so menu pages kept their old colour.
+  function pos(el, l, v) {
+    if (l === el) return (v * 100) + '% 0';
+    var w = parseFloat(el.style.getPropertyValue('--pkw')) || 0, x = parseFloat(l.style.getPropertyValue('--x')) || 0;
+    return (-(v * 2 * w) - x) + 'px 0';
+  }
   function layers(el) { var cs = chars(el); return cs.length ? cs : [el]; }
-  function now(el) { var v = parseFloat(getComputedStyle(layers(el)[0]).getPropertyValue('--pkp')); return isNaN(v) ? 1 : v; }
+  function now(el) {
+    var a = (el._pk || [])[0];
+    if (!a || !el._pkFrom && el._pkFrom !== 0) return el._pkAt == null ? 1 : el._pkAt;
+    var p = a.effect.getComputedTiming().progress; if (p == null) p = 1;
+    return el._pkFrom + (el._pkTo - el._pkFrom) * p;
+  }
   function slide(el, from, to, done) {
     (el._pk || []).forEach(function (a) { a.cancel(); });
     var opts = { duration: reduce ? 1 : 480, easing: window.AM ? AM.css : 'ease', fill: 'forwards' };
-    el._pk = layers(el).map(function (l) { return l.animate([{ '--pkp': from }, { '--pkp': to }], opts); });
+    el._pkFrom = from; el._pkTo = to; el._pkAt = to;
+    el._pk = layers(el).map(function (l) { return l.animate([{ backgroundPosition: pos(el, l, from) }, { backgroundPosition: pos(el, l, to) }], opts); });
     if (done) el._pk[0].onfinish = done;
   }
   // dir: +1 = the pointer is travelling rightwards (on screen)
@@ -463,7 +474,7 @@ try {
     slide(el, now(el), dir > 0 ? 0 : 1, function () {
       if (el._pkOn) return;
       (el._pk || []).forEach(function (a) { a.cancel(); });
-      el.classList.remove('am-peek', 'lh-red', 'lh-white');
+      el.classList.remove('am-peek', 'lh-red', 'lh-white'); el._pkFrom = el._pkTo = el._pkAt = null; el._pk = [];
       ['--pka', '--pkb', '--pkw'].forEach(function (k) { el.style.removeProperty(k); });
     });
   }
