@@ -142,6 +142,14 @@ a, button, .title-row > .title-style, .am-menu-link { color: var(--_colours---gr
   transform: none;
   transition-delay: calc(var(--i, 0) * 70ms + var(--c, 0) * 18ms);
 }
+/* closing: the letters keep turning the same way and flip away over the top, one after another,
+   lowest page first; each one only vanishes once it's edge-on, so you see the flip, not a fade */
+.title-row.is-closing .am-menu-link .am-ch {
+  opacity: 0;
+  transform: perspective(600px) rotateX(90deg);
+  transition: transform .36s cubic-bezier(.66, 0, 1, 1), opacity 0s linear;
+  transition-delay: calc(var(--r, 0) * 60ms + var(--c, 0) * 16ms), calc(var(--r, 0) * 60ms + var(--c, 0) * 16ms + .35s);
+}
 /* Colours: the page you point at turns red and everything else in the menu stays black (white on
    dark backgrounds), including the current page's title. Pointing at the title itself turns it red. */
 .title-row.lh-red:not(.on-dark) .am-menu-link,

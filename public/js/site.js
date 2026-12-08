@@ -232,7 +232,7 @@ try {
       if (switching) return; clearTimeout(t);
       t = setTimeout(function () {
         row.classList.add('is-closing'); row.classList.remove('is-open');
-        clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 500 + LIST.length * 50 + 50);
+        clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 400 + LIST.length * 60 + 160);
       }, 120);
     }
     if (hover) {
