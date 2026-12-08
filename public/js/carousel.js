@@ -90,8 +90,8 @@
     var ch = noise.getChannelData(0);
     for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 5);
   }
-  /* Browsers only let a page make sound once the visitor has clicked, tapped or pressed a key
-     on it (scrolling alone doesn't count), and they can pause the sound again when the tab is
+  /* The sound switches on with the visitor's first click, tap or key press (browsers only let a
+     page make sound after one; scrolling alone doesn't count), and they can pause the sound again when the tab is
      hidden or the page is restored from the back button. So: try to wake the sound on every
      kind of input, wake it again when the page comes back, and if it is asleep when a click is
      due, wake it and play that click as soon as it is awake instead of dropping it. */
@@ -129,7 +129,7 @@
   }
 
   /* ---- Layout (sizes from the reference, in centre-picture widths) ---- */
-  var SIDE = 0.52, GAP = 0.03;   // cards sit close together
+  var SIDE = 0.52, GAP = 0.015;   // cards sit close together
   function layout() {
     slides.forEach(function (s, i) {
       var d = wrap(i - pos), a = Math.abs(d), sg = d < 0 ? -1 : 1;
@@ -189,6 +189,49 @@
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
   // and the other set's cards are on their backs
   var flipping = false;
+  // keyframes for a quarter turn. The centre cards pick up a little motion blur as they turn
+  // edge-on (where they move fastest) and lose it as they settle; it's a plain CSS blur, which
+  // the graphics card handles, so the flip stays smooth even with every video playing
+  function quarter(tf, base, from, to, inward) {
+    var blurred = base === 'none' || !base;
+    var a = { transform: tf + ' perspective(2400px) rotateY(' + from + 'deg)' };
+    var z = { transform: tf + ' perspective(2400px) rotateY(' + to + 'deg)' };
+    if (blurred) { a.filter = 'blur(' + (inward ? 4 : 0) + 'px)'; z.filter = 'blur(' + (inward ? 0 : 4) + 'px)'; }
+    return [a, z];
+  }
+  // Before flipping, make sure the pictures about to turn in are loaded, so the flip never stalls
+  // halfway. (Usually they already are; if not, a small flipping square shows while they load.)
+  function mediaReady(setEl, limit) {
+    var kids = [].slice.call(setEl.children), m = kids.length, jobs = [];
+    kids.forEach(function (s, k) {
+      if (Math.min(k, m - k) > 5) return; // only the ones that will be on screen
+      var media = s.querySelector('.fc-media');
+      if (!media) return;
+      var img = media.querySelector('img');
+      if (img) jobs.push(img.decode ? img.decode().catch(function () {}) : Promise.resolve());
+      var bg = (media.style.backgroundImage || '').match(/url\(["']?([^"')]+)/);
+      if (bg) { var im = new Image(); im.src = bg[1]; jobs.push(im.decode ? im.decode().catch(function () {}) : Promise.resolve()); }
+      var v = media.querySelector('video');
+      if (v && v.readyState < 2) {
+        if (v.preload !== 'auto') { v.preload = 'auto'; try { v.load(); } catch (_) {} }
+        jobs.push(new Promise(function (res) { v.addEventListener('loadeddata', res, { once: true }); v.addEventListener('error', res, { once: true }); }));
+      }
+    });
+    return Promise.race([Promise.all(jobs), new Promise(function (res) { setTimeout(res, limit); })]);
+  }
+  var spinner = document.createElement('span');
+  spinner.className = 'fc-loading'; spinner.setAttribute('aria-hidden', 'true');
+  root.appendChild(spinner);
+  // get the other set ready in the background once the page has settled
+  addEventListener('load', function () {
+    setTimeout(function () {
+      [].forEach.call(root.querySelectorAll('[data-fc-set]'), function (st) { if (st !== set) mediaReady(st, 4000); });
+    }, 1500);
+  });
+
+  // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
+  // and the other set's cards are on their backs
+  var flipping = false;
   // Sideways motion blur for the flip: an SVG blur that only smears along x (CSS blur smears every way)
   var MB = [0, 2, 5, 9];
   (function () {
@@ -219,11 +262,21 @@
   // Speeding into the turn and out of it, so no time is spent with the cards edge-on.
   function show(name) {
     if (flipping || (set && set.getAttribute('data-fc-set') === name)) return;
+    flipping = true;
+    var next = root.querySelector('[data-fc-set="' + name + '"]');
+    tabs.forEach(function (x) { x.setAttribute('aria-selected', x.getAttribute('data-fc-show') === name ? 'true' : 'false'); });
+    placePill();
+    var slow = setTimeout(function () { root.classList.add('is-loading'); }, 120);
+    mediaReady(next, 2500).then(function () {
+      clearTimeout(slow); root.classList.remove('is-loading');
+      requestAnimationFrame(function () { flipTo(name); });
+    });
+  }
+  function flipTo(name) {
     var F = reduce || !AM ? 1 : 260;
     var IN = 'cubic-bezier(.66,0,1,1)', OUT = 'cubic-bezier(0,0,.34,1)';
     function seen() { return slides.filter(function (s) { return s.style.visibility !== 'hidden'; }); }
     function dist(s) { return Math.min(4, Math.abs(wrap(slides.indexOf(s) - pos))); }
-    flipping = true;
     root.classList.add('is-flipping');
     // the cards on screen now, and where each one sits (0 = centre, 1 = next to it, ...)
     var oldSet = set, out = seen().map(function (s) { return [s, dist(s)]; });
