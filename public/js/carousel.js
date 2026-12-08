@@ -50,6 +50,8 @@
   }
   function measure() {
     W = slides[0].offsetWidth || parseFloat(getComputedStyle(slides[0]).width) || 400;
+    var m0 = slides[0].querySelector('.fc-media');
+    if (m0 && m0.offsetHeight) { root.style.setProperty('--fc-mt', m0.offsetTop + 'px'); root.style.setProperty('--fc-mh', m0.offsetHeight + 'px'); }
     placePill();
     // the toggle's words sit on the same baseline as the name in the top bar
     var nm = document.querySelector('.nav-name'), tb = tabs[0];
@@ -189,16 +191,26 @@
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
   // and the other set's cards are on their backs
   var flipping = false;
-  // keyframes for a quarter turn. The centre cards pick up a little motion blur as they turn
-  // edge-on (where they move fastest) and lose it as they settle; it's a plain CSS blur, which
-  // the graphics card handles, so the flip stays smooth even with every video playing
-  function quarter(tf, base, from, to, inward) {
-    var blurred = base === 'none' || !base;
-    var a = { transform: tf + ' perspective(2400px) rotateY(' + from + 'deg)' };
-    var z = { transform: tf + ' perspective(2400px) rotateY(' + to + 'deg)' };
-    if (blurred) { a.filter = 'blur(' + (inward ? 4 : 0) + 'px)'; z.filter = 'blur(' + (inward ? 0 : 4) + 'px)'; }
-    return [a, z];
+  // keyframes for a quarter turn. (No blur: a filter flattens the card and would hide its edge.)
+  function quarter(tf, base, from, to) {
+    return [{ transform: tf + ' perspective(2400px) rotateY(' + from + 'deg)' },
+            { transform: tf + ' perspective(2400px) rotateY(' + to + 'deg)' }];
   }
+  // Each card has a little thickness, like a real playing card: two thin side faces stand at the
+  // picture's left and right edges, turned 90 degrees so they're invisible face-on and show as a
+  // thin strip as the card turns edge-on in a flip.
+  [].forEach.call(root.querySelectorAll('.fc-slide'), function (s) {
+    var e = document.createElement('div');
+    e.className = 'fc-edge'; e.setAttribute('aria-hidden', 'true');
+    e.innerHTML = '<i class="fc-edge-l"></i><i class="fc-edge-r"></i>';
+    s.appendChild(e);
+  });
+  // The cards' posters sit behind their videos; once a video is playing, take the poster away so it
+  // can't show as a dark hairline round the edge (e.g. Jellyfied's poster is navy, its video white)
+  [].forEach.call(root.querySelectorAll('.fc-media video'), function (v) {
+    v.addEventListener('playing', function () { v.parentNode.style.backgroundImage = 'none'; }, { once: true });
+  });
+
   // Before flipping, make sure the pictures about to turn in are loaded, so the flip never stalls
   // halfway. (Usually they already are; if not, a small flipping square shows while they load.)
   function mediaReady(setEl, limit) {
@@ -232,32 +244,6 @@
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
   // and the other set's cards are on their backs
   var flipping = false;
-  // Sideways motion blur for the flip: an SVG blur that only smears along x (CSS blur smears every way)
-  var MB = [0, 2, 5, 9];
-  (function () {
-    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
-    svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-    var defs = document.createElementNS(ns, 'defs');
-    MB.forEach(function (d, k) {
-      if (!k) return;
-      var f = document.createElementNS(ns, 'filter'); f.id = 'am-mb' + k;
-      f.setAttribute('x', '-20%'); f.setAttribute('width', '140%');
-      var g = document.createElementNS(ns, 'feGaussianBlur'); g.setAttribute('in', 'SourceGraphic'); g.setAttribute('stdDeviation', d + ' 0');
-      f.appendChild(g); defs.appendChild(f);
-    });
-    svg.appendChild(defs); document.body.appendChild(svg);
-  })();
-  // keyframes for a quarter turn; the blur builds up as the card turns edge-on (fastest) and clears as it settles
-  function quarter(tf, base, from, to, inward) {
-    var steps = [0, 1, 2, 3], kf = [];
-    steps.forEach(function (k) {
-      var p = k / 3, ang = from + (to - from) * p;
-      var level = Math.round((inward ? 1 - p : p) * 3);
-      kf.push({ offset: p, transform: tf + ' perspective(2400px) rotateY(' + ang + 'deg)', filter: (base === 'none' ? '' : base + ' ') + (level ? 'url(#am-mb' + level + ')' : 'blur(0px)') });
-    });
-    return kf;
-  }
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards.
   // Speeding into the turn and out of it, so no time is spent with the cards edge-on.
   function show(name) {

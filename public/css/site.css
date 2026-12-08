@@ -202,7 +202,13 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25 + 72px); overflow: clip; cursor: grab; }
 /* while the cards flip, nothing is cut off at the top or bottom (the sides still are) */
 .fc.is-flipping .fc-stage { overflow-x: clip; overflow-y: visible; }
-.fc.is-flipping .fc-slide { will-change: transform, filter; }
+.fc.is-flipping .fc-slide { will-change: transform; }
+/* a card's thickness (js: carousel): side faces at the picture's edges, seen only mid-flip */
+.fc-slide { transform-style: preserve-3d; }
+.fc-edge { position: absolute; left: 0; right: 0; top: var(--fc-mt, 36px); height: var(--fc-mh, 0); pointer-events: none; transform-style: preserve-3d; }
+.fc-edge i { position: absolute; top: 0; bottom: 0; width: 5px; background: var(--_colours---grey--300); }
+.fc-edge-l { left: 0; transform-origin: 0 50%; transform: rotateY(90deg); }
+.fc-edge-r { right: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); }
 /* the little loader: a square flipping over, shown only if the next pictures take a moment */
 .fc-loading {
   position: fixed; left: 50%; top: 50%; z-index: 9050;
