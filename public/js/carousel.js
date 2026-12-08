@@ -3,10 +3,10 @@
      blur and fade the further out they are. It loops endlessly.
    - Mouse wheel / trackpad, swiping, dragging, clicking a side picture or the arrow keys move it;
      it always settles on a picture, easing with the site curve. A click sounds as each one passes.
-   - Each picture carries its name top-left and, upside down, bottom-right.
+   - Each picture carries its name in the card corners: top-left and, upside down, bottom-right.
    - The toggle switches between Case studies and Archive.
-   - Opening a case study: the others slide apart, the names travel to the corners, the picture
-     grows, then the project page morphs in. */
+   - Opening a case study: the others slide apart, the names travel to the corners, the project's
+     main image opens inside the card and grows into the project page's opening image. */
 (function () {
   var root = document.querySelector('[data-fc]');
   if (!root) return;
@@ -199,17 +199,26 @@
   });
 
   /* ---- Opening a case study ----
-     1. The other pictures slide apart and off the screen.
-     2. At the same time the picture's two names travel out to the top-left and bottom-right corners,
-        where the project page shows its title.
-     3. The picture then grows in the centre, and the project page morphs in from it. */
+     1. The other pictures slide apart and off the screen, while the card's names travel to the
+        top-left and bottom-right corners (where the project page shows its title).
+     2. The project's main image opens up inside the card from a thin strip in the middle.
+     3. The box then grows from the card's shape into the full main image of the project page,
+        and the page morphs in underneath, already in place. */
   var opening = false, hiddenEls = [];
+  function heroRect() {
+    var p = document.createElement('div');
+    p.className = 'am-hero-probe';
+    document.body.appendChild(p);
+    var r = p.getBoundingClientRect();
+    p.remove();
+    return r;
+  }
   function openProject(s) {
     if (opening) return;
     opening = true;
     var href = s.getAttribute('href');
     var media = s.querySelector('.fc-media');
-    var labels = [s.querySelector('.fc-name:not(.is-bottom)'), s.querySelector('.fc-name.is-bottom')];
+    var labels = [s.querySelector('.card-corner .title-style'), s.querySelector('.card-corner-bottom .title-style')];
     var rows = [document.querySelector('.title-row:not(.bottom) > .title-style'), document.querySelector('.title-row.bottom > .title-style')];
     var T = reduce ? 1 : 700, ease = AM ? AM.css : 'ease';
     function fixed(el, r) {
@@ -220,57 +229,72 @@
     }
     function hide(el) { el.style.visibility = 'hidden'; hiddenEls.push(el); }
 
-    // 1. the others slide apart, off the screen
+    // 1a. the others slide apart, off the screen
     slides.forEach(function (o) {
       if (o === s) return;
       var dir = wrap(slides.indexOf(o) - slides.indexOf(s)) < 0 ? -1 : 1;
       o.animate([{ transform: o.style.transform }, { transform: o.style.transform + ' translateX(' + (dir * innerWidth * 1.6) + 'px)' }],
-        { duration: T, easing: ease, fill: 'forwards' });
+        { duration: T * 1.2, easing: ease, fill: 'forwards' });
     });
     var toggle = root.querySelector('.fc-toggle');
     if (toggle) toggle.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.5, easing: ease, fill: 'forwards' });
 
-    // 2. the names travel to the corners (the corner titles fade out to make room)
+    // 1b. the names travel to the corners (the corner titles fade out to make room)
     var names = labels.map(function (lab, k) {
       var dest = rows[k];
       if (!lab || !dest) return null;
       var r = lab.getBoundingClientRect(), d = dest.getBoundingClientRect(), ds = getComputedStyle(dest), ls = getComputedStyle(lab);
-      var scale = r.width / lab.offsetWidth || 1;
+      var scale = r.width / (lab.offsetWidth || r.width) || 1;
       var el = document.createElement('div');
       el.className = 'title-style';
       el.textContent = lab.textContent;
-      fixed(el, { left: k ? r.right - lab.offsetWidth * scale : r.left, top: r.top, width: 0, height: 0 });
-      el.style.width = 'auto'; el.style.height = 'auto'; el.style.whiteSpace = 'nowrap'; el.style.lineHeight = '1';
+      fixed(el, { left: r.left, top: r.top, width: 0, height: 0 });
+      el.style.width = 'auto'; el.style.height = 'auto'; el.style.whiteSpace = 'nowrap'; el.style.lineHeight = ls.lineHeight;
       el.style.color = ds.color; el.style.transformOrigin = '0 0';
       hide(lab);
       var fromFs = parseFloat(ls.fontSize) * scale + 'px';
-      var flip = k ? 'rotate(180deg) translate(-100%,-100%)' : 'none';
       el.style.fontSize = fromFs;
-      // the bottom name lines up by its right edge, like the corner title it becomes
+      var flip = k ? 'rotate(180deg) translate(-100%,-100%)' : 'none';
       var endLeft = k ? d.right - el.offsetWidth * parseFloat(ds.fontSize) / parseFloat(fromFs) : d.left;
       el.animate([
-        { left: el.style.left, top: r.top + 'px', fontSize: fromFs, transform: flip },
+        { left: r.left + 'px', top: r.top + 'px', fontSize: fromFs, transform: flip },
         { left: endLeft + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: flip }
-      ], { duration: T, easing: ease, fill: 'forwards' });
+      ], { duration: T * 1.3, easing: ease, fill: 'forwards' });
       dest.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.4, easing: ease, fill: 'forwards' });
       return el;
     });
 
-    // 3. then the picture grows in the centre
+    // 2. the project's main image opens up inside the card from the middle
     var mr = media.getBoundingClientRect();
-    var pic = fixed(media.cloneNode(true), mr);
-    var vc = pic.querySelector('video'), vo = media.querySelector('video');
+    var box = fixed(document.createElement('div'), mr);
+    box.style.overflow = 'hidden';
+    var card = media.cloneNode(true);
+    card.style.cssText += ';position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;';
+    var vc = card.querySelector('video'), vo = media.querySelector('video');
     if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {}); }
+    box.appendChild(card);
     hide(media);
-    var H = Math.min(innerHeight * 0.74, innerWidth * 0.9 * mr.height / mr.width), Wd = H * mr.width / mr.height;
-    pic.animate([
+    var heroSrc = s.getAttribute('data-hero');
+    var wipe = null;
+    if (heroSrc) {
+      var img = document.createElement('div');
+      img.style.cssText = 'position:absolute;inset:0;background:var(--_colours---grey--900) url("' + heroSrc + '") center / cover no-repeat;clip-path:inset(0 50% 0 50%);';
+      box.appendChild(img);
+      wipe = img.animate([{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }],
+        { duration: T, delay: T * 0.25, easing: ease, fill: 'forwards' });
+      var pre = new Image(); pre.src = heroSrc;
+    }
+
+    // 3. the box grows from the card into the page's main image
+    var hr = heroRect();
+    box.animate([
       { left: mr.left + 'px', top: mr.top + 'px', width: mr.width + 'px', height: mr.height + 'px' },
-      { left: (innerWidth - Wd) / 2 + 'px', top: (innerHeight - H) / 2 + 'px', width: Wd + 'px', height: H + 'px' }
-    ], { duration: T, delay: T * 0.6, easing: ease, fill: 'both' }).onfinish = function () {
-      // hand over to the page-to-page morph: picture -> project's main image, names -> corner titles
+      { left: hr.left + 'px', top: hr.top + 'px', width: hr.width + 'px', height: hr.height + 'px' }
+    ], { duration: T * 1.2, delay: T * 1.05, easing: ease, fill: 'both' }).onfinish = function () {
+      // hand over to the page-to-page morph: box -> project's main image, names -> corner titles
       [].forEach.call(document.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
-      pic.style.viewTransitionName = 'am-hero';
+      box.style.viewTransitionName = 'am-hero';
       if (names[0]) names[0].style.viewTransitionName = 'am-title-top';
       if (names[1]) names[1].style.viewTransitionName = 'am-title-bottom';
       try { sessionStorage.setItem('am-vt', '1'); } catch (_) {}
