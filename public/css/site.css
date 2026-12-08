@@ -385,8 +385,9 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   opacity: 0;
 }
 .tz-square.is-ready .tz-label { opacity: 1; transition: left .8s var(--am-ease), top .8s var(--am-ease), transform .8s var(--am-ease), opacity .3s; }
-.tz-time { font-size: clamp(12px, 4.2cqi, 24px); letter-spacing: .02em; }
-.tz-city { font-size: clamp(16px, 6.2cqi, 34px); letter-spacing: -.01em; margin-top: .12em; }
+/* the same type as the name and clock in the top bar (and the same grey: you can't click them) */
+.tz-time, .tz-city { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--am-meta); }
+
 @media (max-width: 767px) {
   .contact-text, .tz-wrap { grid-column: 1 / -1; }
   .tz-wrap { justify-content: center; }
