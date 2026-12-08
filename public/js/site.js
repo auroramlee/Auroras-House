@@ -764,7 +764,7 @@ try {
       el.getAnimations().forEach(function (a) { a.onfinish = null; a.cancel(); });
       el.style.transform = 'translateY(101%)';
       var a = el.animate([{ transform: from === 'none' ? 'translateY(0)' : from }, { transform: 'translateY(101%)' }],
-        { duration: reduce ? 1 : DROP, delay: reduce ? 0 : (delay || 0), easing: FALL });
+        { duration: reduce ? 1 : DROP, delay: reduce ? 0 : (delay || 0), easing: FALL, fill: 'backwards' });   // hold still while it waits its turn
       a.onfinish = function () { el.remove(); };
     }
     var F = {
@@ -840,9 +840,13 @@ try {
       // stop before half way and it falls back; stop for a little longer and everything falls
       clearTimeout(rest); clearTimeout(idle);
       rest = setTimeout(function () {
-        pos = goal; step();                           // catch up with the scroll first (a snap may be due)
-        frames.forEach(function (fr, i) { if (fr.lifting()) fr.release(); });
-        goal = pos; base = frames.map(function (fr, i) { return pos + i * LAG; });
+        // decide from where the scroll ended, but move each picture on from where it is now (no jump)
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        frames.forEach(function (fr, i) {
+          if (!fr.lifting()) return;
+          if ((goal - base[i]) / LIFT >= 0.5) fr.snap(); else fr.release();
+        });
+        pos = goal; base = frames.map(function (fr, i) { return pos + i * LAG; });
       }, 260);
       idle = setTimeout(function () { frames.forEach(function (fr, i) { fr.sweep(i * 40); }); }, 1300);
     }
