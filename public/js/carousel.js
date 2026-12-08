@@ -155,7 +155,7 @@
     });
     // The click: when a card locks into the centre (or as it passes through the centre on a fast scroll)
     var k = Math.round(pos), hit = null;
-    if (Math.abs(pos - k) < 0.04) hit = k;
+    if (Math.abs(pos - k) < 0.012) hit = k;
     else if (Math.floor(prevPos) !== Math.floor(pos)) hit = pos > prevPos ? Math.floor(pos) : Math.ceil(pos);
     if (hit !== null && hit !== clickedAt) { clickedAt = hit; if (booted) click(); }
     prevPos = pos;
