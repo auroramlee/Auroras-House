@@ -683,8 +683,8 @@ try {
     '/assets/6ae78455322a48c7c2aa468c_114.webp', '/assets/6ae78455322a48c7c2aa483c_OCA_IdentityUpdate_IS_240605-01.webp',
     '/assets/6ae78455322a48c7c2aa490e_Bendito_Mockup-N-Free-T_Shirt.webp', '/assets/6ae7bfae1ec8070a642cf2da_Hero-image.webp',
     '/assets/6ae78455322a48c7c2aa4785_370115100_990556675530854_4452422369331295897_n.webp'];
-  var FULL = 1100;   // scroll distance (px of wheel) to fill a frame completely
-  var STEP = 650;    // scroll distance between one set of pictures and the next
+  var FULL = 2600;   // scroll distance (px of wheel) to fill a frame completely
+  var STEP = 2000;   // scroll distance between one set of pictures and the next
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
@@ -708,7 +708,7 @@ try {
         shown = i;
         var im = img(i); reel.appendChild(im);    // newest on top
         if (!reduce) im.animate([{ clipPath: dir < 0 ? 'inset(0 0 100% 0)' : 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-          { duration: 600, easing: window.AM ? AM.css : 'ease' });
+          { duration: 1100, easing: window.AM ? AM.css : 'ease' });
         img(mod(i + dir));                          // the next one, ready
       }
     };
@@ -716,11 +716,11 @@ try {
 
   function init() {
     var hosts = [].slice.call(d.querySelectorAll('.faq-card .faq-front'));
-    var stagger = 0.22;                               // how far each About card lags the one before
+    var stagger = 0.12;                               // how far each About card lags the one before
     if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; stagger = 0; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var acc = 0, travel = 0, set = 0, idle = 0, back = null, last = 1;
+    var acc = 0, travel = 0, set = 0, idle = 0;
     function draw() {
       var from = acc >= 0 ? 'bottom' : 'top', g = Math.min(1, Math.abs(acc) / FULL), n = frames.length;
       frames.forEach(function (fr, i) {
@@ -729,30 +729,33 @@ try {
         fr.set(Math.max(0, Math.min(1, (g - stagger * k) / span)), from);
       });
     }
-    var lastK = -1;
+    // The wheel moves a goal; what you see glides after it, so it never jumps with a flick.
+    var lastK = -1, goal = 0, raf = 0;
+    function loop() {
+      acc += (goal - acc) * (reduce ? 1 : 0.06);
+      if (Math.abs(goal - acc) < 0.5) { acc = goal; raf = 0; } else raf = requestAnimationFrame(loop);
+      draw();
+    }
+    function kick() { if (!raf) raf = requestAnimationFrame(loop); }
     function push(dy) {
       if (!dy) return;
-      if (back) { back.stop = true; back = null; }
+      dy = Math.max(-60, Math.min(60, dy));          // one big flick counts as a small step
       var dir = dy > 0 ? 1 : -1;
-      acc = Math.max(-FULL * 1.2, Math.min(FULL * 1.2, acc + dy));
+      goal = Math.max(-FULL * 1.1, Math.min(FULL * 1.1, goal + dy));
       travel += Math.abs(dy);
       var k = Math.floor(travel / STEP);              // a new set of pictures every STEP of scrolling
       if (k !== lastK) { if (lastK >= 0) set += dir; lastK = k; frames.forEach(function (fr) { fr.pic(set, dir); }); }
-      draw();
+      kick();
       clearTimeout(idle);
-      idle = setTimeout(settle, 220);
+      idle = setTimeout(settle, 450);
     }
-    // stopped: everything eases back out the way it came
-    function settle() {
-      var from = acc;
-      if (reduce || !window.AM) { acc = 0; draw(); return; }
-      back = AM.tween(900, function (e) { acc = from * (1 - e); draw(); }, function () { back = null; });
-    }
+    // stopped: everything glides back out the way it came
+    function settle() { goal = 0; kick(); }
     draw();
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
     addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
-    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push((ty - y) * 2); ty = y; }, { passive: true });
+    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push(ty - y); ty = y; }, { passive: true });
     addEventListener('touchend', function () { ty = null; }, { passive: true });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
