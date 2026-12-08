@@ -78,8 +78,8 @@
 .title-row:not(.on-dark):has(.am-menu-link:hover) > .title-style { color: var(--_colours---grey--900) !important; }
 .title-row.on-dark .am-menu-link,
 .title-row.on-dark:has(.am-menu-link:hover) > .title-style { color: var(--_colours---grey--100) !important; }
-.title-row .am-menu-link:hover,
-.title-row .am-menu-link:focus-visible { color: var(--_colours---red--100) !important; }
+/* (:not(#_) only lifts this above the black rules, so the page you point at always wins) */
+.title-row .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---red--100) !important; }
 
 /* 4. Works carousel: the home page is one screen; scrolling moves the pictures (js: carousel) --- */
 html.page-works, html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none; }
