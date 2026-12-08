@@ -42,3 +42,9 @@
 .working-hours .uk-3.hot .work-block { background-color: var(--_colours---yellow--600); opacity: 1; filter: none; }
 .working-hours .key-swatch-hours { background-color: var(--_colours---yellow--600); }
 .hrs-tip { color: var(--_colours---grey--900) !important; }
+
+/* Contact page */
+.contact-big { display: flex; flex-direction: column; align-items: flex-start; gap: .15em; }
+.contact-email { color: inherit; text-decoration: none; overflow-wrap: anywhere; transition: color .3s; }
+.contact-email:hover { color: var(--_colours---grey--100); }
+.contact-social { opacity: .55; }

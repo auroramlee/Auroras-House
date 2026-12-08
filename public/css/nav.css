@@ -1,0 +1,36 @@
+/* Corner navigation (see js/nav.js) */
+.title-row { cursor: pointer; outline: none; }
+.am-menu {
+  position: absolute;
+  top: 100%;
+  left: var(--_layout---grid-margin);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+  padding-bottom: 12px;
+  pointer-events: none;
+}
+.am-menu-link {
+  display: block;
+  height: auto;
+  text-decoration: none;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-60%);
+  clip-path: inset(0 0 100% 0);
+  transition: transform .55s, clip-path .55s, opacity .35s, color .2s;
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+.title-row.is-open .am-menu { pointer-events: auto; }
+.title-row.is-open .am-menu-link { opacity: 1; transform: none; clip-path: inset(0 0 -10% 0); }
+
+/* Keep the menu in the normal text colour while the title is hovered; the hovered page turns red */
+.title-row.lh-red:not(.on-dark) .am-menu-link,
+.title-row.lh-white:not(.on-dark) .am-menu-link { color: var(--_colours---grey--900) !important; }
+.title-row.on-dark .am-menu-link { color: var(--_colours---grey--100) !important; }
+.title-row .am-menu-link:hover,
+.title-row .am-menu-link:focus-visible { color: var(--_colours---red--100) !important; }
+
+/* Top bar: just the name and the clock */
+.nav-info .nav-time { grid-column: 4; }

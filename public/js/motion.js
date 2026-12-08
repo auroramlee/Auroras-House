@@ -125,7 +125,7 @@
       if (!e.viewTransition) { D.classList.remove('am-vt'); ss(KEY, null); return; }
       // Coming back to Works from a project: the project's hero shrinks back into its card
       var path = fromPath();
-      if (path && location.pathname.replace(/\/$/, '') === '/works' && window.AMCarousel) {
+      if (path && (location.pathname === '/' || location.pathname.replace(/\/$/, '') === '/works') && window.AMCarousel) {
         var i = window.AMCarousel.indexOf(path);
         if (i > -1) {
           window.AMCarousel.jump(i);
