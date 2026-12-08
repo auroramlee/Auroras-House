@@ -665,12 +665,68 @@ try {
 })();
 } catch (e) { console.error('faq.js', e); }
 
+try {
+(function () {
+/* ---- Sound: a short mechanical click made in the browser (no audio file), shared as window.AMClick
+   (the Works carousel as a card locks into the centre; About/Contact as a picture hits the top). Browsers keep sound
+     muted until the first click, tap or key press on the site; it starts from then. ---- */
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = null, noise = null, lastClick = 0;
+  function makeCtx() {
+    if (ctx || !AC) return;
+    try { ctx = new AC(); } catch (e) { return; }
+    var len = Math.floor(ctx.sampleRate * 0.04);
+    noise = ctx.createBuffer(1, len, ctx.sampleRate);
+    var ch = noise.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 5);
+  }
+  /* The sound switches on with the visitor's first click, tap or key press (browsers only let a
+     page make sound after one; scrolling alone doesn't count), and they can pause the sound again when the tab is
+     hidden or the page is restored from the back button. So: try to wake the sound on every
+     kind of input, wake it again when the page comes back, and if it is asleep when a click is
+     due, wake it and play that click as soon as it is awake instead of dropping it. */
+  function wake() {
+    if (ctx && ctx.state === 'closed') ctx = null;
+    makeCtx();
+    if (ctx && ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); return p; }
+  }
+  ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend', 'wheel', 'mousemove'].forEach(function (ev) { addEventListener(ev, wake, { passive: true, capture: true }); });
+  addEventListener('pageshow', wake);
+  addEventListener('focus', wake);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
+  makeCtx(); wake();
+  function click() {
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+      var p = wake();
+      if (p && p.then) p.then(function () { if (ctx && ctx.state === 'running') play(); }, function () {});
+      return;
+    }
+    play();
+  }
+  function play() {
+    var now = performance.now();
+    if (now - lastClick < 40) return;
+    lastClick = now;
+    var t = ctx.currentTime;
+    var src = ctx.createBufferSource(); src.buffer = noise;
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400 + Math.random() * 400; bp.Q.value = 1.2;
+    var g = ctx.createGain(); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t);
+    var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.03);
+    var g2 = ctx.createGain(); g2.gain.setValueAtTime(0.35, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    o.connect(g2); g2.connect(ctx.destination); o.start(t); o.stop(t + 0.05);
+  }
+
+  window.AMClick = click;
+})();
+} catch (e) { console.error('click.js', e); }
 /* ---- Scroll pictures (About cards, Contact clock) ----
    About and Contact never scroll, so the wheel (or a swipe) deals pictures of the work instead:
-   - scroll down and a picture rises from the bottom in one decisive move (site easing), like a card dealt;
-     keep scrolling and the next one comes up over it. On About the cards follow one after another.
-   - scroll up and the newest goes back down.
-   - stop, and they go down one by one, newest first (any hidden completely behind the one in front go with it). */
+   - scroll down and a picture is pulled up from the bottom, faster and faster, and snaps to the top with a click,
+     like a magnet; keep scrolling and the next one comes up over it. On About the cards follow one after another.
+   - scroll up and the newest falls back out.
+   - stop, and the magnet lets go: they all fall out of the bottom, nearly together. */
 try {
 (function () {
   var d = document;
@@ -684,8 +740,11 @@ try {
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
-  var DEAL = 700, DROP = 560;   // how long a picture takes to rise / to go down (ms)
-  var css = function () { return window.AM ? AM.css : 'cubic-bezier(.99,0,.34,1)'; };
+  var DEAL = 760, DROP = 640;   // how long a picture takes to rise / to fall (ms)
+  // Rising: slow to start, then pulled harder and harder until it snaps to the top, like a magnet.
+  var PULL = 'cubic-bezier(.7,0,.84,0)';
+  // Falling: the magnet lets go; a moment's hang, then gravity takes it out of the bottom.
+  var FALL = 'cubic-bezier(.5,0,.9,.3)';
 
   // Pictures keep their own shape: full width of the frame, their own height (up to the frame's),
   // sitting on the bottom edge, so they stack in uneven bands.
@@ -697,44 +756,47 @@ try {
     function filled() { host.classList.toggle('is-filled', stack.length > 0); }
     function drop(pic, delay) {
       stack.splice(stack.indexOf(pic), 1);
-      var a = pic.el.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(100% 0 0 0)' }],
-        { duration: reduce ? 1 : DROP, delay: reduce ? 0 : delay, easing: css(), fill: 'forwards' });
+      var from = getComputedStyle(pic.el).transform;   // where it is now, even mid-rise
+      if (pic.up) { pic.up.onfinish = null; pic.up.cancel(); }
+      var a = pic.el.animate([{ transform: from === 'none' ? 'translateY(0)' : from }, { transform: 'translateY(101%)' }],
+        { duration: reduce ? 1 : DROP, delay: reduce ? 0 : delay, easing: FALL, fill: 'forwards' });
+      pic.el.style.transform = 'translateY(101%)';
       a.onfinish = function () { pic.el.remove(); };
     }
     return {
-      // one picture rises from the bottom in one go
+      // one picture rises from the bottom and snaps to the top, with a click
       deal: function (delay) {
         var el = new Image(); el.src = PICS[mod(next + shift)]; el.alt = ''; el.decoding = 'async';
-        el.style.zIndex = z++; el.style.clipPath = 'inset(100% 0 0 0)';
+        el.style.zIndex = z++; el.style.transform = 'translateY(101%)';
         reel.appendChild(el); new Image().src = PICS[mod(next + 1 + shift)];
         next++;
         var pic = { el: el };
         stack.push(pic);
-        el.animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-          { duration: reduce ? 1 : DEAL, delay: reduce ? 0 : delay, easing: css(), fill: 'forwards' });
+        pic.up = el.animate([{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }],
+          { duration: reduce ? 1 : DEAL, delay: reduce ? 0 : delay, easing: PULL, fill: 'forwards' });
+        pic.up.onfinish = function () { el.style.transform = 'none'; pic.up = null; if (window.AMClick) AMClick(); };
         while (stack.length > 6) { stack.shift().el.remove(); }   // the oldest are long covered
         filled();
       },
-      // scrolling up: the newest goes back down
+      // scrolling up: the newest falls back out
       undeal: function (delay) { if (!stack.length) return; drop(stack[stack.length - 1], delay); next--; filled(); },
-      // stopped: down one by one, newest first; one hidden completely behind the picture in front of it goes with it
-      sweep: function (delay, gap) {
-        var order = stack.slice().reverse(), leaders = [], at = 0;
+      // stopped: they all fall, nearly together (newest a hair first; one hidden behind the one in front goes with it)
+      sweep: function (delay) {
+        var order = stack.slice().reverse(), leaders = [];
         order.forEach(function (pic) {
           var h = pic.el.offsetHeight, lead = null;
           for (var i = 0; i < leaders.length; i++) if (leaders[i].h >= h - 1) { lead = leaders[i]; break; }
-          if (!lead) { lead = { h: h, t: delay + at * gap }; leaders.push(lead); at++; }
+          if (!lead) { lead = { h: h, t: delay + leaders.length * 45 + Math.random() * 30 }; leaders.push(lead); }
           drop(pic, lead.t);
         });
         filled();
-        return at;
       }
     };
   }
 
   function init() {
     var hosts = [].slice.call(d.querySelectorAll('.faq-card .faq-front'));
-    var STAGGER = 110;                               // About: each card a beat behind the one to its left
+    var STAGGER = 110;                                  // About: each card a beat behind the one to its left
     if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
@@ -748,7 +810,7 @@ try {
       if (now - lastT > 300) acc = 0;                 // a small nudge long ago doesn't add up
       lastT = now;
       clearTimeout(idle);
-      idle = setTimeout(function () { each(function (fr, t) { fr.sweep(t, 150); }); }, 1100);
+      idle = setTimeout(function () { frames.forEach(function (fr, i) { fr.sweep(i * 40); }); }, 1100);
       if (now < busy) return;                         // one deliberate move at a time
       acc += Math.max(-60, Math.min(60, dy));
       if (Math.abs(acc) < NEED) return;

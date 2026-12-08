@@ -86,55 +86,8 @@
     if (hero) { var im = new Image(); im.src = hero; }
   }
 
-  /* ---- Sound: a short mechanical click made in the browser (no audio file). Browsers keep sound
-     muted until the first click, tap or key press on the site; it starts from then. ---- */
-  var AC = window.AudioContext || window.webkitAudioContext;
-  var ctx = null, noise = null, lastClick = 0;
-  function makeCtx() {
-    if (ctx || !AC) return;
-    try { ctx = new AC(); } catch (e) { return; }
-    var len = Math.floor(ctx.sampleRate * 0.04);
-    noise = ctx.createBuffer(1, len, ctx.sampleRate);
-    var ch = noise.getChannelData(0);
-    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 5);
-  }
-  /* The sound switches on with the visitor's first click, tap or key press (browsers only let a
-     page make sound after one; scrolling alone doesn't count), and they can pause the sound again when the tab is
-     hidden or the page is restored from the back button. So: try to wake the sound on every
-     kind of input, wake it again when the page comes back, and if it is asleep when a click is
-     due, wake it and play that click as soon as it is awake instead of dropping it. */
-  function wake() {
-    if (ctx && ctx.state === 'closed') ctx = null;
-    makeCtx();
-    if (ctx && ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); return p; }
-  }
-  ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend', 'wheel', 'mousemove'].forEach(function (ev) { addEventListener(ev, wake, { passive: true, capture: true }); });
-  addEventListener('pageshow', wake);
-  addEventListener('focus', wake);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
-  makeCtx(); wake();
-  function click() {
-    if (!ctx) return;
-    if (ctx.state !== 'running') {
-      var p = wake();
-      if (p && p.then) p.then(function () { if (ctx && ctx.state === 'running') play(); }, function () {});
-      return;
-    }
-    play();
-  }
-  function play() {
-    var now = performance.now();
-    if (now - lastClick < 40) return;
-    lastClick = now;
-    var t = ctx.currentTime;
-    var src = ctx.createBufferSource(); src.buffer = noise;
-    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400 + Math.random() * 400; bp.Q.value = 1.2;
-    var g = ctx.createGain(); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-    src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t);
-    var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.03);
-    var g2 = ctx.createGain(); g2.gain.setValueAtTime(0.35, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-    o.connect(g2); g2.connect(ctx.destination); o.start(t); o.stop(t + 0.05);
-  }
+  /* ---- Sound: the shared click (site.js, window.AMClick) ---- */
+  function click() { if (window.AMClick) AMClick(); }
 
   /* ---- Layout (sizes from the reference, in centre-picture widths) ---- */
   var SIDE = 0.52, GAP = 0.015;   // cards sit close together
