@@ -377,12 +377,15 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   background: var(--_colours---yellow--300);
   container-type: inline-size;
 }
-.tz-reel { position: absolute; inset: 0; overflow: hidden; clip-path: inset(100% 0 0 0); pointer-events: none; }
-.tz-reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-/* while pictures fill the panel, the place labels stay readable over both the pictures and the yellow */
+/* scroll pictures (js: scrollpics): a picture layer inside the frame, under its words */
+.am-reel { position: absolute; inset: 0; overflow: hidden; clip-path: inset(100% 0 0 0); pointer-events: none; z-index: -1; }
+.am-reel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.tz-square, .faq-front { isolation: isolate; }
+/* while pictures are in, the words stay readable over both the pictures and the colour behind */
 .tz-square .tz-label { z-index: 1; }
 .tz-square.is-filled .tz-label { mix-blend-mode: difference; }
 .tz-square.is-filled .tz-time, .tz-square.is-filled .tz-city { color: var(--_colours---grey--100); }
+.faq-front.is-filled { color: var(--_colours---grey--100); text-shadow: 0 0 12px rgba(0,0,0,.35); }
 .tz-label {
   position: absolute; left: 0; top: 0;
   display: flex; flex-direction: column; align-items: flex-start;

@@ -665,10 +665,14 @@ try {
 })();
 } catch (e) { console.error('faq.js', e); }
 
-/* ---- Contact: scroll to fill the clock with work ----
-   Scrolling on Contact raises a picture into the clock panel from the bottom; keep scrolling and it
-   fills further while the pictures go round, each new one rising up over the last. Stop, and the
-   pictures sink back down out of the panel. (The page itself never scrolls, so the wheel is free.) */
+/* ---- Scroll pictures (About cards, Contact clock) ----
+   About and Contact never scroll, so the wheel (or a swipe) plays pictures of the work instead:
+   - scrolling down raises pictures up into the frames from the bottom,
+   - scrolling up brings them down from the top (and goes round the pictures the other way),
+   - change direction and they slide back the way they came before coming in from the other side,
+   - stop, and they ease back out of sight.
+   On About the four cards are offset: they fill one after another (left first going down, right
+   first going up), each showing a different picture. It takes a good few scroll steps to fill. */
 try {
 (function () {
   var d = document;
@@ -679,49 +683,78 @@ try {
     '/assets/6ae78455322a48c7c2aa468c_114.webp', '/assets/6ae78455322a48c7c2aa483c_OCA_IdentityUpdate_IS_240605-01.webp',
     '/assets/6ae78455322a48c7c2aa490e_Bendito_Mockup-N-Free-T_Shirt.webp', '/assets/6ae7bfae1ec8070a642cf2da_Hero-image.webp',
     '/assets/6ae78455322a48c7c2aa4785_370115100_990556675530854_4452422369331295897_n.webp'];
-  var STEP = 240;          // scroll distance per picture
-  var FILL = 520;          // scroll distance to fill the whole panel
-  function init() {
-    var sq = d.querySelector('[data-tz-square]');
-    if (!sq) return;
-    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var reel = d.createElement('div'); reel.className = 'tz-reel'; reel.setAttribute('aria-hidden', 'true');
-    sq.insertBefore(reel, sq.firstChild);
-    var imgs = [], fill = 0, dist = 0, idx = -1, idle = 0, back = null;
-    function pic(i) {
+  var FULL = 1100;   // scroll distance (px of wheel) to fill a frame completely
+  var STEP = 650;    // scroll distance between one set of pictures and the next
+  var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function mod(n) { return ((n % N) + N) % N; }
+
+  function Frame(host, shift) {
+    var reel = d.createElement('div'); reel.className = 'am-reel'; reel.setAttribute('aria-hidden', 'true');
+    host.insertBefore(reel, host.firstChild);
+    var imgs = {}, shown = null;
+    function img(i) {
       if (!imgs[i]) { var im = new Image(); im.src = PICS[i]; im.alt = ''; im.decoding = 'async'; reel.appendChild(im); imgs[i] = im; }
       return imgs[i];
     }
-    function draw() { reel.style.clipPath = 'inset(' + ((1 - fill) * 100).toFixed(2) + '% 0 0 0)'; sq.classList.toggle('is-filled', fill > 0.02); }
-    function show(i) {
-      var im = pic(i);
-      reel.appendChild(im);                     // newest on top
-      if (!reduce) im.animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 450, easing: window.AM ? AM.css : 'ease' });
-      pic((i + 1) % PICS.length);                // have the next one ready
+    return {
+      // f: 0..1 how full; from: 'bottom' or 'top'
+      set: function (f, from) {
+        var cut = ((1 - f) * 100).toFixed(2) + '%';
+        reel.style.clipPath = from === 'top' ? 'inset(0 0 ' + cut + ' 0)' : 'inset(' + cut + ' 0 0 0)';
+        host.classList.toggle('is-filled', f > 0.02);
+      },
+      pic: function (set, dir) {
+        var i = mod(set + shift); if (i === shown) return;
+        shown = i;
+        var im = img(i); reel.appendChild(im);    // newest on top
+        if (!reduce) im.animate([{ clipPath: dir < 0 ? 'inset(0 0 100% 0)' : 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+          { duration: 600, easing: window.AM ? AM.css : 'ease' });
+        img(mod(i + dir));                          // the next one, ready
+      }
+    };
+  }
+
+  function init() {
+    var hosts = [].slice.call(d.querySelectorAll('.faq-card .faq-front'));
+    var stagger = 0.22;                               // how far each About card lags the one before
+    if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; stagger = 0; }
+    if (!hosts.length) return;
+    var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
+    var acc = 0, travel = 0, set = 0, idle = 0, back = null, last = 1;
+    function draw() {
+      var from = acc >= 0 ? 'bottom' : 'top', g = Math.min(1, Math.abs(acc) / FULL), n = frames.length;
+      frames.forEach(function (fr, i) {
+        var k = acc >= 0 ? i : n - 1 - i;           // going down the left card leads; going up the right one
+        var span = 1 - stagger * (n - 1);           // so the last card still reaches full
+        fr.set(Math.max(0, Math.min(1, (g - stagger * k) / span)), from);
+      });
     }
+    var lastK = -1;
     function push(dy) {
+      if (!dy) return;
       if (back) { back.stop = true; back = null; }
-      fill = Math.min(1, fill + Math.abs(dy) / FILL);
-      dist += Math.abs(dy);
-      var n = Math.floor(dist / STEP) % PICS.length;
-      if (n !== idx) { idx = n; show(n); }
+      var dir = dy > 0 ? 1 : -1;
+      acc = Math.max(-FULL * 1.2, Math.min(FULL * 1.2, acc + dy));
+      travel += Math.abs(dy);
+      var k = Math.floor(travel / STEP);              // a new set of pictures every STEP of scrolling
+      if (k !== lastK) { if (lastK >= 0) set += dir; lastK = k; frames.forEach(function (fr) { fr.pic(set, dir); }); }
       draw();
       clearTimeout(idle);
-      idle = setTimeout(settle, 200);
+      idle = setTimeout(settle, 220);
     }
-    // stopped scrolling: the pictures sink back down
+    // stopped: everything eases back out the way it came
     function settle() {
-      var from = fill;
-      if (reduce || !window.AM) { fill = 0; draw(); return; }
-      back = AM.tween(800, function (e) { fill = from * (1 - e); draw(); }, function () { back = null; });
+      var from = acc;
+      if (reduce || !window.AM) { acc = 0; draw(); return; }
+      back = AM.tween(900, function (e) { acc = from * (1 - e); draw(); }, function () { back = null; });
     }
-    pic(0); draw();
-    addEventListener('wheel', function (e) { push(e.deltaY || e.deltaX); }, { passive: true });
+    draw();
+    addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
     addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
-    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push((ty - y) * 1.5); ty = y; }, { passive: true });
+    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push((ty - y) * 2); ty = y; }, { passive: true });
     addEventListener('touchend', function () { ty = null; }, { passive: true });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
-} catch (e) { console.error('tzreel.js', e); }
+} catch (e) { console.error('scrollpics.js', e); }
