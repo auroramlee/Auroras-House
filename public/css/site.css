@@ -168,6 +168,9 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
 
 /* Project pages open on their main image, framed by the corner titles; the intro follows */
 .project-hero {
+  width: 100%;
+  align-self: stretch;
+  flex: none;
   height: 100vh;
   height: 100svh;
   padding: var(--hero-y) var(--hero-x);
