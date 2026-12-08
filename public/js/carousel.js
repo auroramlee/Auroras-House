@@ -3,15 +3,14 @@
      blur and fade the further out they are. It loops endlessly.
    - Mouse wheel / trackpad, swiping, dragging, clicking a side picture or the arrow keys move it;
      it always settles on a picture, easing with the site curve. A click sounds as each one passes.
+   - Each picture carries its name top-left and, upside down, bottom-right.
    - The toggle switches between Case studies and Archive.
-   - Opening a case study grows its picture into the centre of the screen and flies the name to the
-     corners, then the project page morphs in. */
+   - Opening a case study: the others slide apart, the names travel to the corners, the picture
+     grows, then the project page morphs in. */
 (function () {
   var root = document.querySelector('[data-fc]');
   if (!root) return;
   var stage = root.querySelector('.fc-stage');
-  var titleEl = root.querySelector('[data-fc-title]');
-  var subEl = root.querySelector('[data-fc-sub]');
   var tabs = [].slice.call(root.querySelectorAll('[data-fc-show]'));
   var pill = root.querySelector('.fc-toggle-pill');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -103,10 +102,7 @@
     if (cur !== active) {
       active = cur;
       slides.forEach(function (s, i) { s.classList.toggle('is-active', i === cur); });
-      var dir = wrap(cur - lastShown) >= 0 ? 1 : -1; lastShown = cur;
-      var t = slides[cur].getAttribute('data-title'), sub = slides[cur].getAttribute('data-sub');
-      if (AM && booted) { AM.morphText(titleEl, t, dir); AM.morphText(subEl, sub, dir); }
-      else { titleEl.textContent = t; subEl.textContent = sub; }
+      lastShown = cur;
       if (booted) click();
     }
   }
@@ -202,52 +198,72 @@
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); turnBy(-1); }
   });
 
-  /* ---- Opening a case study ---- */
+  /* ---- Opening a case study ----
+     1. The other pictures slide apart and off the screen.
+     2. At the same time the picture's two names travel out to the top-left and bottom-right corners,
+        where the project page shows its title.
+     3. The picture then grows in the centre, and the project page morphs in from it. */
   var opening = false, hiddenEls = [];
   function openProject(s) {
     if (opening) return;
     opening = true;
     var href = s.getAttribute('href');
     var media = s.querySelector('.fc-media');
+    var labels = [s.querySelector('.fc-name:not(.is-bottom)'), s.querySelector('.fc-name.is-bottom')];
     var rows = [document.querySelector('.title-row:not(.bottom) > .title-style'), document.querySelector('.title-row.bottom > .title-style')];
-    var dur = reduce ? 1 : 750, ease = AM ? AM.css : 'ease';
+    var T = reduce ? 1 : 700, ease = AM ? AM.css : 'ease';
     function fixed(el, r) {
       el.setAttribute('data-fc-fly', '');
       el.style.cssText += ';position:fixed;margin:0;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;z-index:9500;pointer-events:none;';
       document.body.appendChild(el);
       return el;
     }
-    // 1. the picture grows into the centre of the screen
+    function hide(el) { el.style.visibility = 'hidden'; hiddenEls.push(el); }
+
+    // 1. the others slide apart, off the screen
+    slides.forEach(function (o) {
+      if (o === s) return;
+      var dir = wrap(slides.indexOf(o) - slides.indexOf(s)) < 0 ? -1 : 1;
+      o.animate([{ transform: o.style.transform }, { transform: o.style.transform + ' translateX(' + (dir * innerWidth * 1.6) + 'px)' }],
+        { duration: T, easing: ease, fill: 'forwards' });
+    });
+    var toggle = root.querySelector('.fc-toggle');
+    if (toggle) toggle.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.5, easing: ease, fill: 'forwards' });
+
+    // 2. the names travel to the corners (the corner titles fade out to make room)
+    var names = labels.map(function (lab, k) {
+      var dest = rows[k];
+      if (!lab || !dest) return null;
+      var r = lab.getBoundingClientRect(), d = dest.getBoundingClientRect(), ds = getComputedStyle(dest), ls = getComputedStyle(lab);
+      var scale = r.width / lab.offsetWidth || 1;
+      var el = document.createElement('div');
+      el.className = 'title-style';
+      el.textContent = lab.textContent;
+      fixed(el, { left: k ? r.right - lab.offsetWidth * scale : r.left, top: r.top, width: 0, height: 0 });
+      el.style.width = 'auto'; el.style.height = 'auto'; el.style.whiteSpace = 'nowrap'; el.style.lineHeight = '1';
+      el.style.color = ds.color; el.style.transformOrigin = '0 0';
+      hide(lab);
+      var fromFs = parseFloat(ls.fontSize) * scale + 'px';
+      var flip = k ? ' rotate(180deg) translate(-100%,-100%)' : '';
+      el.animate([
+        { left: el.style.left, top: r.top + 'px', fontSize: fromFs, transform: 'none' + flip },
+        { left: d.left + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: 'none' + flip }
+      ], { duration: T, easing: ease, fill: 'forwards' });
+      dest.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.4, easing: ease, fill: 'forwards' });
+      return el;
+    });
+
+    // 3. then the picture grows in the centre
     var mr = media.getBoundingClientRect();
     var pic = fixed(media.cloneNode(true), mr);
     var vc = pic.querySelector('video'), vo = media.querySelector('video');
     if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {}); }
-    var H = Math.min(innerHeight * 0.72, innerWidth * 0.9 * mr.height / mr.width), Wd = H * mr.width / mr.height;
-    media.style.visibility = 'hidden'; hiddenEls.push(media);
-    // 2. the name flies from the caption to both corners (the bottom one upside down)
-    var names = [];
-    rows.forEach(function (dest, k) {
-      if (!dest) return;
-      var r = titleEl.getBoundingClientRect(), d = dest.getBoundingClientRect(), cs = getComputedStyle(titleEl), ds = getComputedStyle(dest);
-      var el = document.createElement('div');
-      el.className = 'title-style';
-      el.textContent = s.getAttribute('data-title');
-      fixed(el, r);
-      el.style.width = 'auto'; el.style.height = 'auto'; el.style.whiteSpace = 'nowrap'; el.style.color = ds.color;
-      if (k === 1) el.style.transform = 'rotate(180deg)';
-      el.animate([
-        { left: r.left + 'px', top: r.top + 'px', fontSize: cs.fontSize, opacity: k ? 0 : 1 },
-        { left: d.left + 'px', top: d.top + 'px', fontSize: ds.fontSize, opacity: 1 }
-      ], { duration: dur, easing: ease, fill: 'forwards' });
-      dest.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur * 0.5, easing: ease, fill: 'forwards' });
-      names.push(el);
-    });
-    // 3. everything else steps back
-    root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur * 0.8, easing: ease, fill: 'forwards' });
+    hide(media);
+    var H = Math.min(innerHeight * 0.74, innerWidth * 0.9 * mr.height / mr.width), Wd = H * mr.width / mr.height;
     pic.animate([
       { left: mr.left + 'px', top: mr.top + 'px', width: mr.width + 'px', height: mr.height + 'px' },
       { left: (innerWidth - Wd) / 2 + 'px', top: (innerHeight - H) / 2 + 'px', width: Wd + 'px', height: H + 'px' }
-    ], { duration: dur, easing: ease, fill: 'forwards' }).onfinish = function () {
+    ], { duration: T, delay: T * 0.6, easing: ease, fill: 'both' }).onfinish = function () {
       // hand over to the page-to-page morph: picture -> project's main image, names -> corner titles
       [].forEach.call(document.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
@@ -261,7 +277,7 @@
   addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
     opening = false;
-    root.getAnimations().forEach(function (a) { a.cancel(); });
+    root.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
     [].forEach.call(document.querySelectorAll('.title-row > .title-style'), function (p) { p.getAnimations().forEach(function (a) { a.cancel(); }); });
     [].forEach.call(document.querySelectorAll('[data-fc-fly]'), function (el) { el.remove(); });
     hiddenEls.forEach(function (el) { el.style.visibility = ''; }); hiddenEls = [];

@@ -84,7 +84,7 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
 }
 .works-page .top-three-cards { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
 .fc {
-  --fc-w: min(30vw, 420px, calc((100svh - 260px) / 1.25)); /* centre picture fits height and width */
+  --fc-w: min(30vw, 420px, calc((100svh - 300px) / 1.25)); /* centre picture fits height and width */
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
@@ -132,7 +132,7 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
 .fc-toggle button[aria-selected="true"] { color: var(--_colours---grey--100); }
 .fc-toggle button:not([aria-selected="true"]):hover { color: var(--_colours---grey--900); }
 /* the row of pictures */
-.fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25); overflow: hidden; cursor: grab; }
+.fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25 + 72px); overflow: clip; cursor: grab; }
 .fc.is-dragging .fc-stage { cursor: grabbing; }
 .fc.is-dragging .fc-slide { pointer-events: none; }
 .fc-set { position: absolute; inset: 0; }
@@ -157,22 +157,21 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
 .fc-slide.is-blank .fc-media { background-color: var(--_colours---grey--300); }
 .fc-slide.is-blank:nth-child(3n + 2) .fc-media { background-color: var(--_colours---grey--400); }
 .fc-slide.is-soon { cursor: default; }
-/* caption under the centre picture: a small marker, then name left and discipline right */
-.fc-caption {
-  width: var(--fc-w);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin-top: -16px;
+/* names: top-left above each picture and, upside down, bottom-right below it (like the corner titles) */
+.fc-name {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  padding-bottom: 6px;
   font-family: PP Mori, sans-serif;
-  font-size: 13px;
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--_colours---grey--900);
+  text-transform: uppercase;
+  letter-spacing: .01em;
 }
-.fc-marker { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 6px solid currentColor; }
-.fc-caption-row { width: 100%; display: flex; justify-content: space-between; gap: 16px; }
-.fc-caption-row span { display: inline-block; white-space: nowrap; }
-.fc-caption-row [data-fc-sub] { color: var(--_colours---grey--700); overflow: hidden; text-overflow: ellipsis; }
+.fc-name.is-bottom { left: auto; right: 0; bottom: auto; top: 100%; padding: 6px 0 0; transform: rotate(180deg); }
 
 /* 5. Contact page and working hours (on Yellow 200, like About and the footer) ----------------- */
 .contact-big { display: flex; flex-direction: column; align-items: flex-start; gap: .15em; }
