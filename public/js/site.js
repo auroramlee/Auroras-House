@@ -226,13 +226,20 @@ d.readyState=='loading'?d.addEventListener('DOMContentLoaded',go):go()})();
 
 /* ---- Corner menu (hover a corner title) ---- */
 try {
-/* Corner navigation: hover (or tap) the ↑ / ↓ page title in the top-left and bottom-right corners
-   and the other pages drop out underneath it, evenly spaced. The bottom one is turned upside down, like
-   its title. The titles no longer scroll the page to the top or bottom. */
+/* Corner navigation: hover (or tap) the page title in the top-left or bottom-right corner and the
+   pages drop out underneath it, always in the order Works, About, Contact (continuing round from the
+   page you're on). The bottom menu is upside down, like its title.
+   Picking a page turns the list like a vertical carousel: the pages above it rise out of the top and
+   come back in at the bottom, until the one you picked is the title; then the page changes. */
 (function () {
   var PAGES = [['Works', '/'], ['About', '/about'], ['Contact', '/contact']];
   var here = location.pathname.replace(/\/$/, '') || '/';
   var hover = matchMedia('(hover: hover)').matches;
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var at = -1;
+  PAGES.forEach(function (p, i) { if (p[1] === here) at = i; });
+  // the pages listed under the title, in order, carrying on round from the current page
+  var LIST = at < 0 ? PAGES.slice() : PAGES.slice(at + 1).concat(PAGES.slice(0, at));
 
   function build(row) {
     if (row.querySelector('.am-menu')) return;
@@ -243,7 +250,7 @@ try {
     var menu = document.createElement('nav');
     menu.className = 'am-menu';
     menu.setAttribute('aria-label', 'Pages');
-    PAGES.filter(function (p) { return p[1] !== here; }).forEach(function (p, i) {
+    LIST.forEach(function (p, i) {
       var a = document.createElement('a');
       a.href = p[1];
       a.className = 'am-menu-link title-style';
@@ -252,37 +259,79 @@ try {
       menu.appendChild(a);
     });
     row.appendChild(menu);
+    var title = row.querySelector(':scope > p, :scope > .title-style');
 
     // Even spacing: the gap from the title to the first page equals the gap between pages
+    var pitch = 0;
     function place() {
-      var p = row.querySelector(':scope > p, :scope > .title-style');
-      if (!p) return;
-      var gap = Math.round(p.offsetHeight * 0.3);
-      menu.style.top = (p.offsetTop + p.offsetHeight + gap) + 'px';
-      menu.style.left = p.offsetLeft + 'px';
+      if (!title) return;
+      var gap = Math.round(title.offsetHeight * 0.3);
+      pitch = title.offsetHeight + gap;
+      menu.style.top = (title.offsetTop + title.offsetHeight + gap) + 'px';
+      menu.style.left = title.offsetLeft + 'px';
       menu.style.gap = gap + 'px';
     }
     place();
     addEventListener('resize', place);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
 
-    var t = 0;
+    var t = 0, switching = false;
     function open() { clearTimeout(t); place(); row.classList.add('is-open'); }
-    function close() { clearTimeout(t); t = setTimeout(function () { row.classList.remove('is-open'); }, 120); }
+    function close() { if (switching) return; clearTimeout(t); t = setTimeout(function () { row.classList.remove('is-open'); }, 120); }
     if (hover) {
       row.addEventListener('mouseenter', open);
       row.addEventListener('mouseleave', close);
     }
     row.addEventListener('focusin', open);
     row.addEventListener('focusout', function (e) { if (!row.contains(e.relatedTarget)) close(); });
+
+    // Picking a page: turn the list until it's on top, then go
+    function go(link) {
+      if (switching) return;
+      switching = true;
+      row.classList.add('is-open', 'is-switching');
+      var stack = [title].concat([].slice.call(menu.children));
+      var n = stack.length, s = stack.indexOf(link);
+      var ease = window.AM ? AM.css : 'ease', D = reduce ? 1 : 650;
+      stack.forEach(function (el, j) {
+        var k;
+        if (j >= s) {
+          k = [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(' + (-s * pitch) + 'px)', opacity: 1 }];
+        } else { // rises out of the top, comes back in at the bottom
+          var down = (n - s) * pitch;
+          k = [
+            { transform: 'translateY(0)', opacity: 1, offset: 0 },
+            { transform: 'translateY(' + (-(j + 1) * pitch) + 'px)', opacity: 0, offset: 0.45 },
+            { transform: 'translateY(' + (down + pitch) + 'px)', opacity: 0, offset: 0.55 },
+            { transform: 'translateY(' + down + 'px)', opacity: 1, offset: 1 }
+          ];
+        }
+        el.animate(k, { duration: D, easing: ease, fill: 'forwards' });
+      });
+      setTimeout(function () {
+        // the rest of the list tucks away, leaving the new title in place
+        stack.forEach(function (el) {
+          if (el !== link) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduce ? 1 : 220, easing: ease, fill: 'forwards' });
+        });
+        setTimeout(function () { location.href = link.href; }, reduce ? 0 : 220);
+      }, D);
+    }
+    addEventListener('pageshow', function (e) { if (e.persisted) switching = false; });
+    menu.addEventListener('click', function (e) {
+      var link = e.target.closest('.am-menu-link');
+      if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      go(link);
+    }, true);
     row.addEventListener('click', function (e) {
       if (e.target.closest('.am-menu-link')) return;
       e.preventDefault();
       e.stopPropagation();
-      row.classList.toggle('is-open');
+      if (!switching) row.classList.toggle('is-open');
     }, true);
     row.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { row.classList.remove('is-open'); row.blur(); }
+      if (e.key === 'Escape' && !switching) { row.classList.remove('is-open'); row.blur(); }
       if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); row.classList.toggle('is-open'); }
     });
   }
@@ -290,7 +339,14 @@ try {
   function init() {
     [].forEach.call(document.querySelectorAll('.title-row'), build);
     document.addEventListener('click', function (e) {
-      [].forEach.call(document.querySelectorAll('.title-row.is-open'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });
+      [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-switching)'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });
+    });
+    addEventListener('pageshow', function (e) {
+      if (!e.persisted) return; // back button: put the menus back as they were
+      [].forEach.call(document.querySelectorAll('.title-row'), function (r) {
+        r.classList.remove('is-open', 'is-switching');
+        r.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
+      });
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
