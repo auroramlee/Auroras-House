@@ -87,9 +87,9 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 /* Text colour says what you can do: anything you can click is black; text you can't click (the name
    and clock, small labels, Instagram until it has a link) is grey. Slightly deeper grey on red. */
 :root { --am-meta: var(--_colours---grey--700); }
-.screen-about, .project, [data-bg-section="hero"] { --am-meta: var(--_colours---grey--800); }
+:root:has(.screen-about), .project, [data-bg-section="hero"] { --am-meta: var(--_colours---grey--800); }
 .top-bar .nav-name, .top-bar .nav-time,
-.screen-side .link-text, .screen-links span.link-text, .contact-social,
+.screen-side .link-text, .screen-links > span.link-text, .contact-social,
 p.label-style, .hours-key, .hours-label { color: var(--am-meta) !important; }
 a, button, .title-row > .title-style, .am-menu-link { color: var(--_colours---grey--900); }
 
