@@ -643,36 +643,19 @@ try {
 })();
 } catch (e) { console.error('tzsquare.js', e); }
 
-/* ---- About: frequently asked questions ----
-   One answer open at a time; answers open and close with the site's curve. */
+/* ---- About: question cards ----
+   Hover or keyboard focus turns a card over (CSS). On touch screens a tap turns it and turns the others back. */
 try {
 (function () {
-  var d = document, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function ease() { return window.AM ? AM.css : 'ease'; }
-  function setOpen(btn, open) {
-    var panel = d.getElementById(btn.getAttribute('aria-controls'));
-    if (!panel || (btn.getAttribute('aria-expanded') === 'true') === open) return;
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    panel.getAnimations().forEach(function (a) { a.cancel(); });
-    if (open) {
-      panel.hidden = false;
-      var h = panel.scrollHeight;
-      if (!reduce) panel.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 500, easing: ease() });
-    } else {
-      var h0 = panel.offsetHeight;
-      if (reduce) { panel.hidden = true; return; }
-      panel.animate([{ height: h0 + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 400, easing: ease() }).onfinish = function () {
-        if (btn.getAttribute('aria-expanded') !== 'true') panel.hidden = true;
-      };
-    }
-  }
+  var d = document;
   function init() {
-    var qs = [].slice.call(d.querySelectorAll('.faq-q'));
-    qs.forEach(function (b) {
-      b.addEventListener('click', function () {
-        var open = b.getAttribute('aria-expanded') !== 'true';
-        qs.forEach(function (o) { if (o !== b) setOpen(o, false); });
-        setOpen(b, open);
+    var cards = [].slice.call(d.querySelectorAll('.faq-card'));
+    cards.forEach(function (c) {
+      c.addEventListener('click', function () {
+        if (!matchMedia('(hover: none)').matches) return;
+        var on = !c.classList.contains('is-flipped');
+        cards.forEach(function (o) { o.classList.remove('is-flipped'); });
+        c.classList.toggle('is-flipped', on);
       });
     });
   }
