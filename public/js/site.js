@@ -666,12 +666,11 @@ try {
 } catch (e) { console.error('faq.js', e); }
 
 /* ---- Scroll pictures (About cards, Contact clock) ----
-   About and Contact never scroll, so the wheel (or a swipe) plays pictures of the work instead.
-   It's driven by the scroll itself, slowly:
-   - scrolling down: every picture rises up from the bottom over the one before, one after another,
-   - scrolling up: they rewind, the top picture sinking back down to show the one before,
-   - stop, and they go back down one by one (any hidden behind the one in front go down with it).
-   On About the four cards are offset: each is a little behind the one to its left, with its own picture. */
+   About and Contact never scroll, so the wheel (or a swipe) deals pictures of the work instead:
+   - scroll down and a picture rises from the bottom in one decisive move (site easing), like a card dealt;
+     keep scrolling and the next one comes up over it. On About the cards follow one after another.
+   - scroll up and the newest goes back down.
+   - stop, and they go down one by one, newest first (any hidden completely behind the one in front go with it). */
 try {
 (function () {
   var d = document;
@@ -682,123 +681,85 @@ try {
     '/assets/6ae78455322a48c7c2aa468c_114.webp', '/assets/6ae78455322a48c7c2aa483c_OCA_IdentityUpdate_IS_240605-01.webp',
     '/assets/6ae78455322a48c7c2aa490e_Bendito_Mockup-N-Free-T_Shirt.webp', '/assets/6ae7bfae1ec8070a642cf2da_Hero-image.webp',
     '/assets/6ae78455322a48c7c2aa4785_370115100_990556675530854_4452422369331295897_n.webp'];
-  var STEP = 1100;   // scroll distance (px) for one picture to rise all the way
-  var MAXD = 50;     // a big flick counts as a small step
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
+  var DEAL = 700, DROP = 560;   // how long a picture takes to rise / to go down (ms)
+  var css = function () { return window.AM ? AM.css : 'cubic-bezier(.99,0,.34,1)'; };
+
   // Pictures keep their own shape: full width of the frame, their own height (up to the frame's),
-  // sitting on the bottom edge. So they stack in uneven bands, and taller ones peek out behind shorter ones.
+  // sitting on the bottom edge, so they stack in uneven bands.
   function Frame(host, shift) {
     var reel = d.createElement('div'); reel.className = 'am-reel'; reel.setAttribute('aria-hidden', 'true');
     host.insertBefore(reel, host.firstChild);
-    var imgs = {}, slots = [];
-    function img(i) {
-      if (!imgs[i]) { var im = new Image(); im.src = PICS[i]; im.alt = ''; im.decoding = 'async'; im.style.visibility = 'hidden'; reel.appendChild(im); imgs[i] = im; }
-      return imgs[i];
+    var stack = [], next = 0, z = 1;
+    new Image().src = PICS[mod(shift)];
+    function filled() { host.classList.toggle('is-filled', stack.length > 0); }
+    function drop(pic, delay) {
+      stack.splice(stack.indexOf(pic), 1);
+      var a = pic.el.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(100% 0 0 0)' }],
+        { duration: reduce ? 1 : DROP, delay: reduce ? 0 : delay, easing: css(), fill: 'forwards' });
+      a.onfinish = function () { pic.el.remove(); };
     }
-    img(mod(shift));
-    function h(j) { return img(mod(j + shift)).offsetHeight || reel.offsetHeight * 0.66; }
     return {
-      // the pictures in the stack, newest first: slot j has risen fs[j] (0..1)
-      draw: function (fs, top) {
-        var lo = Math.max(0, top - N + 1), any = false, seen = {};
-        for (var j = top; j >= lo; j--) {
-          var im = img(mod(j + shift)), f = fs(j);
-          if (seen[mod(j + shift)]) continue; seen[mod(j + shift)] = 1;
-          if (f <= 0) { im.style.visibility = 'hidden'; continue; }
-          any = any || f > 0.03;
-          im.style.visibility = 'visible'; im.style.zIndex = j + 1;
-          im.style.clipPath = f >= 1 ? 'none' : 'inset(' + ((1 - f) * 100).toFixed(2) + '% 0 0 0)';
-        }
-        for (var k in imgs) if (!seen[k]) imgs[k].style.visibility = 'hidden';
-        img(mod(top + 1 + shift));                                // the next one, ready
-        host.classList.toggle('is-filled', any);
+      // one picture rises from the bottom in one go
+      deal: function (delay) {
+        var el = new Image(); el.src = PICS[mod(next + shift)]; el.alt = ''; el.decoding = 'async';
+        el.style.zIndex = z++; el.style.clipPath = 'inset(100% 0 0 0)';
+        reel.appendChild(el); new Image().src = PICS[mod(next + 1 + shift)];
+        next++;
+        var pic = { el: el };
+        stack.push(pic);
+        el.animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+          { duration: reduce ? 1 : DEAL, delay: reduce ? 0 : delay, easing: css(), fill: 'forwards' });
+        while (stack.length > 6) { stack.shift().el.remove(); }   // the oldest are long covered
+        filled();
       },
-      h: h
+      // scrolling up: the newest goes back down
+      undeal: function (delay) { if (!stack.length) return; drop(stack[stack.length - 1], delay); next--; filled(); },
+      // stopped: down one by one, newest first; one hidden completely behind the picture in front of it goes with it
+      sweep: function (delay, gap) {
+        var order = stack.slice().reverse(), leaders = [], at = 0;
+        order.forEach(function (pic) {
+          var h = pic.el.offsetHeight, lead = null;
+          for (var i = 0; i < leaders.length; i++) if (leaders[i].h >= h - 1) { lead = leaders[i]; break; }
+          if (!lead) { lead = { h: h, t: delay + at * gap }; leaders.push(lead); at++; }
+          drop(pic, lead.t);
+        });
+        filled();
+        return at;
+      }
     };
   }
 
   function init() {
     var hosts = [].slice.call(d.querySelectorAll('.faq-card .faq-front'));
-    var lag = 0.35;                                  // how far (in pictures) each About card is behind the one before
-    if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; lag = 0; }
+    var STAGGER = 110;                               // About: each card a beat behind the one to its left
+    if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var pos = 0, goal = 0, idle = 0, raf = 0, sink = null, last = 0;
-    function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
-    function ease(x) { return window.AM ? AM.ease(x) : x; }
-
-    // Going down after you stop: one picture at a time, newest first. A picture hidden completely
-    // behind the one in front of it (same height or shorter) goes down with that one.
-    function plan(fr, local) {
-      var top = Math.floor(local), groups = [], lead = {};
-      if (local - top <= 0.001) top -= 1;
-      for (var j = top; j >= Math.max(0, top - N + 1); j--) {
-        var owner = null;
-        for (var g = 0; g < groups.length; g++) {
-          var L = groups[g];
-          if (clamp(local - L) >= 1 && clamp(local - j) >= 1 && fr.h(L) >= fr.h(j) - 1) { owner = g; break; }
-        }
-        if (owner === null) { groups.push(j); owner = groups.length - 1; }
-        lead[j] = owner;
-      }
-      return { top: top, local: local, lead: lead, n: groups.length };
-    }
-    function draw() {
-      frames.forEach(function (fr, i) {
-        var local = pos / STEP - i * lag;
-        if (sink) {
-          var P = sink.plans[i], q = sink.q;          // q: how many groups are still up (counts down)
-          fr.draw(function (j) {
-            var g = P.lead[j]; if (g === undefined) return 0;
-            var up = clamp(P.local - j);             // how far it had risen when you stopped
-            return up * ease(clamp(q - (P.n - 1 - g)));
-          }, P.top);
-        } else fr.draw(function (j) { return clamp(local - j); }, Math.floor(Math.max(0, local)));
-      });
-    }
-    function loop(now) {
-      var dt = Math.min(50, now - (last || now)); last = now;
-      var busy = false;
-      if (sink) {
-        sink.q -= dt / 520;                            // each picture takes about half a second to go down
-        if (sink.q <= 0) { sink = null; pos = goal = 0; } else busy = true;
-      } else {
-        pos += (goal - pos) * (reduce ? 1 : 0.07);
-        if (Math.abs(goal - pos) < 0.5) pos = goal; else busy = true;
-      }
-      draw();
-      raf = busy ? requestAnimationFrame(loop) : 0; if (!busy) last = 0;
-    }
-    function kick() { if (!raf) raf = requestAnimationFrame(loop); }
-    function settle() {
-      if (pos <= 0.5) return;
-      var plans = frames.map(function (fr, i) { return plan(fr, pos / STEP - i * lag); });
-      var most = Math.max.apply(null, plans.map(function (P) { return P.n; }));
-      if (reduce || !most) { pos = goal = 0; draw(); return; }
-      plans.forEach(function (P) { P.n = most; });  // cards with fewer pictures simply finish sooner
-      sink = { plans: plans, q: most };
-      kick();
-    }
+    var n = frames.length, acc = 0, lastT = 0, busy = 0, idle = 0;
+    var NEED = 260;      // scroll needed to deal one picture
+    var REST = 520;      // after a picture is dealt, scrolling waits this long before it counts again
+    function each(fn, rightFirst) { frames.forEach(function (fr, i) { fn(fr, (rightFirst ? n - 1 - i : i) * STAGGER); }); }
     function push(dy) {
       if (!dy) return;
-      dy = Math.max(-MAXD, Math.min(MAXD, dy));
-      if (sink) {                                     // scrolling again while they go down: carry on from here
-        var P = sink.plans[0], up = 0;
-        for (var j = P.top; j >= 0; j--) { var g = P.lead[j]; if (g !== undefined && clamp(sink.q - (P.n - 1 - g)) > 0) { up = j + clamp(sink.q - (P.n - 1 - g)) * clamp(P.local - j); break; } }
-        pos = goal = Math.max(0, up * STEP); sink = null;
-      }
-      goal = Math.max(0, goal + dy);                 // scrolling up rewinds, never past empty
-      kick();
+      var now = performance.now();
+      if (now - lastT > 300) acc = 0;                 // a small nudge long ago doesn't add up
+      lastT = now;
       clearTimeout(idle);
-      idle = setTimeout(settle, 500);
+      idle = setTimeout(function () { each(function (fr, t) { fr.sweep(t, 150); }); }, 1100);
+      if (now < busy) return;                         // one deliberate move at a time
+      acc += Math.max(-60, Math.min(60, dy));
+      if (Math.abs(acc) < NEED) return;
+      var down = acc > 0; acc = 0; busy = now + REST;
+      if (down) each(function (fr, t) { fr.deal(t); });               // left card first
+      else each(function (fr, t) { fr.undeal(t); }, true);            // right card first
     }
-    draw();
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
     addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
-    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push(ty - y); ty = y; }, { passive: true });
+    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push((ty - y) * 1.5); ty = y; }, { passive: true });
     addEventListener('touchend', function () { ty = null; }, { passive: true });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
