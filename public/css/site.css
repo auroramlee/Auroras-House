@@ -70,7 +70,7 @@
 .title-row .am-menu-link:hover,
 .title-row .am-menu-link:focus-visible { color: var(--_colours---red--100) !important; }
 
-/* 4. Works carousel: the home page is one screen; scrolling turns the cards (js: carousel) ----- */
+/* 4. Works carousel: the home page is one screen; scrolling moves the pictures (js: carousel) --- */
 html.page-works, html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .page-works .page-wrapper, .page-works .home-wrapper { overflow: clip; }
 .works-page {
@@ -79,50 +79,100 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: clamp(72px, 10vh, 120px) 0 0;
+  padding: 0;
   box-sizing: border-box;
 }
-.works-page .top-three-cards { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 0; }
-.dbc {
-  --cw: min(28vw, 480px, calc((100svh - 300px) / 1.25)); /* card fits the screen's height and width */
+.works-page .top-three-cards { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.fc {
+  --fc-w: min(30vw, 420px, calc((100svh - 260px) / 1.25)); /* centre picture fits height and width */
   position: relative;
-  flex: none;
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
   outline: none;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
-.dbc:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
-.dbc-stage { position: relative; height: calc(var(--cw) * 1.25 + 80px); perspective-origin: 50% 50%; cursor: grab; }
-.dbc.is-dragging .dbc-stage { cursor: grabbing; }
-.dbc.is-dragging a { pointer-events: none; }
-.dbc-slide { position: absolute; top: 50%; left: 50%; width: var(--cw); transform-origin: 50% 50%; will-change: transform; }
-.dbc-slide .featured-card, .dbc-slide .random-card { width: 100%; }
-.dbc-slide .image-41 { position: relative; overflow: hidden; background-color: transparent; }
-.dbc-slide img { -webkit-user-drag: none; }
-/* every card keeps its picture showing: drawn even when side-on (Safari), no grey loading pulse */
-.dbc-slide, .dbc-slide * { -webkit-backface-visibility: visible !important; backface-visibility: visible !important; }
-.dbc-slide .am-sk::before { display: none !important; }
-.dbc-slide .am-wait { opacity: 1 !important; }
-.dbc-ui {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 20px;
-  margin-top: 12px;
+/* toggle: Case studies / Archive; the dark pill slides to the chosen one */
+.fc-toggle {
+  position: relative;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--_colours---grey--200);
+}
+.fc-toggle-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--_colours---grey--900);
+  transition: transform .5s, width .5s;
+}
+.fc-toggle button {
+  position: relative;
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font: inherit;
   font-family: PP Mori, sans-serif;
   font-size: 12px;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
+  color: var(--_colours---grey--700);
+  cursor: pointer;
+  transition: color .35s;
 }
-.dbc-count { display: flex; justify-content: center; gap: 12px; flex-basis: 100%; margin: 0; }
-.dbc-count [data-dbc-title] { display: inline-block; }
-.dbc-count [data-dbc-num], .dbc-hint { opacity: .5; font-variant-numeric: tabular-nums; }
-.dbc-hint { margin: 0; transition: opacity .4s; }
-.dbc.is-moved .dbc-hint { opacity: 0; }
+.fc-toggle button[aria-selected="true"] { color: var(--_colours---grey--100); }
+.fc-toggle button:not([aria-selected="true"]):hover { color: var(--_colours---grey--900); }
+/* the row of pictures */
+.fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25); overflow: hidden; cursor: grab; }
+.fc.is-dragging .fc-stage { cursor: grabbing; }
+.fc.is-dragging .fc-slide { pointer-events: none; }
+.fc-set { position: absolute; inset: 0; }
+.fc-slide {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--fc-w);
+  aspect-ratio: 4 / 5;
+  display: block;
+  will-change: transform, filter, opacity;
+  text-decoration: none;
+  outline: none;
+}
+.fc-media {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--_colours---grey--200) center / cover no-repeat;
+}
+.fc-media video, .fc-media img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+.fc-slide.is-blank .fc-media { background-color: var(--_colours---grey--300); }
+.fc-slide.is-blank:nth-child(3n + 2) .fc-media { background-color: var(--_colours---grey--400); }
+.fc-slide.is-soon { cursor: default; }
+/* caption under the centre picture: a small marker, then name left and discipline right */
+.fc-caption {
+  width: var(--fc-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: -16px;
+  font-family: PP Mori, sans-serif;
+  font-size: 13px;
+  color: var(--_colours---grey--900);
+}
+.fc-marker { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 6px solid currentColor; }
+.fc-caption-row { width: 100%; display: flex; justify-content: space-between; gap: 16px; }
+.fc-caption-row span { display: inline-block; white-space: nowrap; }
+.fc-caption-row [data-fc-sub] { color: var(--_colours---grey--700); overflow: hidden; text-overflow: ellipsis; }
 
 /* 5. Contact page and working hours (on Yellow 200, like About and the footer) ----------------- */
 .contact-big { display: flex; flex-direction: column; align-items: flex-start; gap: .15em; }
@@ -142,6 +192,5 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
 /* Phones */
 @media (max-width: 767px) {
   .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; }
-  .dbc { --cw: min(62vw, calc((100svh - 260px) / 1.25)); }
-  .works-page { padding-top: 96px; }
+  .fc { --fc-w: min(62vw, calc((100svh - 260px) / 1.25)); }
 }
