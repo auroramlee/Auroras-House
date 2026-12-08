@@ -245,9 +245,12 @@
       hide(lab);
       var fromFs = parseFloat(ls.fontSize) * scale + 'px';
       var flip = k ? 'rotate(180deg) translate(-100%,-100%)' : 'none';
+      el.style.fontSize = fromFs;
+      // the bottom name lines up by its right edge, like the corner title it becomes
+      var endLeft = k ? d.right - el.offsetWidth * parseFloat(ds.fontSize) / parseFloat(fromFs) : d.left;
       el.animate([
         { left: el.style.left, top: r.top + 'px', fontSize: fromFs, transform: flip },
-        { left: d.left + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: flip }
+        { left: endLeft + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: flip }
       ], { duration: T, easing: ease, fill: 'forwards' });
       dest.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.4, easing: ease, fill: 'forwards' });
       return el;
