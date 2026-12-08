@@ -52,8 +52,7 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
 }
 .contact-links a { text-decoration: none; }
-/* on Contact the list sits beside the paragraph (it glides there from About during the swipe) */
-:root:has(.screen-contact) .contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }
+.contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }  /* same spot on About and Contact, as in the Figma */
 @media (max-width: 767px) { .contact-links { position: static; padding: 0 var(--_layout---grid-margin) 96px; } }
 @keyframes amSwipeOut { to { transform: translateY(-100%); } }
 @keyframes amSwipeIn { from { transform: translateY(100%); } }
@@ -325,7 +324,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   background-color: var(--_colours---red--100);
   overflow: hidden;
 }
-.screen-contact { background-color: var(--_colours---yellow--200); padding-top: clamp(72px, 10vh, 112px); }
+.screen-contact { background-color: var(--_colours---yellow--200); }
 .screen-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -360,7 +359,9 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .screen-contact { justify-content: flex-start; }
 /* Contact (from the Figma redesign at 1440 x 900): the clock is a wide panel over columns 2–5, the
    paragraph sits under it in columns 2–3, and the email/CV/Instagram list sits beside the paragraph */
-.screen-contact-grid { padding-top: calc(18.6svh - clamp(72px, 10vh, 112px)); grid-template-rows: 42.6svh auto; row-gap: 10.3svh; align-items: start; }
+/* the clock panel lines up with the question cards on About: same top, same height */
+.screen-contact-grid { padding-top: clamp(0px, 6vh, 96px); grid-template-rows: 46vh auto; align-items: start;
+  row-gap: calc(71.2svh - clamp(88px, 13vh, 132px) - clamp(0px, 6vh, 96px) - 46vh); }
 /* email and Instagram as body copy at the top, the paragraph at the bottom; the clock on the right */
 .contact-text { grid-column: 2 / 4; grid-row: 2; }
 .contact-email { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
@@ -402,7 +403,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   .screen-contact-grid { padding-top: 0; grid-template-rows: auto; row-gap: 24px; }
   .tz-wrap, .contact-text { grid-row: auto; }
   .tz-square { height: auto; aspect-ratio: 4 / 3; }
-  :root:has(.screen-contact) .contact-links { position: static; }
+  .contact-links { position: static; }
 }
 
 @media (max-width: 767px) {
