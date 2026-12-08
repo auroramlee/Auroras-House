@@ -128,18 +128,6 @@ addEventListener('click',function(e){if(e.defaultPrevented||e.button||e.metaKey|
 ['wheel','touchstart','keydown'].forEach(function(k){addEventListener(k,stop,{passive:true})});})();
 } catch (e) { console.error('smoothscroll-1.2.0.js', e); }
 
-/* ---- Link hover colour ---- */
-try {
-(function(){if(!matchMedia('(hover:hover)').matches)return;
-var S='a,[role="link"],[data-scroll-to]',cur=null;
-var st=document.createElement('style');st.textContent='a,[role="link"],[data-scroll-to]{transition:color .2s ease}.lh-red,.lh-red *{color:var(--_colours---red--100,#e81900)!important}.lh-white,.lh-white *{color:var(--_colours---grey--100,#f8fbf8)!important}.card-link .title-style,.random-card .title-style{transition:color .2s ease}.card-link:hover .title-style,.random-card:hover .title-style{color:var(--_colours---red--100,#e81900)!important}';document.head.appendChild(st);
-function bg(a){var r=a.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,els=document.elementsFromPoint(x,y);for(var i=0;i<els.length;i++){var e=els[i];if(a.contains(e)||e.closest('.cursor-wrapper'))continue;var m=getComputedStyle(e).backgroundColor.match(/[\d.]+/g);if(m&&!(m.length>3&&+m[3]===0))return m}return getComputedStyle(document.documentElement).backgroundColor.match(/[\d.]+/g)}
-function red(m){return m&&+m[0]>170&&+m[1]<90&&+m[2]<90}
-function clear(){if(cur){cur.classList.remove('lh-red','lh-white');cur=null}}
-document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.target.closest(S);if(a===cur)return;clear();if(!a||a.closest('.card-link')||a.querySelector('img'))return;cur=a;a.classList.add(red(bg(a))?'lh-white':'lh-red')},{passive:true});
-document.addEventListener('mouseleave',clear);addEventListener('scroll',function(){if(!cur)return;if(!cur.matches(':hover'))return clear();var w=red(bg(cur));cur.classList.toggle('lh-white',w);cur.classList.toggle('lh-red',!w)},{passive:true});})();
-} catch (e) { console.error('linkhover-1.3.0.js', e); }
-
 /* ---- Project gallery videos play only when on screen ---- */
 try {
 (function(){var d=document,io='IntersectionObserver'in window?new IntersectionObserver(function(es){es.forEach(function(e){var v=e.target;if(e.isIntersecting){var p=v.play();p&&p.catch&&p.catch(function(){})}else v.pause()})},{rootMargin:'200px'}):null;var st=d.createElement('style');st.textContent='.video-slot .w-background-video{position:absolute!important;inset:0;width:100%;height:100%!important}@media(min-width:768px){.gallery-cell[data-span=w]{grid-column:1/7!important}.gallery-cell[data-span=c]{grid-column:2/6!important}.gallery-cell[data-span=p]{grid-column:3/5!important}}@media(max-width:767px){.gallery-cell[data-span]{grid-column:1/7!important}}';d.head.appendChild(st);function snap(r,L){function A(x){return Math.abs(Math.log(r/x[0]))}var b=L[0];L.forEach(function(x){if(A(x)<A(b))b=x});return b}function fit(c,v){var r=v.videoWidth/v.videoHeight;if(!r)return;var row=c.parentElement,n=row?[].filter.call(row.children,function(e){return e.classList.contains('gallery-cell')&&getComputedStyle(e).display!='none'}).length:2;if(n!=1)return;var b=snap(r,[[16/9,'16 / 9','w'],[1.5,'3 / 2','w'],[4/3,'4 / 3','w'],[2,'2 / 1','w'],[1,'1 / 1','c'],[.8,'4 / 5','p']]);c.style.aspectRatio=b[1];c.setAttribute('data-span',b[2])}function init(){d.querySelectorAll('[data-video]').forEach(function(c){var u=(c.getAttribute('data-video')||'').trim();if(!u||c.querySelector('video'))return;var img=c.querySelector('img'),v=d.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='metadata';v.src=u;if(img){v.className=img.className.replace(/\bam-\w+/g,'');var s=img.currentSrc||img.src;if(s)v.poster=s}v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';c.insertBefore(v,c.firstChild);if(img)img.style.visibility='hidden';v.addEventListener('loadedmetadata',function(){fit(c,v)});io?io.observe(v):(v.autoplay=true,v.play())})}d.readyState=='loading'?d.addEventListener('DOMContentLoaded',init):init();})();
@@ -154,7 +142,7 @@ function open(){if(go)return;go=1;setTimeout(function(){run(550,function(p){P(0,
 /* ---- Shorten corner titles if they would collide with the top bar ---- */
 try {
 (function(){function leaf(re){var r=null;[].some.call(document.querySelectorAll('body *'),function(e){if(!e.children.length&&!e.closest('.title-row')&&re.test(e.textContent)){r=e;return true}});return r}
-var nav=[];function fit(){if(!nav.length)nav=[leaf(/aurora\s+moruzzi/i),leaf(/\b(GMT|BST)\b/)].filter(Boolean);var ps=[];[].forEach.call(document.querySelectorAll('.title-row p'),function(p){if(!p.dataset.full)p.dataset.full=p.textContent.trim();if(p.textContent!==p.dataset.full)p.textContent=p.dataset.full;ps.push(p)});if(!ps.length||!nav.length)return;var hit=ps.some(function(p){var a=p.getBoundingClientRect();return nav.some(function(n){var b=n.getBoundingClientRect();return a.left<b.right+24&&a.right>b.left-24&&a.top<b.bottom+4&&a.bottom>b.top-4})});if(hit)ps.forEach(function(p){p.textContent=({'House of Joy':'HoJ'})[p.dataset.full]||p.dataset.full.slice(0,3)})}
+var nav=[];function fit(){if(!nav.length)nav=[leaf(/aurora\s+moruzzi/i),leaf(/\b(GMT|BST)\b/)].filter(Boolean);var ps=[];[].forEach.call(document.querySelectorAll('.title-row p'),function(p){if(!p.dataset.full)p.dataset.full=p.textContent.trim();if(p.textContent!==p.dataset.full){p.textContent=p.dataset.full;p.removeAttribute('data-am-split')}ps.push(p)});if(!ps.length||!nav.length)return;var hit=ps.some(function(p){var a=p.getBoundingClientRect();return nav.some(function(n){var b=n.getBoundingClientRect();return a.left<b.right+24&&a.right>b.left-24&&a.top<b.bottom+4&&a.bottom>b.top-4})});if(hit)ps.forEach(function(p){p.textContent=({'House of Joy':'HoJ'})[p.dataset.full]||p.dataset.full.slice(0,3);p.removeAttribute('data-am-split')})}
 var t;function q(){clearTimeout(t);t=setTimeout(fit,60)}
 function go(){fit();setTimeout(fit,400);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);addEventListener('resize',q)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();
@@ -344,21 +332,33 @@ try {
 try {
 (function () {
   var d = document, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Split an element's words into one span per letter. Works through nested markup (a label with an
+  // arrow next to it, say), leaving icons alone. Links and buttons keep their name for screen readers.
   function split(el) {
-    if (!el || el.querySelector('.am-ch') || el.children.length) return el;
-    var txt = el.textContent, c = 0;
-    if (!el.getAttribute('aria-label') && el.tagName !== 'BUTTON') el.setAttribute('aria-label', txt.trim());
-    el.textContent = '';
-    txt.split(/(\s+)/).forEach(function (part) {
-      if (!part) return;
-      if (/^\s+$/.test(part)) { el.appendChild(d.createTextNode(' ')); return; }
-      var w = d.createElement('span'); w.className = 'am-w'; w.setAttribute('aria-hidden', 'true');
-      for (var i = 0; i < part.length; i++) {
-        var s = d.createElement('span'); s.className = 'am-ch'; s.textContent = part[i]; s.style.setProperty('--c', c++);
-        w.appendChild(s);
-      }
-      el.appendChild(w);
+    if (!el || el.hasAttribute('data-am-split')) return el;
+    var c = 0, interactive = el.matches('a,button') || !!el.closest('a,button');
+    var host = el.closest('a,button') || el;
+    if (interactive && !host.getAttribute('aria-label')) host.setAttribute('aria-label', host.textContent.replace(/\s+/g, ' ').trim());
+    var walker = d.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+      return n.nodeValue.trim() && !(n.parentNode.closest && n.parentNode.closest('svg,.am-w')) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    } });
+    var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var f = d.createDocumentFragment();
+      node.nodeValue.split(/(\s+)/).forEach(function (part) {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { f.appendChild(d.createTextNode(' ')); return; }
+        var w = d.createElement('span'); w.className = 'am-w';
+        if (interactive) w.setAttribute('aria-hidden', 'true');
+        for (var i = 0; i < part.length; i++) {
+          var s = d.createElement('span'); s.className = 'am-ch'; s.textContent = part[i]; s.style.setProperty('--c', c++);
+          w.appendChild(s);
+        }
+        f.appendChild(w);
+      });
+      node.parentNode.replaceChild(f, node);
     });
+    el.setAttribute('data-am-split', '');
     el.style.setProperty('--n', c);
     el.classList.add('am-split');
     return el;
@@ -378,7 +378,7 @@ try {
   function to(el, text) {
     var cs = chars(el);
     if (cs.length !== text.replace(/\s+/g, '').length || reduce) {
-      el.classList.remove('am-split'); el.textContent = text; split(el); return;
+      el.classList.remove('am-split'); el.removeAttribute('data-am-split'); el.textContent = text; split(el); return;
     }
     var k = 0;
     text.split('').forEach(function (ch) {
@@ -395,26 +395,53 @@ try {
   }
   window.AMFlip = { split: split, spin: spin, to: to };
 
-  // One hover for everything you can click that's made of words: the letters flip over once and
-  // the colour changes (red, or white on red backgrounds; the colours live in site.css)
-  var HOVER = '.title-row > .title-style, .am-menu-link, .screen-links a .link-text, .contact-email, .fc-toggle button';
+  /* ONE HOVER, everywhere. Anything you can click that's made of words (links, buttons, the corner
+     titles and their menus, labels, the email, the toggle) does the same thing when you point at it:
+     its letters flip over once, and it turns red (white where the background is red).
+     Pictures (the carousel cards) are left alone, and so is anything not clickable. */
+  var HOVER = 'a[href], button, .title-row > .title-style';
+  function bgAt(el) {
+    var r = el.getBoundingClientRect(), els = d.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i]; if (el.contains(e) || e.closest('.cursor-wrapper')) continue;
+      var m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g); if (m && !(m.length > 3 && +m[3] === 0)) return m;
+    }
+    return getComputedStyle(d.documentElement).backgroundColor.match(/[\d.]+/g);
+  }
+  function onRed(el) { var m = bgAt(el); return m && +m[0] > 170 && +m[1] < 90 && +m[2] < 90; }
+  function target(node) {
+    var el = node && node.closest && node.closest(HOVER);
+    if (!el) return null;
+    if (el.closest('.fc-slide') || el.querySelector('img,video')) return null;      // pictures
+    if (el.matches('[aria-selected="true"]')) return null;                         // the toggle option already showing
+    if (el.closest('.is-switching')) return null;                                  // the menu mid-change
+    if (el.classList.contains('am-menu-link') && !el.closest('.is-open')) return null;
+    return el;
+  }
+  var current = null;
+  function leave() { if (current) { current.classList.remove('lh-red', 'lh-white'); current = null; } }
   function init() {
-    [].forEach.call(d.querySelectorAll(HOVER), split);
+    // pre-split the words that animate before anyone points at them (menus, the toggle)
+    [].forEach.call(d.querySelectorAll('.am-menu-link, .fc-toggle button'), split);
     // the clock: split so its digits can flip as the minutes change
     [].forEach.call(d.querySelectorAll('.top-bar *'), function (el) { if (!el.children.length && /^\s*UK\s*—/.test(el.textContent)) split(el); });
-    // hover: the letters flip over once
+    if (!matchMedia('(hover: hover)').matches) return;
     d.addEventListener('mouseover', function (e) {
-      var el = e.target.closest && e.target.closest(HOVER);
-      if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
-      if (el.closest('.is-switching')) return;
-      if (el.classList.contains('am-menu-link') && !el.closest('.is-open')) return;
-      if (el.matches('.fc-toggle button[aria-selected="true"]')) return;
-      spin(el.querySelector('.am-split') || el);
-    });
+      var el = target(e.target);
+      if (el === current) return;
+      leave();
+      if (!el) return;
+      current = el;
+      // the corner title's colour comes from its row (so its menu can colour itself around it)
+      if (!el.closest('.title-row') || el.closest('.am-menu')) el.classList.add(onRed(el) ? 'lh-white' : 'lh-red');
+      spin(el);
+    }, { passive: true });
+    d.addEventListener('mouseleave', leave);
+    addEventListener('scroll', function () { if (current && !current.matches(':hover')) leave(); }, { passive: true });
     // switching Case studies / Archive: both labels flip as the pill moves
     d.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('.fc-toggle button');
-      if (b && b.getAttribute('aria-selected') !== 'true') [].forEach.call(b.parentNode.querySelectorAll('button'), spin);
+      if (b && b.getAttribute('aria-selected') !== 'true') { leave(); [].forEach.call(b.parentNode.querySelectorAll('button'), spin); }
     }, true);
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();

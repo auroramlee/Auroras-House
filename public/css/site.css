@@ -46,6 +46,10 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 @media (hover: hover) and (pointer: fine) { html, html * { cursor: none !important; } }
 .cursor-wrapper { z-index: 9700 !important; }  /* (also set in js: cursor) */
 
+/* The one hover (js: flip): letters flip and the colour changes; red, or white on red backgrounds */
+a, button, .title-row > .title-style { transition: color .25s var(--am-ease); }
+.lh-red, .lh-red * { color: var(--_colours---red--100) !important; }
+.lh-white, .lh-white * { color: var(--_colours---grey--100) !important; }
 /* Flipping letters (js: flip). Each letter turns on its own; the word keeps its normal spacing. */
 .am-split { perspective: 600px; }
 .am-w { display: inline-block; white-space: nowrap; }
@@ -183,7 +187,6 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   transition: color .35s;
 }
 .fc-toggle button[aria-selected="true"] { color: var(--_colours---grey--100); }
-.fc-toggle button:not([aria-selected="true"]):hover { color: var(--_colours---red--100); }
 /* the row of pictures */
 .fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25 + 72px); overflow: clip; cursor: grab; }
 /* while the cards flip, nothing is cut off at the top or bottom (the sides still are) */
@@ -302,7 +305,6 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   letter-spacing: -.02em;
 }
 .screen-links { grid-column: 5 / 7; display: flex; flex-direction: column; gap: 4px; }
-.screen-links .cv-link:hover .link-text { color: var(--_colours---grey--100); }
 /* Contact: the email big at the top, the working hours below */
 .screen-contact-grid { flex: 1; min-height: 0; align-items: stretch; }
 .screen-contact .screen-side { padding-top: .3em; }
@@ -341,7 +343,6 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   .tz-wrap { justify-content: center; }
   .tz-square { width: 100%; }
 }
-.screen-contact .contact-email:hover { color: var(--_colours---red--100); }
 
 @media (max-width: 767px) {
   .screen { height: auto; min-height: 100svh; padding-top: 96px; padding-bottom: 96px; }
