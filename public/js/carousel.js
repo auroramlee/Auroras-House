@@ -138,12 +138,12 @@
       var near = Math.min(a, 1);
       var x = sg * W * (a <= 1 ? a * (0.5 + GAP + SIDE / 2) : 0.5 + GAP + SIDE / 2 + (a - 1) * (SIDE + GAP));
       var sc = 1 - (1 - SIDE) * near;
-      var op = a <= 1 ? 1 : Math.max(0, 1 - 0.13 * (a - 1)) * (a > 4 ? Math.max(0, 1 - (a - 4) / 1.5) : 1);
-      var blur = Math.max(0, a - 1) * 2.5;
+      // no fading or blurring towards the edges: a card is fully there until it has slid off the screen
       s.style.transform = 'translate(-50%,-50%) translateX(' + x.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
-      s.style.filter = blur ? 'blur(' + blur.toFixed(1) + 'px)' : 'none';
-      s.style.opacity = op.toFixed(3);
-      s.style.visibility = op < 0.01 ? 'hidden' : 'visible';
+      var op = Math.abs(x) - W * sc / 2 < innerWidth / 2 + 40 ? 1 : 0;
+      s.style.filter = 'none';
+      s.style.opacity = op;
+      s.style.visibility = op ? 'visible' : 'hidden';
       s.style.zIndex = String(100 - Math.round(a * 10));
       s.setAttribute('aria-hidden', a < 0.5 ? 'false' : 'true');
       s.tabIndex = a < 0.5 ? 0 : -1;
