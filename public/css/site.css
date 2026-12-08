@@ -221,7 +221,14 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   overflow: hidden;
   background: var(--_colours---grey--200) center / cover no-repeat;
 }
-.fc-media video, .fc-media img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+.fc-media video, .fc-media img {
+  display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none;
+  /* a hair larger than the frame: some exported videos carry a dark pixel row at their edges, and a
+     moving, scaled card can show a sliver at its rounded-off edge; both get trimmed off */
+  transform: scale(1.025);
+  backface-visibility: hidden;
+}
+.fc-media { isolation: isolate; clip-path: inset(0); }
 .fc-slide.is-blank .fc-media { background-color: var(--_colours---grey--300); }
 .fc-slide.is-blank:nth-child(3n + 2) .fc-media { background-color: var(--_colours---grey--400); }
 .fc-slide.is-soon { cursor: default; }
