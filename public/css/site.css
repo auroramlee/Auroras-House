@@ -101,6 +101,8 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 }
 .top-bar .nav-info > * { flex: 0 0 auto !important; width: auto !important; max-width: none !important; }
 .top-bar .nav-name-link, .top-bar .nav-time, .top-bar .nav-time-link { pointer-events: none; cursor: default; }
+/* no fill or fade behind the top bar, from the very first frame */
+.top-bar { background: none !important; }
 
 /* Text colour says what you can do: anything you can click is black; text you can't click (the name
    and clock, small labels, Instagram until it has a link) is grey. Slightly deeper grey on red. */
@@ -343,7 +345,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 }
 .screen-foot { align-items: end; }
 .screen-copy {
-  grid-column: 2 / 5;
+  grid-column: 2 / 4;
   margin: 0;
   max-width: 34em;
   color: var(--_colours---grey--900);
@@ -396,6 +398,17 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   .screen-grid { grid-template-columns: 1fr; row-gap: 16px; }
   .screen-side, .screen-lead, .screen-copy,   .screen-lead { font-size: clamp(28px, 8.5vw, 44px); }
 }
+
+/* About: frequently asked questions, bottom right; one opens at a time (js: faq) */
+.faq { grid-column: 5 / 7; display: flex; flex-direction: column; border-top: 1px solid currentColor; color: var(--_colours---grey--900); }
+.faq-item { border-bottom: 1px solid currentColor; }
+.faq-q { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; cursor: pointer; }
+.faq-q:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+.faq-mark { display: inline-block; font-size: 14px; line-height: 1; transition: transform .5s var(--am-ease); }
+.faq-q[aria-expanded="true"] .faq-mark { transform: rotate(45deg); }
+.faq-a { overflow: hidden; }
+.faq-a p { margin: 0; padding: 0 0 12px; max-width: 32em; font-family: PP Mori, sans-serif; font-size: 15px; line-height: 1.35; letter-spacing: -.01em; }
+@media (max-width: 767px) { .faq { grid-column: 1 / -1; } }
 
 /* Phones */
 @media (max-width: 767px) {

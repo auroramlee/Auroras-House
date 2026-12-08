@@ -104,7 +104,7 @@ try {
 /* ---- Top bar layering (no fill behind it) ---- */
 try {
 (function(){function go(){var nav=document.querySelector('.top-bar'),s=document.createElement('style');
-s.textContent='body .cursor-wrapper,body .cursor{z-index:9700!important}body .top-bar{z-index:8900!important;background:none!important}.nav-fade{position:fixed;inset:0 0 auto;z-index:8850;pointer-events:none;mask-image:linear-gradient(#000 20%,#000e 38%,#000b 52%,#0008 64%,#0005 75%,#0002 86%,#0000);transition:background-color .8s}@media(hover:none){.cursor-wrapper{display:none!important}}';
+s.textContent='body .cursor-wrapper,body .cursor{z-index:9700!important}body .top-bar{z-index:8900!important;background:none!important}@media(hover:none){.cursor-wrapper{display:none!important}}';
 document.head.appendChild(s);
 [].forEach.call(document.querySelectorAll('a,button,[role="link"],[role="button"],[data-scroll-to]'),function(el){if(el.closest('.top-bar,.title-row'))return;var c=getComputedStyle(el);if(c.position==='static')el.style.position='relative';if(c.zIndex==='auto')el.style.zIndex='600';});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();
@@ -302,7 +302,9 @@ try {
         return el;
       });
       var chosen = items[s];
-      chosen.style.color = 'var(--_colours---red--100)';
+      // the picked page is red while it travels (white on the red About page, where red wouldn't show)
+      var bg = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || []).map(Number);
+      chosen.style.color = (bg[0] > 170 && bg[1] < 90 && bg[2] < 90) ? 'var(--_colours---grey--100)' : 'var(--_colours---red--100)';
       items.forEach(function (el, j) {
         var k;
         if (j >= s) k = [{ transform: 'translateY(0)' }, { transform: 'translateY(' + (-s * pitch) + 'px)' }];
@@ -640,3 +642,40 @@ try {
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
 } catch (e) { console.error('tzsquare.js', e); }
+
+/* ---- About: frequently asked questions ----
+   One answer open at a time; answers open and close with the site's curve. */
+try {
+(function () {
+  var d = document, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function ease() { return window.AM ? AM.css : 'ease'; }
+  function setOpen(btn, open) {
+    var panel = d.getElementById(btn.getAttribute('aria-controls'));
+    if (!panel || (btn.getAttribute('aria-expanded') === 'true') === open) return;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    panel.getAnimations().forEach(function (a) { a.cancel(); });
+    if (open) {
+      panel.hidden = false;
+      var h = panel.scrollHeight;
+      if (!reduce) panel.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 500, easing: ease() });
+    } else {
+      var h0 = panel.offsetHeight;
+      if (reduce) { panel.hidden = true; return; }
+      panel.animate([{ height: h0 + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 400, easing: ease() }).onfinish = function () {
+        if (btn.getAttribute('aria-expanded') !== 'true') panel.hidden = true;
+      };
+    }
+  }
+  function init() {
+    var qs = [].slice.call(d.querySelectorAll('.faq-q'));
+    qs.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var open = b.getAttribute('aria-expanded') !== 'true';
+        qs.forEach(function (o) { if (o !== b) setOpen(o, false); });
+        setOpen(b, open);
+      });
+    });
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+})();
+} catch (e) { console.error('faq.js', e); }
