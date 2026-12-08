@@ -34,13 +34,13 @@
    below, while the corner titles and the top bar stay put (js: motion, nav) */
 html.am-swipe::view-transition-old(root) { animation: amSwipeOut .9s var(--am-ease) both; }
 html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-ease) both; }
-/* ...and the corner titles swipe up with it: the old name goes up and out, the new one comes up in */
-html.am-swipe::view-transition-old(am-title-top), html.am-swipe::view-transition-old(am-title-bottom) { display: block; animation: amTitleOut .9s var(--am-ease) both; }
-html.am-swipe::view-transition-new(am-title-top), html.am-swipe::view-transition-new(am-title-bottom) { animation: amTitleIn .9s var(--am-ease) both; }
-html.am-swipe::view-transition-old(am-title-top), html.am-swipe::view-transition-new(am-title-top) { width: auto; left: 0; right: auto; }
-html.am-swipe::view-transition-old(am-title-bottom), html.am-swipe::view-transition-new(am-title-bottom) { width: auto; left: auto; right: 0; }
-@keyframes amTitleOut { to { transform: translateY(-110%); opacity: 0; } }
-@keyframes amTitleIn { from { transform: translateY(110%); opacity: 0; } }
+/* ...while, on the new page, the corner menu finishes turning like a vertical carousel (js: nav):
+   the page you were on rises out of the top and comes round to the bottom, the page you picked
+   arrives as the title, and the rest flip away. The new page's title rows are live in the transition,
+   so this plays at the same time as the swipe. */
+.title-row.is-turning { overflow: visible !important; }
+.title-row.is-turning > .title-style { visibility: hidden; }
+.am-turn { position: absolute; margin: 0; white-space: nowrap; pointer-events: none; }
 .title-row.am-instant, .title-row.am-instant * { transition: none !important; }
 /* the email, CV and Instagram sit in the same place on About and Contact, so they float still while
    the pages swipe past underneath */

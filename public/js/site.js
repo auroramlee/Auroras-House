@@ -249,7 +249,12 @@ try {
     function go(link) {
       if (switching) return;
       switching = true;
-      try { sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1'); } catch (_) {}
+      // hand the turn over to the next page: what the stack looks like now, and which one was picked
+      var stack = [title.textContent.trim()].concat([].slice.call(menu.children).map(function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
+      try {
+        sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1');
+        sessionStorage.setItem('am-turn', JSON.stringify({ stack: stack, s: stack.indexOf(link.getAttribute('aria-label') || link.textContent.trim()) }));
+      } catch (_) {}
       // shut the menus at once, so only the titles themselves travel with the page
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.add('am-instant'); r.classList.remove('is-open', 'is-closing', 'lh-red', 'lh-white'); });
       location.href = link.href;
@@ -274,8 +279,68 @@ try {
     });
   }
 
+  // Arriving from the corner menu: play the menu's turn on this page's corners, in time with the swipe.
+  // Each corner shows the old stack (old title, then its pages); the stack turns up by the picked
+  // page's place, the pages above it rising out of the top and coming back in at the bottom, so the
+  // picked page lands exactly where this page's title sits. Then the leftovers flip away.
+  function turn() {
+    var data; try { data = JSON.parse(sessionStorage.getItem('am-turn') || 'null'); sessionStorage.removeItem('am-turn'); } catch (_) {}
+    if (!data || !data.stack || data.s < 1 || reduce) return;
+    var n = data.stack.length, s = data.s, ease = window.AM ? AM.css : 'ease', D = 900;
+    [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
+      var title = row.querySelector(':scope > p, :scope > .title-style');
+      if (!title) return;
+      var gap = Math.round(title.offsetHeight * 0.3), pitch = title.offsetHeight + gap;
+      row.classList.add('is-turning');
+      var cs = getComputedStyle(title), items = data.stack.map(function (txt, j) {
+        var el = document.createElement('span');
+        el.className = 'title-style am-turn';
+        el.textContent = txt;
+        el.setAttribute('aria-hidden', 'true');
+        el.style.cssText += ';left:' + title.offsetLeft + 'px;top:' + (title.offsetTop + j * pitch) + 'px;color:' + cs.color + ';';
+        row.appendChild(el);
+        return el;
+      });
+      var chosen = items[s];
+      chosen.style.color = 'var(--_colours---red--100)';
+      items.forEach(function (el, j) {
+        var k;
+        if (j >= s) k = [{ transform: 'translateY(0)' }, { transform: 'translateY(' + (-s * pitch) + 'px)' }];
+        else {
+          var down = (n - s) * pitch;
+          k = [
+            { transform: 'translateY(0)', opacity: 1, offset: 0 },
+            { transform: 'translateY(' + (-(j + 1) * pitch) + 'px)', opacity: 0, offset: 0.45 },
+            { transform: 'translateY(' + (down + pitch) + 'px)', opacity: 0, offset: 0.55 },
+            { transform: 'translateY(' + down + 'px)', opacity: 1, offset: 1 }
+          ];
+        }
+        el.animate(k, { duration: D, easing: ease, fill: 'forwards' });
+      });
+      setTimeout(function () {
+        // the picked page settles into the title colour, and the rest flip away letter by letter
+        chosen.style.transition = 'color .25s'; chosen.style.color = cs.color;
+        var longest = 0;
+        items.forEach(function (el) {
+          if (el === chosen) return;
+          if (window.AMFlip) AMFlip.split(el);
+          [].forEach.call(el.querySelectorAll('.am-ch'), function (c, i) {
+            c.animate([{ transform: 'perspective(600px) rotateX(0deg)', opacity: 1 }, { transform: 'perspective(600px) rotateX(90deg)', opacity: 0 }],
+              { duration: 280, delay: i * 18, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
+            longest = Math.max(longest, 280 + i * 18);
+          });
+        });
+        setTimeout(function () {
+          items.forEach(function (el) { el.remove(); });
+          row.classList.remove('is-turning');
+        }, longest + 30);
+      }, D);
+    });
+  }
+
   function init() {
     [].forEach.call(document.querySelectorAll('.title-row'), build);
+    turn();
     document.addEventListener('click', function (e) {
       [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-switching)'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });
     });
