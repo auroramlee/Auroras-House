@@ -341,6 +341,7 @@ try {
   function init() {
     [].forEach.call(document.querySelectorAll('.title-row'), build);
     turn();
+    window.AMNav = { turn: turn };
     document.addEventListener('click', function (e) {
       [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-switching)'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });
     });
