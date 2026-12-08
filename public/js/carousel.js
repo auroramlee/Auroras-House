@@ -50,8 +50,6 @@
   }
   function measure() {
     W = slides[0].offsetWidth || parseFloat(getComputedStyle(slides[0]).width) || 400;
-    var m0 = slides[0].querySelector('.fc-media');
-    if (m0 && m0.offsetHeight) { root.style.setProperty('--fc-mt', m0.offsetTop + 'px'); root.style.setProperty('--fc-mh', m0.offsetHeight + 'px'); }
     placePill();
     // the toggle's words sit on the same baseline as the name in the top bar
     var nm = document.querySelector('.nav-name'), tb = tabs[0];
@@ -191,20 +189,11 @@
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
   // and the other set's cards are on their backs
   var flipping = false;
-  // keyframes for a quarter turn. (No blur: a filter flattens the card and would hide its edge.)
+  // keyframes for a quarter turn
   function quarter(tf, base, from, to) {
     return [{ transform: tf + ' perspective(2400px) rotateY(' + from + 'deg)' },
             { transform: tf + ' perspective(2400px) rotateY(' + to + 'deg)' }];
   }
-  // Each card has a little thickness, like a real playing card: two thin side faces stand at the
-  // picture's left and right edges, turned 90 degrees so they're invisible face-on and show as a
-  // thin strip as the card turns edge-on in a flip.
-  [].forEach.call(root.querySelectorAll('.fc-slide'), function (s) {
-    var e = document.createElement('div');
-    e.className = 'fc-edge'; e.setAttribute('aria-hidden', 'true');
-    e.innerHTML = '<i class="fc-edge-l"></i><i class="fc-edge-r"></i>';
-    s.appendChild(e);
-  });
   // The cards' posters sit behind their videos; once a video is playing, take the poster away so it
   // can't show as a dark hairline round the edge (e.g. Jellyfied's poster is navy, its video white)
   [].forEach.call(root.querySelectorAll('.fc-media video'), function (v) {
@@ -277,13 +266,13 @@
     // card in the same place turns in, from the middle outwards
     out.forEach(function (p) {
       var s = p[0], d = reduce ? 0 : p[1] * 30;
-      // once it's edge-on its job is done: its edge hands over to the new card's in the same place
+      // once it's edge-on its job is done
       s.animate(quarter(s.style.transform, s.style.filter || 'none', 0, 90, false), { duration: F, delay: d, easing: IN, fill: 'forwards' })
         .onfinish = function () { s.classList.add('fc-wait'); };
     });
     inn.forEach(function (p) {
       var s = p[0], d = (reduce ? 0 : p[1] * 30) + F;
-      // waiting edge-on for its turn, a card stays out of sight (its edge would show as a line)
+      // waiting edge-on for its turn, a card stays out of sight
       s.classList.add('fc-wait'); setTimeout(function () { s.classList.remove('fc-wait'); }, d);
       var an = s.animate(quarter(s.style.transform, s.style.filter || 'none', -90, 0, true), { duration: F * 1.4, delay: d, easing: OUT, fill: 'backwards' });
       an.onfinish = function () { if (--left === 0) finish(); };
