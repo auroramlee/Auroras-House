@@ -244,10 +244,10 @@
       el.style.color = ds.color; el.style.transformOrigin = '0 0';
       hide(lab);
       var fromFs = parseFloat(ls.fontSize) * scale + 'px';
-      var flip = k ? ' rotate(180deg) translate(-100%,-100%)' : '';
+      var flip = k ? 'rotate(180deg) translate(-100%,-100%)' : 'none';
       el.animate([
-        { left: el.style.left, top: r.top + 'px', fontSize: fromFs, transform: 'none' + flip },
-        { left: d.left + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: 'none' + flip }
+        { left: el.style.left, top: r.top + 'px', fontSize: fromFs, transform: flip },
+        { left: d.left + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: flip }
       ], { duration: T, easing: ease, fill: 'forwards' });
       dest.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.4, easing: ease, fill: 'forwards' });
       return el;
