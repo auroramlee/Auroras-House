@@ -1,5 +1,6 @@
 /* Corner navigation: hover (or tap) the ↑ / ↓ page title in the top-left and bottom-right corners
-   and the other pages drop out underneath it. The bottom one is turned upside down, like its title. */
+   and the other pages drop out underneath it, evenly spaced. The bottom one is turned upside down, like
+   its title. The titles no longer scroll the page to the top or bottom. */
 (function () {
   var PAGES = [['Works', '/'], ['About', '/about'], ['Contact', '/contact']];
   var here = location.pathname.replace(/\/$/, '') || '/';
@@ -24,8 +25,21 @@
     });
     row.appendChild(menu);
 
+    // Even spacing: the gap from the title to the first page equals the gap between pages
+    function place() {
+      var p = row.querySelector(':scope > p, :scope > .title-style');
+      if (!p) return;
+      var gap = Math.round(p.offsetHeight * 0.3);
+      menu.style.top = (p.offsetTop + p.offsetHeight + gap) + 'px';
+      menu.style.left = p.offsetLeft + 'px';
+      menu.style.gap = gap + 'px';
+    }
+    place();
+    addEventListener('resize', place);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+
     var t = 0;
-    function open() { clearTimeout(t); row.classList.add('is-open'); }
+    function open() { clearTimeout(t); place(); row.classList.add('is-open'); }
     function close() { clearTimeout(t); t = setTimeout(function () { row.classList.remove('is-open'); }, 120); }
     if (hover) {
       row.addEventListener('mouseenter', open);
