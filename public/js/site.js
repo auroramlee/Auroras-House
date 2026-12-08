@@ -419,33 +419,67 @@ try {
     if (el.classList.contains('am-menu-link') && !el.closest('.is-open')) return null;
     return el;
   }
-  // The colour turns over with the letters: each letter is held at the colour it shows now, the word
-  // changes colour underneath, and each letter picks the new colour up as it flips past edge-on, one
-  // after another, as if the colour were printed on its back. Leaving plays the same thing back.
-  function flipColour(el, change) {
+  /* PEEK: the hover is like lifting a card to peek at its other side. The colour (red, or white on
+     red backgrounds) slides across the word from the side the pointer came in, stays while you're on
+     it, and slides on out the side you leave by, so it follows your hand in one continuous movement.
+     The corner titles are the two corners of one card: point at one and its upside-down twin peeks
+     too, mirrored, like a real card's indices. (The sliding colour is a three-band gradient clipped to
+     the text: base | colour | base, moved by --pkp from 1 (right band) through .5 (colour) to 0.) */
+  var lastX = null, moveDX = 0;
+  d.addEventListener('mousemove', function (e) { if (lastX !== null) moveDX = e.clientX - lastX; lastX = e.clientX; }, { passive: true });
+  function flipped(el) { return !!el.closest('.title-row.bottom, .card-corner-bottom'); } // drawn upside down
+  function prep(el, base, hover) {
+    el.style.setProperty('--pka', base); el.style.setProperty('--pkb', hover);
     var cs = chars(el);
-    cs.forEach(function (c) {
-      c.getAnimations().forEach(function (a) { a.cancel(); });
-      c.style.setProperty('color', getComputedStyle(c).color, 'important');
-    });
-    change();
-    if (reduce) { cs.forEach(function (c) { c.style.removeProperty('color'); }); return; }
-    cs.forEach(function (c, i) {
-      var half = c.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(90deg)' }],
-        { duration: 150, delay: i * 28, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
-      half.onfinish = function () {
-        c.style.removeProperty('color');
-        half.cancel();
-        c.animate([{ transform: 'rotateX(-90deg)' }, { transform: 'rotateX(0deg)' }], { duration: 230, easing: 'cubic-bezier(0,0,.34,1)' });
-      };
+    if (cs.length) {
+      var first = cs[0], last = cs[cs.length - 1], w = last.offsetLeft + last.offsetWidth - first.offsetLeft;
+      el.style.setProperty('--pkw', w + 'px');
+      cs.forEach(function (c) { c.style.setProperty('--x', (c.offsetLeft - (cs[0].offsetLeft)) + 'px'); });
+    }
+    el.classList.add('am-peek');
+  }
+  function now(el) { var v = parseFloat(getComputedStyle(el).getPropertyValue('--pkp')); return isNaN(v) ? 1 : v; }
+  function slide(el, from, to, done) {
+    (el._pk || []).forEach(function (a) { a.cancel(); });
+    var a = el.animate([{ '--pkp': from }, { '--pkp': to }], { duration: reduce ? 1 : 480, easing: window.AM ? AM.css : 'ease', fill: 'forwards' });
+    el._pk = [a];
+    if (done) a.onfinish = done;
+  }
+  // dir: +1 = the pointer is travelling rightwards (on screen)
+  function peekIn(el, dir) {
+    if (flipped(el)) dir = -dir;
+    var going = el.classList.contains('am-peek'), from = going ? now(el) : (dir > 0 ? 1 : 0);
+    if (!going) prep(el, getComputedStyle(el).color, onRed(el) ? 'rgb(248, 251, 248)' : 'rgb(232, 25, 0)');
+    el._pkOn = true;
+    slide(el, from, 0.5);
+  }
+  function peekOut(el, dir) {
+    if (!el.classList.contains('am-peek')) return;
+    if (flipped(el)) dir = -dir;
+    el._pkOn = false;
+    slide(el, now(el), dir > 0 ? 0 : 1, function () {
+      if (el._pkOn) return;
+      (el._pk || []).forEach(function (a) { a.cancel(); });
+      el.classList.remove('am-peek', 'lh-red', 'lh-white');
+      ['--pka', '--pkb', '--pkw'].forEach(function (k) { el.style.removeProperty(k); });
     });
   }
+  function twin(el) {
+    if (!el.matches('.title-row > .title-style')) return null;
+    var row = el.closest('.title-row'), other = d.querySelector(row.classList.contains('bottom') ? '.title-row:not(.bottom) > .title-style' : '.title-row.bottom > .title-style');
+    return other && other !== el ? other : null;
+  }
+  function dirFor(e, el) {
+    if (Math.abs(moveDX) > 0.5) return moveDX > 0 ? 1 : -1;
+    var r = el.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? 1 : -1;
+  }
   var current = null;
-  function leave() {
+  function leave(dir) {
     if (!current) return;
     var el = current; current = null;
-    split(el);
-    flipColour(el, function () { el.classList.remove('lh-red', 'lh-white'); });
+    dir = dir || (moveDX >= 0 ? 1 : -1);
+    peekOut(el, dir);
+    var tw = twin(el); if (tw) peekOut(tw, dir);
   }
   function init() {
     // pre-split the words that animate before anyone points at them (menus, the toggle)
@@ -456,17 +490,16 @@ try {
     d.addEventListener('mouseover', function (e) {
       var el = target(e.target);
       if (el === current) return;
-      leave();
+      var dir = dirFor(e, el || d.body);
+      leave(dir);
       if (!el) return;
       current = el;
-      split(el);
-      var white = onRed(el);
-      flipColour(el, function () {
-        // the corner title's colour comes from its row (so its menu can colour itself around it)
-        if (!el.closest('.title-row') || el.closest('.am-menu')) el.classList.add(white ? 'lh-white' : 'lh-red');
-      });
+      peekIn(el, dir);
+      var tw = twin(el); if (tw) peekIn(tw, dir);
+      // icons beside the words (arrows) take the colour too
+      if (!el.closest('.title-row') || el.closest('.am-menu')) el.classList.add(onRed(el) ? 'lh-white' : 'lh-red');
     }, { passive: true });
-    d.addEventListener('mouseleave', leave);
+    d.addEventListener('mouseleave', function () { leave(); });
     addEventListener('scroll', function () { if (current && !current.matches(':hover')) leave(); }, { passive: true });
     // switching Case studies / Archive: both labels flip as the pill moves
     d.addEventListener('click', function (e) {
