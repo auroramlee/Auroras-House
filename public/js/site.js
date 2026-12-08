@@ -670,7 +670,7 @@ try {
    It's driven by the scroll itself, slowly:
    - scrolling down: every picture rises up from the bottom over the one before, one after another,
    - scrolling up: they rewind, the top picture sinking back down to show the one before,
-   - stop, and the whole stack lowers out of sight.
+   - stop, and they go back down one by one (any hidden behind the one in front go down with it).
    On About the four cards are offset: each is a little behind the one to its left, with its own picture. */
 try {
 (function () {
@@ -687,25 +687,35 @@ try {
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
+  // Pictures keep their own shape: full width of the frame, their own height (up to the frame's),
+  // sitting on the bottom edge. So they stack in uneven bands, and taller ones peek out behind shorter ones.
   function Frame(host, shift) {
     var reel = d.createElement('div'); reel.className = 'am-reel'; reel.setAttribute('aria-hidden', 'true');
     host.insertBefore(reel, host.firstChild);
-    var imgs = {};
+    var imgs = {}, slots = [];
     function img(i) {
       if (!imgs[i]) { var im = new Image(); im.src = PICS[i]; im.alt = ''; im.decoding = 'async'; im.style.visibility = 'hidden'; reel.appendChild(im); imgs[i] = im; }
       return imgs[i];
     }
     img(mod(shift));
-    // local: how many pictures have risen (2.4 = two up, the third 40% of the way); cover: 0..1 the stack's height
-    return function (local, cover) {
-      reel.style.clipPath = 'inset(' + ((1 - cover) * 100).toFixed(2) + '% 0 0 0)';
-      host.classList.toggle('is-filled', local > 0.03 && cover > 0.03);
-      var n = Math.floor(Math.max(0, local)), f = Math.max(0, local) - n;
-      var top = local > 0 ? img(mod(n + shift)) : null, under = n >= 1 ? img(mod(n - 1 + shift)) : null;
-      img(mod(n + 1 + shift));                                   // the next one, ready
-      for (var k in imgs) { var im = imgs[k]; if (im !== top && im !== under) im.style.visibility = 'hidden'; }
-      if (under) { under.style.visibility = 'visible'; under.style.zIndex = 1; under.style.clipPath = 'none'; }
-      if (top) { top.style.visibility = 'visible'; top.style.zIndex = 2; top.style.clipPath = 'inset(' + ((1 - f) * 100).toFixed(2) + '% 0 0 0)'; }
+    function h(j) { return img(mod(j + shift)).offsetHeight || reel.offsetHeight * 0.66; }
+    return {
+      // the pictures in the stack, newest first: slot j has risen fs[j] (0..1)
+      draw: function (fs, top) {
+        var lo = Math.max(0, top - N + 1), any = false, seen = {};
+        for (var j = top; j >= lo; j--) {
+          var im = img(mod(j + shift)), f = fs(j);
+          if (seen[mod(j + shift)]) continue; seen[mod(j + shift)] = 1;
+          if (f <= 0) { im.style.visibility = 'hidden'; continue; }
+          any = any || f > 0.03;
+          im.style.visibility = 'visible'; im.style.zIndex = j + 1;
+          im.style.clipPath = f >= 1 ? 'none' : 'inset(' + ((1 - f) * 100).toFixed(2) + '% 0 0 0)';
+        }
+        for (var k in imgs) if (!seen[k]) imgs[k].style.visibility = 'hidden';
+        img(mod(top + 1 + shift));                                // the next one, ready
+        host.classList.toggle('is-filled', any);
+      },
+      h: h
     };
   }
 
@@ -715,27 +725,74 @@ try {
     if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; lag = 0; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var pos = 0, goal = 0, cover = 1, coverGoal = 1, idle = 0, raf = 0;
-    function draw() { frames.forEach(function (fr, i) { fr(pos / STEP - i * lag, cover); }); }
-    // what you see glides after the wheel, so nothing jumps
-    function loop() {
-      var k = reduce ? 1 : 0.07;
-      pos += (goal - pos) * k; cover += (coverGoal - cover) * (reduce ? 1 : 0.06);
-      var still = Math.abs(goal - pos) < 0.5 && Math.abs(coverGoal - cover) < 0.002;
-      if (still) { pos = goal; cover = coverGoal; }
-      if (still && coverGoal === 0) { pos = goal = 0; cover = coverGoal = 1; }   // fully lowered: start again from empty
+    var pos = 0, goal = 0, idle = 0, raf = 0, sink = null, last = 0;
+    function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function ease(x) { return window.AM ? AM.ease(x) : x; }
+
+    // Going down after you stop: one picture at a time, newest first. A picture hidden completely
+    // behind the one in front of it (same height or shorter) goes down with that one.
+    function plan(fr, local) {
+      var top = Math.floor(local), groups = [], lead = {};
+      if (local - top <= 0.001) top -= 1;
+      for (var j = top; j >= Math.max(0, top - N + 1); j--) {
+        var owner = null;
+        for (var g = 0; g < groups.length; g++) {
+          var L = groups[g];
+          if (clamp(local - L) >= 1 && clamp(local - j) >= 1 && fr.h(L) >= fr.h(j) - 1) { owner = g; break; }
+        }
+        if (owner === null) { groups.push(j); owner = groups.length - 1; }
+        lead[j] = owner;
+      }
+      return { top: top, local: local, lead: lead, n: groups.length };
+    }
+    function draw() {
+      frames.forEach(function (fr, i) {
+        var local = pos / STEP - i * lag;
+        if (sink) {
+          var P = sink.plans[i], q = sink.q;          // q: how many groups are still up (counts down)
+          fr.draw(function (j) {
+            var g = P.lead[j]; if (g === undefined) return 0;
+            var up = clamp(P.local - j);             // how far it had risen when you stopped
+            return up * ease(clamp(q - (P.n - 1 - g)));
+          }, P.top);
+        } else fr.draw(function (j) { return clamp(local - j); }, Math.floor(Math.max(0, local)));
+      });
+    }
+    function loop(now) {
+      var dt = Math.min(50, now - (last || now)); last = now;
+      var busy = false;
+      if (sink) {
+        sink.q -= dt / 520;                            // each picture takes about half a second to go down
+        if (sink.q <= 0) { sink = null; pos = goal = 0; } else busy = true;
+      } else {
+        pos += (goal - pos) * (reduce ? 1 : 0.07);
+        if (Math.abs(goal - pos) < 0.5) pos = goal; else busy = true;
+      }
       draw();
-      raf = still ? 0 : requestAnimationFrame(loop);
+      raf = busy ? requestAnimationFrame(loop) : 0; if (!busy) last = 0;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+    function settle() {
+      if (pos <= 0.5) return;
+      var plans = frames.map(function (fr, i) { return plan(fr, pos / STEP - i * lag); });
+      var most = Math.max.apply(null, plans.map(function (P) { return P.n; }));
+      if (reduce || !most) { pos = goal = 0; draw(); return; }
+      plans.forEach(function (P) { P.n = most; });  // cards with fewer pictures simply finish sooner
+      sink = { plans: plans, q: most };
+      kick();
+    }
     function push(dy) {
       if (!dy) return;
       dy = Math.max(-MAXD, Math.min(MAXD, dy));
+      if (sink) {                                     // scrolling again while they go down: carry on from here
+        var P = sink.plans[0], up = 0;
+        for (var j = P.top; j >= 0; j--) { var g = P.lead[j]; if (g !== undefined && clamp(sink.q - (P.n - 1 - g)) > 0) { up = j + clamp(sink.q - (P.n - 1 - g)) * clamp(P.local - j); break; } }
+        pos = goal = Math.max(0, up * STEP); sink = null;
+      }
       goal = Math.max(0, goal + dy);                 // scrolling up rewinds, never past empty
-      coverGoal = 1;
       kick();
       clearTimeout(idle);
-      idle = setTimeout(function () { coverGoal = 0; kick(); }, 500);
+      idle = setTimeout(settle, 500);
     }
     draw();
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
