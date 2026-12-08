@@ -840,6 +840,7 @@ try {
       // stop before half way and it falls back; stop for a little longer and everything falls
       clearTimeout(rest); clearTimeout(idle);
       rest = setTimeout(function () {
+        pos = goal; step();                           // catch up with the scroll first (a snap may be due)
         frames.forEach(function (fr, i) { if (fr.lifting()) fr.release(); });
         goal = pos; base = frames.map(function (fr, i) { return pos + i * LAG; });
       }, 260);
