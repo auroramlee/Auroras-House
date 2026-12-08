@@ -37,5 +37,15 @@
 .title-row .am-menu-link:hover,
 .title-row .am-menu-link:focus-visible { color: var(--_colours---red--100) !important; }
 
-/* Top bar: just the name and the clock */
-.nav-info .nav-time { grid-column: 4 !important; }
+/* Top bar: just the name and the clock, top right, not clickable */
+.top-bar .nav-info {
+  grid-column: 1 / -1 !important;
+  display: flex !important;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--_layout---grid-gutter, 24px);
+}
+.top-bar .nav-name-link, .top-bar .nav-time { pointer-events: none; cursor: default; }
+@media (max-width: 767px) {
+  .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; }
+}

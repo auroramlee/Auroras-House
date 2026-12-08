@@ -3,7 +3,8 @@
    - Mouse wheel / trackpad, swiping (any direction), dragging, clicking a side card or the arrow
      keys turn the ring; it always settles on a card, easing with the site curve.
    - Cards flip open as they reach the centre (side-on -> 70 -> 35 -> 0deg), like the reference.
-   - A soft click plays as each card passes the centre (from the first tap/click/key, as browsers require).
+   - A click plays as each card passes the centre (from the first tap/click/key, as browsers require).
+   - Opening a project grows its picture into the centre and flies its name to the corners.
    - Only cards near the centre play their video. */
 (function () {
   var root = document.querySelector('[data-dbc]');
@@ -30,34 +31,39 @@
     stage.style.height = Math.ceil(h + 40) + 'px';
   }
 
-  /* ---- Sound: a short, soft mechanical click made in the browser (no audio file).
-     Always on; browsers only allow sound after the first click/tap/key on the page. ---- */
+  /* ---- Sound: a short mechanical click made in the browser (no audio file).
+     Browsers keep sound muted until the visitor has clicked, tapped or pressed a key on the site, so
+     the sound starts then; if they arrived by clicking on another page of the site, it can start at once. ---- */
+  var AC = window.AudioContext || window.webkitAudioContext;
   var ctx = null, noise = null, lastClick = 0;
-  function unlock() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    ctx = new AC();
-    var len = Math.floor(ctx.sampleRate * 0.03);
+  function makeCtx() {
+    if (ctx || !AC) return;
+    try { ctx = new AC(); } catch (e) { return; }
+    var len = Math.floor(ctx.sampleRate * 0.04);
     noise = ctx.createBuffer(1, len, ctx.sampleRate);
     var ch = noise.getChannelData(0);
-    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 5);
   }
-  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { addEventListener(ev, unlock, { passive: true }); });
+  makeCtx();
+  function wake() { makeCtx(); if (ctx && ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } }
+  ['pointerdown', 'pointerup', 'mousedown', 'click', 'keydown', 'touchstart', 'touchend'].forEach(function (ev) { addEventListener(ev, wake, { passive: true, capture: true }); });
+  wake();
   function click() {
     if (!ctx) return;
+    if (ctx.state !== 'running') { wake(); if (ctx.state !== 'running') return; }
     var now = performance.now();
-    if (now - lastClick < 45) return;
+    if (now - lastClick < 40) return;
     lastClick = now;
-    if (ctx.state === 'suspended') ctx.resume();
-    var t = ctx.currentTime, vol = 0.16;
+    var t = ctx.currentTime;
+    // crisp tick: band-passed noise burst
     var src = ctx.createBufferSource(); src.buffer = noise;
-    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200 + Math.random() * 500; bp.Q.value = 1.6;
-    var g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400 + Math.random() * 400; bp.Q.value = 1.2;
+    var g = ctx.createGain(); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
     src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t);
-    var o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(1900, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.02);
-    var g2 = ctx.createGain(); g2.gain.setValueAtTime(vol * 0.35, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.025);
-    o.connect(g2); g2.connect(ctx.destination); o.start(t); o.stop(t + 0.03);
+    // body: a quick falling tone so it reads as a click, not a hiss
+    var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.03);
+    var g2 = ctx.createGain(); g2.gain.setValueAtTime(0.35, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    o.connect(g2); g2.connect(ctx.destination); o.start(t); o.stop(t + 0.05);
   }
 
   /* ---- Every card shows its still straight away (the video's poster frame), so a card is never
@@ -186,8 +192,111 @@
     var s = e.target.closest('.dbc-slide');
     if (!s) return;
     var i = slides.indexOf(s);
-    if (i !== active) { e.preventDefault(); e.stopPropagation(); turnBy(wrap(i - active)); }
+    if (i !== active) { e.preventDefault(); e.stopPropagation(); turnBy(wrap(i - active)); return; }
+    var link = e.target.closest('a[href]');
+    if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && link.getAttribute('href').charAt(0) === '/') {
+      e.preventDefault(); e.stopPropagation();
+      openProject(s, link.getAttribute('href'));
+    }
   }, true);
+
+  /* Opening a project: the picture grows into the centre of the screen while the card's name flies
+     to the top-left and bottom-right corners (where the project page shows it), then the page
+     changes and the picture carries on into the project's main image. */
+  var opening = false, hiddenEls = [];
+  function openProject(s, href) {
+    if (opening) return;
+    opening = true;
+    var media = s.querySelector('.image-41');
+    var topLabel = s.querySelector('.card-corner .title-style');
+    var botLabel = s.querySelector('.card-corner-bottom .title-style');
+    var topRow = document.querySelector('.title-row:not(.bottom) > .title-style');
+    var botRow = document.querySelector('.title-row.bottom > .title-style');
+    var dur = reduce ? 1 : 750;
+    var ease = AM ? AM.css : 'ease';
+    function rectOf(el) { return el.getBoundingClientRect(); }
+    function fixed(el, r) {
+      el.setAttribute('data-am-fly', '');
+      el.style.cssText += ';position:fixed;margin:0;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;z-index:9500;pointer-events:none;';
+      document.body.appendChild(el);
+      return el;
+    }
+
+    // 1. The picture: a copy placed exactly over the card, then grown into the centre
+    var mr = rectOf(media);
+    var pic = fixed(document.createElement('div'), mr);
+    pic.style.backgroundImage = media.style.backgroundImage;
+    pic.style.backgroundSize = 'cover';
+    pic.style.backgroundPosition = '50% 50%';
+    var v = media.querySelector('video');
+    if (v && v.readyState >= 2) {
+      var vc = document.createElement('video');
+      vc.muted = true; vc.playsInline = true; vc.loop = true; vc.autoplay = true;
+      vc.src = v.currentSrc || v.src;
+      vc.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+      try { vc.currentTime = v.currentTime; } catch (_) {}
+      pic.appendChild(vc);
+      var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {});
+    }
+    var H = Math.min(innerHeight * 0.72, innerWidth * 0.9 * mr.height / mr.width);
+    var W = H * mr.width / mr.height;
+    var to = { left: (innerWidth - W) / 2, top: (innerHeight - H) / 2, width: W, height: H };
+    media.style.visibility = 'hidden'; hiddenEls.push(media);
+
+    // 2. The names: copies fly from the card's corners to the page's corner titles
+    function flyName(src, dest, flipped) {
+      if (!src || !dest) return null;
+      var r = rectOf(src), d = rectOf(dest), cs = getComputedStyle(src), ds = getComputedStyle(dest);
+      var el = document.createElement('div');
+      el.textContent = src.textContent;
+      el.className = 'title-style';
+      fixed(el, r);
+      el.style.width = 'auto'; el.style.height = 'auto';
+      el.style.fontSize = cs.fontSize; el.style.lineHeight = cs.lineHeight; el.style.whiteSpace = 'nowrap';
+      el.style.color = cs.color;
+      el.style.transformOrigin = '50% 50%';
+      if (flipped) el.style.transform = 'rotate(180deg)';
+      src.style.visibility = 'hidden'; hiddenEls.push(src);
+      var anim = el.animate([
+        { left: r.left + 'px', top: r.top + 'px', fontSize: cs.fontSize },
+        { left: d.left + 'px', top: d.top + 'px', fontSize: ds.fontSize }
+      ], { duration: dur, easing: ease, fill: 'forwards' });
+      return { el: el, anim: anim };
+    }
+    [topRow, botRow].forEach(function (p) {
+      if (p) p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur * 0.5, easing: ease, fill: 'forwards' });
+    });
+    var nameTop = flyName(topLabel, topRow, false);
+    var nameBot = flyName(botLabel, botRow, true);
+
+    // 3. Everything else steps back
+    root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur * 0.8, easing: ease, fill: 'forwards' });
+    var grow = pic.animate([
+      { left: mr.left + 'px', top: mr.top + 'px', width: mr.width + 'px', height: mr.height + 'px' },
+      { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px' }
+    ], { duration: dur, easing: ease, fill: 'forwards' });
+    click();
+
+    grow.onfinish = function () {
+      // Hand the pieces to the page-to-page morph: picture -> project's main image, names -> corner titles
+      [].forEach.call(document.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
+      [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
+      pic.style.viewTransitionName = 'am-hero';
+      if (nameTop) nameTop.el.style.viewTransitionName = 'am-title-top';
+      if (nameBot) nameBot.el.style.viewTransitionName = 'am-title-bottom';
+      try { sessionStorage.setItem('am-vt', '1'); sessionStorage.setItem('am-from', location.pathname); } catch (_) {}
+      location.href = href;
+    };
+  }
+  // Coming back with the browser's back button: put the carousel back as it was
+  addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    opening = false;
+    root.getAnimations().forEach(function (a) { a.cancel(); });
+    [].forEach.call(document.querySelectorAll('.title-row > .title-style'), function (p) { p.getAnimations().forEach(function (a) { a.cancel(); }); });
+    [].forEach.call(document.querySelectorAll('[data-am-fly]'), function (el) { el.remove(); });
+    hiddenEls.forEach(function (el) { el.style.visibility = ''; }); hiddenEls = [];
+  });
   stage.addEventListener('dragstart', function (e) { e.preventDefault(); });
 
   /* Keyboard, anywhere on the page */
