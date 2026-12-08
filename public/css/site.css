@@ -34,6 +34,25 @@
    below, while the corner titles and the top bar stay put (js: motion, nav) */
 html.am-swipe::view-transition-old(root) { animation: amSwipeOut .9s var(--am-ease) both; }
 html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-ease) both; }
+/* ...and the corner titles swipe up with it: the old name goes up and out, the new one comes up in */
+html.am-swipe::view-transition-old(am-title-top), html.am-swipe::view-transition-old(am-title-bottom) { display: block; animation: amTitleOut .9s var(--am-ease) both; }
+html.am-swipe::view-transition-new(am-title-top), html.am-swipe::view-transition-new(am-title-bottom) { animation: amTitleIn .9s var(--am-ease) both; }
+html.am-swipe::view-transition-old(am-title-top), html.am-swipe::view-transition-new(am-title-top) { width: auto; left: 0; right: auto; }
+html.am-swipe::view-transition-old(am-title-bottom), html.am-swipe::view-transition-new(am-title-bottom) { width: auto; left: auto; right: 0; }
+@keyframes amTitleOut { to { transform: translateY(-110%); opacity: 0; } }
+@keyframes amTitleIn { from { transform: translateY(110%); opacity: 0; } }
+.title-row.am-instant, .title-row.am-instant * { transition: none !important; }
+/* the email, CV and Instagram sit in the same place on About and Contact, so they float still while
+   the pages swipe past underneath */
+.contact-links { view-transition-name: am-contact-links; }
+.contact-links {
+  position: fixed; z-index: 800;
+  left: var(--_layout---grid-margin);
+  bottom: clamp(80px, 11vh, 112px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+}
+.contact-links a { text-decoration: none; }
+@media (max-width: 767px) { .contact-links { position: static; padding: 0 var(--_layout---grid-margin) 96px; } }
 @keyframes amSwipeOut { to { transform: translateY(-100%); } }
 @keyframes amSwipeIn { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -88,7 +107,7 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 :root { --am-meta: var(--_colours---grey--700); }
 :root:has(.screen-about), .project, [data-bg-section="hero"] { --am-meta: var(--_colours---grey--800); }
 .top-bar .nav-name, .top-bar .nav-time,
-.screen-side .link-text, .screen-links > span.link-text, .contact-social,
+.screen-side .link-text,
 p.label-style, .hours-key, .hours-label { color: var(--am-meta) !important; }
 a, button, .title-row > .title-style, .am-menu-link { color: var(--_colours---grey--900); }
 
@@ -133,13 +152,6 @@ a, button, .title-row > .title-style, .am-menu-link { color: var(--_colours---gr
 /* (:not(#_) only lifts this above the black rules, so the page you point at always wins) */
 .title-row .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---red--100) !important; }
 .title-row.lh-white .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---grey--100) !important; }  /* on red pages */
-/* Changing page: only the page you picked is red while the list turns, then it settles to the
-   title colour; nothing else turns red on the way (even if the pointer is over it) */
-.title-row.is-switching:not(.on-dark) .title-style:not(#_) { color: var(--_colours---grey--900) !important; }
-.title-row.is-switching.on-dark .title-style:not(#_) { color: var(--_colours---grey--100) !important; }
-.title-row.is-switching .am-menu-link.is-chosen:not(.is-settled):not(#_) { color: var(--_colours---red--100) !important; }
-.title-row.is-switching.lh-white .am-menu-link.is-chosen:not(.is-settled):not(#_) { color: var(--_colours---grey--100) !important; }
-.title-row.is-switching .title-style { transition: color .25s var(--am-ease); }
 
 /* 4. Works carousel: the home page is one screen; scrolling moves the pictures (js: carousel) --- */
 html.page-works, html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -337,12 +349,11 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   line-height: 1.3;
   letter-spacing: -.02em;
 }
-.screen-links { grid-column: 5 / 7; display: flex; flex-direction: column; gap: 4px; }
 /* Contact: the email big at the top, the working hours below */
 .screen-contact-grid { flex: 1; min-height: 0; align-items: stretch; }
 .screen-contact .screen-side { padding-top: .3em; }
 /* email and Instagram as body copy at the top, the paragraph at the bottom; the clock on the right */
-.contact-text { grid-column: 2 / 4; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+.contact-text { grid-column: 2 / 4; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
 .contact-email { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .tz-wrap { grid-column: 4 / 7; display: flex; align-items: center; justify-content: flex-end; min-height: 0; }
 
@@ -380,8 +391,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 @media (max-width: 767px) {
   .screen { height: auto; min-height: 100svh; padding-top: 96px; padding-bottom: 96px; }
   .screen-grid { grid-template-columns: 1fr; row-gap: 16px; }
-  .screen-side, .screen-lead, .screen-copy, .screen-links { grid-column: 1 / -1; }
-  .screen-lead { font-size: clamp(28px, 8.5vw, 44px); }
+  .screen-side, .screen-lead, .screen-copy,   .screen-lead { font-size: clamp(28px, 8.5vw, 44px); }
 }
 
 /* Phones */

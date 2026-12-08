@@ -243,48 +243,16 @@ try {
     row.addEventListener('focusout', function (e) { if (!row.contains(e.relatedTarget)) close(); });
 
     // Picking a page: turn the list until it's on top, then go
+    // Picking a page: go straight away. The page swipes up and the new one swipes in, and at the same
+    // moment the corner titles swipe up too (old name out, new name in), all in one movement
+    // (the swipe itself is a page-to-page View Transition: see site.css, section 1)
     function go(link) {
       if (switching) return;
       switching = true;
       try { sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1'); } catch (_) {}
-      row.classList.add('is-open', 'is-switching');
-      link.classList.add('is-chosen');
-      var stack = [title].concat([].slice.call(menu.children));
-      var n = stack.length, s = stack.indexOf(link);
-      var ease = window.AM ? AM.css : 'ease', D = reduce ? 1 : 650;
-      stack.forEach(function (el, j) {
-        var k;
-        if (j >= s) {
-          k = [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(' + (-s * pitch) + 'px)', opacity: 1 }];
-        } else { // rises out of the top, comes back in at the bottom
-          var down = (n - s) * pitch;
-          k = [
-            { transform: 'translateY(0)', opacity: 1, offset: 0 },
-            { transform: 'translateY(' + (-(j + 1) * pitch) + 'px)', opacity: 0, offset: 0.45 },
-            { transform: 'translateY(' + (down + pitch) + 'px)', opacity: 0, offset: 0.55 },
-            { transform: 'translateY(' + down + 'px)', opacity: 1, offset: 1 }
-          ];
-        }
-        el.animate(k, { duration: D, easing: ease, fill: 'forwards' });
-      });
-      setTimeout(function () {
-        // the rest of the list flips away letter by letter, leaving the new title in place
-        link.classList.add('is-settled');
-        var longest = 0;
-        stack.forEach(function (el) {
-          if (el === link) return;
-          if (window.AMFlip) AMFlip.split(el);
-          var cs = el.querySelectorAll('.am-ch');
-          if (!cs.length || reduce) { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduce ? 1 : 220, easing: ease, fill: 'forwards' }); return; }
-          [].forEach.call(cs, function (c, i) {
-            c.getAnimations().forEach(function (a) { a.cancel(); });
-            c.animate([{ transform: 'perspective(600px) rotateX(0deg)', opacity: 1 }, { transform: 'perspective(600px) rotateX(90deg)', opacity: 0 }],
-              { duration: 280, delay: i * 18, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
-            longest = Math.max(longest, 280 + i * 18);
-          });
-        });
-        setTimeout(function () { location.href = link.href; }, reduce ? 0 : Math.max(220, longest));
-      }, D);
+      // shut the menus at once, so only the titles themselves travel with the page
+      [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.add('am-instant'); r.classList.remove('is-open', 'is-closing', 'lh-red', 'lh-white'); });
+      location.href = link.href;
     }
     addEventListener('pageshow', function (e) { if (e.persisted) switching = false; });
     menu.addEventListener('click', function (e) {
@@ -314,7 +282,7 @@ try {
     addEventListener('pageshow', function (e) {
       if (!e.persisted) return; // back button: put the menus back as they were
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) {
-        r.classList.remove('is-open', 'is-switching');
+        r.classList.remove('is-open', 'is-switching', 'am-instant');
         [].forEach.call(r.querySelectorAll('.is-chosen'), function (l) { l.classList.remove('is-chosen', 'is-settled'); });
         r.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
       });
@@ -359,10 +327,29 @@ try {
       node.parentNode.replaceChild(f, node);
     });
     el.setAttribute('data-am-split', '');
+    kern(el);
     el.style.setProperty('--n', c);
     el.classList.add('am-split');
     return el;
   }
+  // Splitting a word into one box per letter loses the font's kerning (the small adjustments between
+  // particular pairs, like "AV"), which made the same title look differently spaced on different pages.
+  // Measure each pair's kerning with the same font and put it back as a margin.
+  var kctx = null;
+  function kern(el) {
+    var cs = chars(el); if (cs.length < 2) return;
+    var st = getComputedStyle(cs[0]);
+    kctx = kctx || d.createElement('canvas').getContext('2d');
+    kctx.font = st.fontStyle + ' ' + st.fontWeight + ' ' + st.fontSize + ' ' + st.fontFamily;
+    if ('fontKerning' in kctx) kctx.fontKerning = 'normal';
+    var up = st.textTransform === 'uppercase';
+    function w(s) { return kctx.measureText(up ? s.toUpperCase() : s).width; }
+    for (var i = 0; i < cs.length - 1; i++) {
+      var a = cs[i].textContent, b = cs[i + 1].textContent;
+      cs[i].style.marginRight = (cs[i].parentNode === cs[i + 1].parentNode ? (w(a + b) - w(a) - w(b)).toFixed(2) : 0) + 'px';
+    }
+  }
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { [].forEach.call(d.querySelectorAll('[data-am-split]'), kern); });
   function chars(el) { return [].slice.call(el.querySelectorAll('.am-ch')); }
   // flip every letter over once (a full turn), starting from the left
   function spin(el) {
