@@ -1,5 +1,6 @@
 /* Corner navigation (see js/nav.js) */
 .title-row { cursor: pointer; outline: none; }
+.title-row.is-open { overflow: visible !important; }
 .am-menu {
   position: absolute;
   top: 100%;
@@ -33,4 +34,4 @@
 .title-row .am-menu-link:focus-visible { color: var(--_colours---red--100) !important; }
 
 /* Top bar: just the name and the clock */
-.nav-info .nav-time { grid-column: 4; }
+.nav-info .nav-time { grid-column: 4 !important; }
