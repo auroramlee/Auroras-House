@@ -50,6 +50,8 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 a, button, .title-row > .title-style { transition: color .25s var(--am-ease); }
 .lh-red, .lh-red * { color: var(--_colours---red--100) !important; }
 .lh-white, .lh-white * { color: var(--_colours---grey--100) !important; }
+/* letters always take their word's colour, so a word changes colour as one */
+.am-w, .am-ch { color: inherit !important; }
 /* Flipping letters (js: flip). Each letter turns on its own; the word keeps its normal spacing. */
 .am-split { perspective: 600px; }
 .am-w { display: inline-block; white-space: nowrap; }
