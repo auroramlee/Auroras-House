@@ -209,7 +209,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   left: 0;
   border-radius: 999px;
   background: var(--_colours---grey--900);
-  transition: transform .5s, width .5s;
+  transition: transform .5s var(--am-ease), width .5s var(--am-ease);
 }
 .fc-toggle button {
   position: relative;
@@ -225,7 +225,8 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   color: var(--_colours---grey--900);
   cursor: pointer;
 }
-.fc-toggle button[aria-selected="true"] { color: var(--_colours---grey--100); }
+.fc-toggle button { transition: color .3s var(--am-ease) .1s; }
+.fc-toggle button.on-pill:not(#_) { color: var(--_colours---grey--100); }  /* white on the pill, wherever the pill is */
 /* the row of pictures */
 .fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25 + 72px); overflow: clip; cursor: grab; }
 /* while the cards flip, nothing is cut off at the top or bottom (the sides still are) */

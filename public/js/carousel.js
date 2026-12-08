@@ -31,12 +31,20 @@
     tabs.forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-fc-show') === name ? 'true' : 'false'); });
     placePill();
   }
-  function placePill() {
-    var t = tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
+  // The pill sits behind the option that's showing; pointing at the other option slides it across
+  // (a preview: moving away slides it back, clicking keeps it there). The words on the pill are white.
+  var pillOn = null;
+  function placePill(on) {
+    var t = on || tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
     if (!t || !pill) return;
+    pillOn = on || null;
     pill.style.width = t.offsetWidth + 'px';
     pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+    tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
   }
+  tabs.forEach(function (x) { x.addEventListener('mouseenter', function () { placePill(x); }); });
+  var toggleBar = root.querySelector('.fc-toggle');
+  if (toggleBar) toggleBar.addEventListener('mouseleave', function () { placePill(); });
 
   var toggleEl = root.querySelector('.fc-toggle');
   // where a line of text sits (its baseline), measured on screen
@@ -247,6 +255,8 @@
       requestAnimationFrame(function () { flipTo(name); });
     });
   }
+  // the centre card flips first, then the pair either side of it, then the next pair... each a beat apart
+  var STEP = 80;
   function flipTo(name) {
     var F = reduce || !AM ? 1 : 260;
     var IN = 'cubic-bezier(.66,0,1,1)', OUT = 'cubic-bezier(0,0,.34,1)';
@@ -265,13 +275,13 @@
     // each place flips on its own: the old card turns away, and the instant it is edge-on the new
     // card in the same place turns in, from the middle outwards
     out.forEach(function (p) {
-      var s = p[0], d = reduce ? 0 : p[1] * 30;
+      var s = p[0], d = reduce ? 0 : p[1] * STEP;
       // once it's edge-on its job is done
       s.animate(quarter(s.style.transform, s.style.filter || 'none', 0, 90, false), { duration: F, delay: d, easing: IN, fill: 'forwards' })
         .onfinish = function () { s.classList.add('fc-wait'); };
     });
     inn.forEach(function (p) {
-      var s = p[0], d = (reduce ? 0 : p[1] * 30) + F;
+      var s = p[0], d = (reduce ? 0 : p[1] * STEP) + F;
       // waiting edge-on for its turn, a card stays out of sight
       s.classList.add('fc-wait'); setTimeout(function () { s.classList.remove('fc-wait'); }, d);
       var an = s.animate(quarter(s.style.transform, s.style.filter || 'none', -90, 0, true), { duration: F * 1.4, delay: d, easing: OUT, fill: 'backwards' });

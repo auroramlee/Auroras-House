@@ -401,7 +401,7 @@ try {
     var el = node && node.closest && node.closest(HOVER);
     if (!el) return null;
     if (el.closest('.fc-slide') || el.querySelector('img,video')) return null;      // pictures
-    if (el.matches('[aria-selected="true"]')) return null;                         // the toggle option already showing
+    if (el.closest('.fc-toggle')) return null;                                     // the toggle: its pill slides to whatever you point at instead
     if (el.closest('.is-switching')) return null;                                  // the menu mid-change
     if (el.classList.contains('am-menu-link') && !el.closest('.is-open')) return null;
     return el;
