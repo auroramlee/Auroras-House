@@ -37,7 +37,7 @@
    arrow used to show through while the page loaded), and the dot sits above everything,
    the loading curtain included */
 @media (hover: hover) and (pointer: fine) { html, html * { cursor: none !important; } }
-.cursor-wrapper { z-index: 9700 !important; }
+.cursor-wrapper { z-index: 9700 !important; }  /* (also set in js: cursor) */
 
 /* 2. Top bar: name and clock, top right, not clickable ---------------------------------------- */
 .top-bar .nav-info {

@@ -106,7 +106,7 @@ try {
 /* ---- Top bar layering and fade ---- */
 try {
 (function(){function go(){var nav=document.querySelector('.top-bar'),s=document.createElement('style');
-s.textContent='body .cursor-wrapper,body .cursor{z-index:9600!important}body .top-bar{z-index:8900!important;background-image:none!important}.nav-fade{position:fixed;inset:0 0 auto;z-index:8850;pointer-events:none;mask-image:linear-gradient(#000 20%,#000e 38%,#000b 52%,#0008 64%,#0005 75%,#0002 86%,#0000);transition:background-color .8s}@media(hover:none){.cursor-wrapper{display:none!important}}';
+s.textContent='body .cursor-wrapper,body .cursor{z-index:9700!important}body .top-bar{z-index:8900!important;background-image:none!important}.nav-fade{position:fixed;inset:0 0 auto;z-index:8850;pointer-events:none;mask-image:linear-gradient(#000 20%,#000e 38%,#000b 52%,#0008 64%,#0005 75%,#0002 86%,#0000);transition:background-color .8s}@media(hover:none){.cursor-wrapper{display:none!important}}';
 document.head.appendChild(s);
 if(nav){var f=document.createElement('div');f.className='nav-fade';document.body.appendChild(f);
 var sync=function(){f.style.height=nav.offsetHeight+'px';var m=(nav.style.backgroundImage||'').match(/rgba?\([^)]*\)/);if(m)f.style.backgroundColor=m[0];};
