@@ -17,7 +17,7 @@
   var AM = window.AM;
 
   var set, slides, n;
-  var pos = 0, offset = 0, raf = 0, active = -1, lastShown = 0, booted = false, W = 400;
+  var pos = 0, offset = 0, raf = 0, prevPos = 0, clickedAt = 0, active = -1, lastShown = 0, booted = false, W = 400;
   var down = false, dragged = false, offTween = null, readyT = 0;
 
   function mod(i) { return ((i % n) + n) % n; }
@@ -153,12 +153,17 @@
         } else if (!v.paused) v.pause();
       }
     });
+    // The click: when a card locks into the centre (or as it passes through the centre on a fast scroll)
+    var k = Math.round(pos), hit = null;
+    if (Math.abs(pos - k) < 0.04) hit = k;
+    else if (Math.floor(prevPos) !== Math.floor(pos)) hit = pos > prevPos ? Math.floor(pos) : Math.ceil(pos);
+    if (hit !== null && hit !== clickedAt) { clickedAt = hit; if (booted) click(); }
+    prevPos = pos;
     var cur = mod(Math.round(pos));
     if (cur !== active) {
       active = cur;
       slides.forEach(function (s, i) { s.classList.toggle('is-active', i === cur); });
       lastShown = cur;
-      if (booted) click();
       clearTimeout(readyT);
       readyT = setTimeout(function () { if (slides[active] && slides[active].tagName === 'A') ready(slides[active].getAttribute('href')); }, 400);
     }
@@ -217,27 +222,34 @@
     var F = reduce || !AM ? 1 : 260;
     var IN = 'cubic-bezier(.66,0,1,1)', OUT = 'cubic-bezier(0,0,.34,1)';
     function seen() { return slides.filter(function (s) { return s.style.visibility !== 'hidden'; }); }
-    function stagger(s) { return reduce ? 0 : Math.min(4, Math.abs(wrap(slides.indexOf(s) - pos))) * 30; }
+    function dist(s) { return Math.min(4, Math.abs(wrap(slides.indexOf(s) - pos))); }
     flipping = true;
     root.classList.add('is-flipping');
-    var out = seen(), left = out.length;
-    if (!left) swap();
-    out.forEach(function (s) {
-      var an = s.animate(quarter(s.style.transform, s.style.filter || 'none', 0, 90, false),
-        { duration: F, delay: stagger(s), easing: IN, fill: 'forwards' });
-      an.onfinish = function () { if (--left === 0) { out.forEach(function (o) { o.getAnimations().forEach(function (x) { x.cancel(); }); }); swap(); } };
+    // the cards on screen now, and where each one sits (0 = centre, 1 = next to it, ...)
+    var oldSet = set, out = seen().map(function (s) { return [s, dist(s)]; });
+    // lay out the other set straight away, but keep the current one showing on top of it
+    useSet(name);
+    offset = pos = prevPos = clickedAt = 0; active = -1; lastShown = 0;
+    measure(); layout();
+    oldSet.hidden = false;
+    var inn = seen().map(function (s) { return [s, dist(s)]; });
+    var left = inn.length;
+    // each place flips on its own: the old card turns away, and the instant it is edge-on the new
+    // card in the same place turns in, from the middle outwards
+    out.forEach(function (p) {
+      var s = p[0], d = reduce ? 0 : p[1] * 30;
+      s.animate(quarter(s.style.transform, s.style.filter || 'none', 0, 90, false), { duration: F, delay: d, easing: IN, fill: 'forwards' });
     });
-    function swap() {
-      useSet(name);
-      offset = pos = 0; active = -1; lastShown = 0;
-      measure(); layout();
-      var back = seen(), n2 = back.length;
-      function done() { flipping = false; root.classList.remove('is-flipping'); }
-      if (!n2) return done();
-      back.forEach(function (s) {
-        s.animate(quarter(s.style.transform, s.style.filter || 'none', -90, 0, true),
-          { duration: F * 1.4, delay: stagger(s), easing: OUT, fill: 'backwards' }).onfinish = function () { if (--n2 === 0) done(); };
-      });
+    inn.forEach(function (p) {
+      var s = p[0], d = (reduce ? 0 : p[1] * 30) + F;
+      var an = s.animate(quarter(s.style.transform, s.style.filter || 'none', -90, 0, true), { duration: F * 1.4, delay: d, easing: OUT, fill: 'backwards' });
+      an.onfinish = function () { if (--left === 0) finish(); };
+    });
+    if (!inn.length) setTimeout(finish, F * 2);
+    function finish() {
+      oldSet.hidden = true;
+      out.forEach(function (p) { p[0].getAnimations().forEach(function (x) { x.cancel(); }); });
+      flipping = false; root.classList.remove('is-flipping');
     }
   }
   tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-fc-show')); }); });
@@ -443,7 +455,7 @@
     if (set.getAttribute('data-fc-set') !== 'case') useSet('case');
     for (var k = 0; k < n; k++) if (slides[k].getAttribute('href') === path) i = k;
     if (i < 0) return false;
-    offset = pos = i; active = -1; measure(); layout();
+    offset = pos = prevPos = clickedAt = i; active = -1; measure(); layout();
     flyProject(slides[i], true);
     return true;
   }
@@ -479,7 +491,7 @@
       for (var i = 0; i < n; i++) if (slides[i].getAttribute('href') === path) return i;
       return -1;
     },
-    jump: function (i) { measure(); offset = pos = i; active = -1; layout(); },
+    jump: function (i) { measure(); offset = pos = prevPos = clickedAt = i; active = -1; layout(); },
     media: function (i) { return slides[i] && slides[i].querySelector('.fc-media'); },
     back: function (path) { return comeBack(path); }
   };
