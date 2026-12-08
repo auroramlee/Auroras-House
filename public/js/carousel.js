@@ -451,7 +451,8 @@
       return -1;
     },
     jump: function (i) { measure(); offset = pos = i; active = -1; layout(); },
-    media: function (i) { return slides[i] && slides[i].querySelector('.fc-media'); }
+    media: function (i) { return slides[i] && slides[i].querySelector('.fc-media'); },
+    back: function (path) { return comeBack(path); }
   };
 
   useSet('case');
