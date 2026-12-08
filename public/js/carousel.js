@@ -40,8 +40,7 @@
   }
 
   function measure() {
-    W = slides[0].offsetWidth || 400;
-    stage.style.height = Math.ceil(slides[0].offsetHeight) + 'px';
+    W = slides[0].offsetWidth || parseFloat(getComputedStyle(slides[0]).width) || 400;
     placePill();
   }
 
