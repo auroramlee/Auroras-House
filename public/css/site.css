@@ -234,6 +234,72 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .working-hours .uk-3.hot .work-block { opacity: 1; }
 .hrs-tip { color: var(--_colours---grey--900) !important; }
 
+/* 6. About and Contact: each is one screen, no scrolling ------------------------------------- */
+@media (min-width: 768px) {
+  html.page-screen, html.page-screen body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+}
+.screen {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100svh;
+  /* clear of the corner titles and the top bar */
+  padding: clamp(88px, 13vh, 132px) var(--_layout---grid-margin) clamp(80px, 11vh, 112px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(24px, 4vh, 56px);
+  background-color: var(--_colours---red--100);
+  overflow: hidden;
+}
+.screen-contact { background-color: var(--_colours---yellow--200); padding-top: clamp(72px, 10vh, 112px); }
+.screen-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: var(--_layout---grid-gutter);
+  align-items: start;
+}
+.screen-side { grid-column: 1 / 2; display: flex; flex-direction: column; gap: 4px; padding-top: .9em; }
+.screen-lead {
+  grid-column: 2 / 7;
+  margin: 0;
+  color: var(--_colours---grey--900);
+  font-family: PP Mori, sans-serif;
+  font-weight: 400;
+  /* as big as the screen allows, up to the site's 68px */
+  font-size: clamp(30px, min(4.7vw, 6.6vh), 68px);
+  line-height: 1.06;
+  letter-spacing: -.05em;
+  text-wrap: balance;
+}
+.screen-foot { align-items: end; }
+.screen-copy {
+  grid-column: 2 / 5;
+  margin: 0;
+  max-width: 34em;
+  color: var(--_colours---grey--900);
+  font-family: PP Mori, sans-serif;
+  font-size: clamp(16px, min(1.6vw, 2.4vh), 22px);
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+.screen-links { grid-column: 5 / 7; display: flex; flex-direction: column; gap: 4px; }
+.screen-links .cv-link:hover .link-text { color: var(--_colours---grey--100); }
+/* Contact: the email big at the top, the working hours below */
+.screen-contact .screen-lead { font-size: clamp(30px, min(5.6vw, 8vh), 96px); }
+.screen-contact .contact-email:hover { color: var(--_colours---red--100); }
+.screen-contact .screen-side .key { margin-top: 0; }
+.screen-hours { grid-column: 2 / 7; display: flex; flex-direction: column; gap: clamp(16px, 3vh, 32px); }
+.screen-hours .screen-copy { max-width: 40em; }
+.screen-hours .chart-2 { width: 100%; }
+.screen-hours .hour-ticks-3 { grid-template-rows: clamp(24px, 4.2vh, 42px); grid-auto-rows: clamp(24px, 4.2vh, 42px); }
+
+@media (max-width: 767px) {
+  .screen { height: auto; min-height: 100svh; padding-top: 96px; padding-bottom: 96px; }
+  .screen-grid { grid-template-columns: 1fr; row-gap: 16px; }
+  .screen-side, .screen-lead, .screen-copy, .screen-links, .screen-hours { grid-column: 1 / -1; }
+  .screen-lead { font-size: clamp(28px, 8.5vw, 44px); }
+}
+
 /* Phones */
 @media (max-width: 767px) {
   .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; }
