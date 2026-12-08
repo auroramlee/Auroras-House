@@ -45,7 +45,8 @@
   align-items: center;
   gap: var(--_layout---grid-gutter, 24px);
 }
-.top-bar .nav-name-link, .top-bar .nav-time { pointer-events: none; cursor: default; }
+.top-bar .nav-info > * { flex: 0 0 auto !important; width: auto !important; max-width: none !important; }
+.top-bar .nav-name-link, .top-bar .nav-time, .top-bar .nav-time-link { pointer-events: none; cursor: default; }
 @media (max-width: 767px) {
   .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; }
 }
