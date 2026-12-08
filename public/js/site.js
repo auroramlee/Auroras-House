@@ -300,7 +300,7 @@ try {
     function go(link) {
       if (switching) return;
       switching = true;
-      try { sessionStorage.setItem('am-menu', '1'); } catch (_) {}
+      try { sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1'); } catch (_) {}
       row.classList.add('is-open', 'is-switching');
       link.classList.add('is-chosen');
       var stack = [title].concat([].slice.call(menu.children));

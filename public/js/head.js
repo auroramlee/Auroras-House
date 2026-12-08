@@ -135,7 +135,10 @@ try {
     }, true);
 
     addEventListener('pagereveal', function (e) {
+      var swipe = ss('am-swipe'); ss('am-swipe', null);
       if (!e.viewTransition) { D.classList.remove('am-vt'); ss(KEY, null); return; }
+      // arrived from the corner menu: the pages swipe instead of cross-fading
+      if (swipe) { D.classList.add('am-swipe'); e.viewTransition.finished.finally(function () { D.classList.remove('am-swipe'); }); }
       // (coming back to Works from a project is handled by the carousel: it plays the opening backwards)
       e.viewTransition.finished.finally(function () {
         ss(KEY, null);
