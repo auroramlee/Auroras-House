@@ -43,7 +43,7 @@
   display: flex !important;
   justify-content: flex-end;
   align-items: center;
-  gap: var(--_layout---grid-gutter, 24px);
+  gap: 40px;
 }
 .top-bar .nav-info > * { flex: 0 0 auto !important; width: auto !important; max-width: none !important; }
 .top-bar .nav-name-link, .top-bar .nav-time, .top-bar .nav-time-link { pointer-events: none; cursor: default; }
