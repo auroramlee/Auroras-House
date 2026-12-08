@@ -104,7 +104,10 @@ try {
   var cameFrom = fromPath();
 
   // Arriving from another page of the site: skip the red curtain loader so the page morphs straight in
-  if (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname))) {
+  // Remember which page we're leaving, so Works can tell when it's coming back from a project
+  addEventListener('pagehide', function () { ss('am-left', location.pathname); });
+  var backFromProject = location.pathname === '/' && ss('am-left') && ss('am-left') === ss('am-open') && !ss('am-menu');
+  if (backFromProject || (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname)))) {
     D.classList.add('am-vt');
     D.classList.remove('am-ld', 'am-hold');
   }
@@ -133,16 +136,7 @@ try {
 
     addEventListener('pagereveal', function (e) {
       if (!e.viewTransition) { D.classList.remove('am-vt'); ss(KEY, null); return; }
-      // Coming back to Works from a project: the project's hero shrinks back into its card
-      var path = fromPath();
-      if (path && (location.pathname === '/' || location.pathname.replace(/\/$/, '') === '/works') && window.AMCarousel) {
-        var i = window.AMCarousel.indexOf(path);
-        if (i > -1) {
-          window.AMCarousel.jump(i);
-          var m = window.AMCarousel.media(i);
-          if (m) m.style.viewTransitionName = 'am-hero';
-        }
-      }
+      // (coming back to Works from a project is handled by the carousel: it plays the opening backwards)
       e.viewTransition.finished.finally(function () {
         ss(KEY, null);
         D.classList.remove('am-vt');

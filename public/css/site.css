@@ -33,6 +33,12 @@
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
+/* Cursor: only ever the site's own dot on mouse/trackpad, from the first moment (the system
+   arrow used to show through while the page loaded), and the dot sits above everything,
+   the loading curtain included */
+@media (hover: hover) and (pointer: fine) { html, html * { cursor: none !important; } }
+.cursor-wrapper { z-index: 9700 !important; }
+
 /* 2. Top bar: name and clock, top right, not clickable ---------------------------------------- */
 .top-bar .nav-info {
   grid-column: 1 / -1 !important;
@@ -111,7 +117,7 @@ html.page-works, html.page-works body { height: 100%; overflow: hidden; overscro
 /* toggle: Case studies / Archive; the dark pill slides to the chosen one */
 .fc-toggle {
   position: fixed;
-  top: 16px;              /* lined up with the corner title by js: carousel */
+  top: 16px;              /* text sits on the same baseline as the name, top right (js: carousel) */
   left: 50%;
   transform: translateX(-50%);
   z-index: 9100;
@@ -138,10 +144,10 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   background: none;
   padding: 7px 16px;
   border-radius: 999px;
-  font: inherit;
-  font-family: PP Mori, sans-serif;
-  font-size: 12px;
-  letter-spacing: .02em;
+  /* same type as the name and clock in the top bar */
+  font: 600 11px/130% "PP Mori", sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
   color: var(--_colours---grey--700);
   cursor: pointer;
   transition: color .35s;

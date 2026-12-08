@@ -39,16 +39,24 @@
   }
 
   var toggleEl = root.querySelector('.fc-toggle');
+  // where a line of text sits (its baseline), measured on screen
+  function baseline(el) {
+    var i = document.createElement('i');
+    i.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+    el.appendChild(i);
+    var y = i.getBoundingClientRect().bottom;
+    i.remove();
+    return y;
+  }
   function measure() {
     W = slides[0].offsetWidth || parseFloat(getComputedStyle(slides[0]).width) || 400;
     placePill();
-    // the toggle sits on the same line as the corner title
-    var p = document.querySelector('.title-row:not(.bottom) > .title-style');
-    // (measured from the layout, not the screen, so the loader moving the titles doesn't move it)
-    if (p && toggleEl) {
-      var row = p.closest('.title-row'), y = 0, e = p;
-      while (e && e !== document.body) { y += e.offsetTop; if (e === row) break; e = e.offsetParent; }
-      if (p.offsetHeight) toggleEl.style.top = Math.round(y + p.offsetHeight / 2 - toggleEl.offsetHeight / 2) + 'px';
+    // the toggle's words sit on the same baseline as the name in the top bar
+    var nm = document.querySelector('.nav-name'), tb = tabs[0];
+    if (nm && tb && toggleEl && nm.offsetHeight) {
+      var cur = parseFloat(toggleEl.style.top) || toggleEl.getBoundingClientRect().top;
+      var y = baseline(nm) - (baseline(tb) - cur);
+      toggleEl.style.top = Math.round(y * 2) / 2 + 'px';
     }
   }
 
@@ -173,18 +181,35 @@
   function turnBy(k) { turnTo(Math.round(offset) + k); }
 
   /* ---- Case studies / Archive ---- */
+  // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
+  // and the other set's cards are on their backs
+  var flipping = false;
   function show(name) {
-    if (set && set.getAttribute('data-fc-set') === name) return;
-    var go = function () {
+    if (flipping || (set && set.getAttribute('data-fc-set') === name)) return;
+    var F = reduce || !AM ? 1 : 380, ease = AM ? AM.css : 'ease';
+    function seen() { return slides.filter(function (s) { return s.style.visibility !== 'hidden'; }); }
+    function stagger(s) { return reduce ? 0 : Math.min(4, Math.abs(wrap(slides.indexOf(s) - pos))) * 45; }
+    flipping = true;
+    var out = seen(), left = out.length;
+    if (!left) swap();
+    out.forEach(function (s) {
+      var tf = s.style.transform;
+      var an = s.animate([{ transform: tf + ' perspective(1400px) rotateY(0deg)' }, { transform: tf + ' perspective(1400px) rotateY(90deg)' }],
+        { duration: F, delay: stagger(s), easing: ease, fill: 'forwards' });
+      an.onfinish = function () { if (--left === 0) { out.forEach(function (o) { o.getAnimations().forEach(function (x) { x.cancel(); }); }); swap(); } };
+    });
+    function swap() {
       useSet(name);
       offset = pos = 0; active = -1; lastShown = 0;
       measure(); layout();
-      if (AM && !reduce) stage.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: AM.css });
-    };
-    if (AM && !reduce) {
-      var out = stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: AM.css, fill: 'forwards' });
-      out.onfinish = function () { go(); out.cancel(); };
-    } else go();
+      var back = seen(), n2 = back.length;
+      if (!n2) { flipping = false; return; }
+      back.forEach(function (s) {
+        var tf = s.style.transform;
+        s.animate([{ transform: tf + ' perspective(1400px) rotateY(-90deg)' }, { transform: tf + ' perspective(1400px) rotateY(0deg)' }],
+          { duration: F, delay: stagger(s), easing: ease, fill: 'backwards' }).onfinish = function () { if (--n2 === 0) flipping = false; };
+      });
+    }
   }
   tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-fc-show')); }); });
 
@@ -262,33 +287,71 @@
     p.remove();
     return r;
   }
-  function openProject(s) {
+  /* ---- Opening a case study ---- everything moves together, in two steps:
+     1. Across (x): the other pictures slide off the sides, the card's names slide sideways to the
+        corners' x positions, and the project's main image opens from a strip in the middle while
+        the box widens to the full width of the screen.
+     2. Up/down (y): the names move into the corners and the box grows to the full height.
+     Then the project page takes over underneath, already in exactly the same place.
+     Coming back from that project plays the very same animation in reverse. */
+  function flyProject(s, back) {
     if (opening) return;
     opening = true;
     var href = s.getAttribute('href');
     var media = s.querySelector('.fc-media');
     var labels = [s.querySelector('.card-corner .title-style'), s.querySelector('.card-corner-bottom .title-style')];
     var rows = [document.querySelector('.title-row:not(.bottom) > .title-style'), document.querySelector('.title-row.bottom > .title-style')];
-    var T = reduce ? 1 : 700, ease = AM ? AM.css : 'ease';
-    function fixed(el, r) {
+    var T = reduce ? 1 : 700, ALL = 2 * T, ease = AM ? AM.css : 'ease';
+    var anims = [];
+    // one helper for both directions: going back, each piece runs backwards and at the mirrored time
+    function run(el, kf, dur, delay, opts) {
+      var o = { duration: dur, delay: back ? ALL - dur - (delay || 0) : (delay || 0), easing: (opts && opts.easing) || ease, fill: 'both' };
+      if (back) o.direction = 'reverse';
+      var an = el.animate(kf, o); anims.push(an); return an;
+    }
+    function fixed(el, r, z) {
       el.setAttribute('data-fc-fly', '');
-      el.style.cssText += ';position:fixed;margin:0;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;z-index:9500;pointer-events:none;';
+      el.style.cssText += ';position:fixed;margin:0;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;z-index:' + z + ';pointer-events:none;';
       document.body.appendChild(el);
       return el;
     }
     function hide(el) { el.style.visibility = 'hidden'; hiddenEls.push(el); }
 
-    // 1a. the others slide apart, off the screen
+    // the others slide apart, off the screen (step 1)
     slides.forEach(function (o) {
       if (o === s) return;
       var dir = wrap(slides.indexOf(o) - slides.indexOf(s)) < 0 ? -1 : 1;
-      o.animate([{ transform: o.style.transform }, { transform: o.style.transform + ' translateX(' + (dir * innerWidth * 1.6) + 'px)' }],
-        { duration: T, easing: ease, fill: 'forwards' });
+      run(o, [{ transform: o.style.transform }, { transform: o.style.transform + ' translateX(' + (dir * innerWidth * 1.6) + 'px)' }], T, 0);
     });
     var toggle = root.querySelector('.fc-toggle');
-    if (toggle) toggle.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.5, easing: ease, fill: 'forwards' });
+    if (toggle) run(toggle, [{ opacity: 1 }, { opacity: 0 }], T * 0.5, 0);
 
-    // 1b. the names travel to the corners (the corner titles fade out to make room)
+    // the box: the card's picture, with the project's main image opening inside it
+    var mr = media.getBoundingClientRect();
+    var box = fixed(document.createElement('div'), mr, 9500);
+    box.style.overflow = 'hidden';
+    var card = media.cloneNode(true);
+    card.style.cssText += ';position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;visibility:visible;';
+    var vc = card.querySelector('video'), vo = media.querySelector('video');
+    if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {}); }
+    box.appendChild(card);
+    hide(media);
+    var heroSrc = s.getAttribute('data-hero');
+    if (heroSrc) {
+      var img = document.createElement('div');
+      img.style.cssText = 'position:absolute;inset:0;background:var(--_colours---grey--900) url("' + heroSrc + '") center / cover no-repeat;clip-path:inset(0 50% 0 50%);';
+      box.appendChild(img);
+      run(img, [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }], T, 0);
+      var pre = new Image(); pre.src = heroSrc;
+    }
+    var hr = heroRect();
+    var grow = run(box, [
+      { left: mr.left + 'px', top: mr.top + 'px', width: mr.width + 'px', height: mr.height + 'px', easing: ease, offset: 0 },
+      { left: hr.left + 'px', top: mr.top + 'px', width: hr.width + 'px', height: mr.height + 'px', easing: ease, offset: 0.5 },
+      { left: hr.left + 'px', top: hr.top + 'px', width: hr.width + 'px', height: hr.height + 'px', offset: 1 }
+    ], ALL, 0, { easing: 'linear' });
+
+    // the names travel between the card and the corners; they stay above the picture all the way
     var names = labels.map(function (lab, k) {
       var dest = rows[k];
       if (!lab || !dest) return null;
@@ -297,10 +360,10 @@
       var el = document.createElement('div');
       el.className = 'title-style';
       el.textContent = lab.textContent;
-      fixed(el, { left: r.left, top: r.top, width: 0, height: 0 });
-      el.style.width = 'auto'; el.style.height = 'auto'; el.style.whiteSpace = 'nowrap'; el.style.lineHeight = ls.lineHeight;
+      fixed(el, { left: r.left, top: r.top, width: 0, height: 0 }, 9600);
+      el.style.width = 'auto'; el.style.height = 'auto'; el.style.whiteSpace = 'nowrap';
       el.style.color = ds.color; el.style.transformOrigin = '0 0';
-      // end up typographically identical to the corner title it turns into
+      // typographically identical to the corner title it turns into
       el.style.fontFamily = ds.fontFamily; el.style.fontWeight = ds.fontWeight; el.style.letterSpacing = ds.letterSpacing; el.style.textTransform = ds.textTransform; el.style.lineHeight = ds.lineHeight;
       hide(lab);
       var fromFs = parseFloat(ls.fontSize) * scale + 'px';
@@ -308,65 +371,77 @@
       var flip = k ? 'rotate(180deg) translate(-100%,-100%)' : 'none';
       var endLeft = k ? d.right - el.offsetWidth * parseFloat(ds.fontSize) / parseFloat(fromFs) : d.left;
       // across first (x), then up or down (y)
-      el.animate([
+      run(el, [
         { left: r.left + 'px', top: r.top + 'px', fontSize: fromFs, transform: flip, easing: ease, offset: 0 },
         { left: endLeft + 'px', top: r.top + 'px', fontSize: fromFs, transform: flip, easing: ease, offset: 0.5 },
         { left: endLeft + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: flip, offset: 1 }
-      ], { duration: T * 2, easing: 'linear', fill: 'forwards' });
-      dest.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.4, easing: ease, fill: 'forwards' });
+      ], ALL, 0, { easing: 'linear' });
+      run(dest, [{ opacity: 1 }, { opacity: 0 }], T * 0.4, 0);
       return el;
     });
 
-    // 2. the project's main image opens up inside the card from the middle
-    var mr = media.getBoundingClientRect();
-    var box = fixed(document.createElement('div'), mr);
-    box.style.overflow = 'hidden';
-    var card = media.cloneNode(true);
-    card.style.cssText += ';position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;';
-    var vc = card.querySelector('video'), vo = media.querySelector('video');
-    if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {}); }
-    box.appendChild(card);
-    hide(media);
-    var heroSrc = s.getAttribute('data-hero');
-    var wipe = null;
-    if (heroSrc) {
-      var img = document.createElement('div');
-      img.style.cssText = 'position:absolute;inset:0;background:var(--_colours---grey--900) url("' + heroSrc + '") center / cover no-repeat;clip-path:inset(0 50% 0 50%);';
-      box.appendChild(img);
-      wipe = img.animate([{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }],
-        { duration: T, easing: ease, fill: 'forwards' });
-      var pre = new Image(); pre.src = heroSrc;
+    if (back) {
+      // finished coming back: hand the carousel its own pieces again
+      grow.onfinish = function () { settle(); };
+      return;
     }
-
-    // 3. the box grows from the card into the page's main image
-    var hr = heroRect();
-    box.animate([
-      { left: mr.left + 'px', top: mr.top + 'px', width: mr.width + 'px', height: mr.height + 'px', easing: ease, offset: 0 },
-      { left: hr.left + 'px', top: mr.top + 'px', width: hr.width + 'px', height: mr.height + 'px', easing: ease, offset: 0.5 },
-      { left: hr.left + 'px', top: hr.top + 'px', width: hr.width + 'px', height: hr.height + 'px', offset: 1 }
-    ], { duration: T * 2, easing: 'linear', fill: 'both' }).onfinish = function () {
+    grow.onfinish = function () {
       // hand over to the page-to-page morph: box -> project's main image, names -> corner titles
       [].forEach.call(document.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
       box.style.viewTransitionName = 'am-hero';
       if (names[0]) names[0].style.viewTransitionName = 'am-title-top';
       if (names[1]) names[1].style.viewTransitionName = 'am-title-bottom';
-      try { sessionStorage.setItem('am-vt', '1'); } catch (_) {}
+      try { sessionStorage.setItem('am-vt', '1'); sessionStorage.setItem('am-open', href); } catch (_) {}
+      document.documentElement.classList.add('am-back');
       location.href = href;
     };
   }
-  addEventListener('pageshow', function (e) {
-    if (!e.persisted) return;
-    opening = false;
+  function openProject(s) { flyProject(s, false); }
+  // put everything back as it was before a project was opened
+  function settle() {
     root.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
     [].forEach.call(document.querySelectorAll('.title-row > .title-style'), function (p) { p.getAnimations().forEach(function (a) { a.cancel(); }); });
     [].forEach.call(document.querySelectorAll('[data-fc-fly]'), function (el) { el.remove(); });
     hiddenEls.forEach(function (el) { el.style.visibility = ''; }); hiddenEls = [];
+    [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = ''; });
+    document.documentElement.classList.remove('am-back');
+    opening = false;
+  }
+  // Coming back from a project that was opened here: play the opening backwards
+  function comeBack(path) {
+    var i = -1;
+    if (set.getAttribute('data-fc-set') !== 'case') useSet('case');
+    for (var k = 0; k < n; k++) if (slides[k].getAttribute('href') === path) i = k;
+    if (i < 0) return false;
+    offset = pos = i; active = -1; measure(); layout();
+    flyProject(slides[i], true);
+    return true;
+  }
+  function leftFor() {
+    try {
+      var left = sessionStorage.getItem('am-left'), opened = sessionStorage.getItem('am-open');
+      sessionStorage.removeItem('am-left');
+      if (left && left === opened && !sessionStorage.getItem('am-menu')) return left;
+      sessionStorage.removeItem('am-menu');
+    } catch (_) {}
+    return '';
+  }
+  var backing = false;
+  // the page switch itself shouldn't cross-fade: the screen already looks exactly like the project
+  addEventListener('pagereveal', function (e) { if (backing && e.viewTransition) { try { e.viewTransition.skipTransition(); } catch (_) {} } });
+  addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    var wasOpen = opening;
+    settle();
+    var p = leftFor();
+    if (wasOpen && p) { backing = true; comeBack(p); }
   });
 
   var rt = 0;
   addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(); layout(); }, 100); });
-  addEventListener('load', function () { measure(); layout(); });
+  addEventListener('load', function () { measure(); layout(); setTimeout(measure, 1250); setTimeout(measure, 3050); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { setTimeout(measure, 80); });
 
   // Used by motion.js when coming back from a project: show it in the centre straight away
   window.AMCarousel = {
@@ -382,5 +457,7 @@
   useSet('case');
   measure();
   layout();
+  var backTo = leftFor();
+  if (backTo) { backing = true; comeBack(backTo); }
   booted = true;
 })();
