@@ -77,11 +77,31 @@
     var ch = noise.getChannelData(0);
     for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 5);
   }
-  function wake() { makeCtx(); if (ctx && ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } }
-  ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend'].forEach(function (ev) { addEventListener(ev, wake, { passive: true, capture: true }); });
+  /* Browsers only let a page make sound once the visitor has clicked, tapped or pressed a key
+     on it (scrolling alone doesn't count), and they can pause the sound again when the tab is
+     hidden or the page is restored from the back button. So: try to wake the sound on every
+     kind of input, wake it again when the page comes back, and if it is asleep when a click is
+     due, wake it and play that click as soon as it is awake instead of dropping it. */
+  function wake() {
+    if (ctx && ctx.state === 'closed') ctx = null;
+    makeCtx();
+    if (ctx && ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); return p; }
+  }
+  ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend', 'wheel', 'mousemove'].forEach(function (ev) { addEventListener(ev, wake, { passive: true, capture: true }); });
+  addEventListener('pageshow', wake);
+  addEventListener('focus', wake);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
   makeCtx(); wake();
   function click() {
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+      var p = wake();
+      if (p && p.then) p.then(function () { if (ctx && ctx.state === 'running') play(); }, function () {});
+      return;
+    }
+    play();
+  }
+  function play() {
     var now = performance.now();
     if (now - lastClick < 40) return;
     lastClick = now;
@@ -222,12 +242,12 @@
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); turnBy(-1); }
   });
 
-  /* ---- Opening a case study ----
-     1. The other pictures slide apart and off the screen, while the card's names travel to the
-        top-left and bottom-right corners (where the project page shows its title).
-     2. The project's main image opens up inside the card from a thin strip in the middle.
-     3. The box then grows from the card's shape into the full main image of the project page,
-        and the page morphs in underneath, already in place. */
+  /* ---- Opening a case study ---- everything moves together, in two steps:
+     1. Across (x): the other pictures slide off the sides, the card's names slide sideways to the
+        corners' x positions, and the project's main image opens from a strip in the middle while
+        the box widens to the full width of the screen.
+     2. Up/down (y): the names move into the corners and the box grows to the full height.
+     Then the project page takes over underneath, already in exactly the same place. */
   var opening = false, hiddenEls = [];
   function heroRect() {
     var p = document.createElement('div');
@@ -258,7 +278,7 @@
       if (o === s) return;
       var dir = wrap(slides.indexOf(o) - slides.indexOf(s)) < 0 ? -1 : 1;
       o.animate([{ transform: o.style.transform }, { transform: o.style.transform + ' translateX(' + (dir * innerWidth * 1.6) + 'px)' }],
-        { duration: T * 1.2, easing: ease, fill: 'forwards' });
+        { duration: T, easing: ease, fill: 'forwards' });
     });
     var toggle = root.querySelector('.fc-toggle');
     if (toggle) toggle.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.5, easing: ease, fill: 'forwards' });
@@ -282,10 +302,12 @@
       el.style.fontSize = fromFs;
       var flip = k ? 'rotate(180deg) translate(-100%,-100%)' : 'none';
       var endLeft = k ? d.right - el.offsetWidth * parseFloat(ds.fontSize) / parseFloat(fromFs) : d.left;
+      // across first (x), then up or down (y)
       el.animate([
-        { left: r.left + 'px', top: r.top + 'px', fontSize: fromFs, transform: flip },
-        { left: endLeft + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: flip }
-      ], { duration: T * 1.3, easing: ease, fill: 'forwards' });
+        { left: r.left + 'px', top: r.top + 'px', fontSize: fromFs, transform: flip, easing: ease, offset: 0 },
+        { left: endLeft + 'px', top: r.top + 'px', fontSize: fromFs, transform: flip, easing: ease, offset: 0.5 },
+        { left: endLeft + 'px', top: d.top + 'px', fontSize: ds.fontSize, transform: flip, offset: 1 }
+      ], { duration: T * 2, easing: 'linear', fill: 'forwards' });
       dest.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T * 0.4, easing: ease, fill: 'forwards' });
       return el;
     });
@@ -307,16 +329,17 @@
       img.style.cssText = 'position:absolute;inset:0;background:var(--_colours---grey--900) url("' + heroSrc + '") center / cover no-repeat;clip-path:inset(0 50% 0 50%);';
       box.appendChild(img);
       wipe = img.animate([{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }],
-        { duration: T, delay: T * 0.25, easing: ease, fill: 'forwards' });
+        { duration: T, easing: ease, fill: 'forwards' });
       var pre = new Image(); pre.src = heroSrc;
     }
 
     // 3. the box grows from the card into the page's main image
     var hr = heroRect();
     box.animate([
-      { left: mr.left + 'px', top: mr.top + 'px', width: mr.width + 'px', height: mr.height + 'px' },
-      { left: hr.left + 'px', top: hr.top + 'px', width: hr.width + 'px', height: hr.height + 'px' }
-    ], { duration: T * 1.2, delay: T * 1.05, easing: ease, fill: 'both' }).onfinish = function () {
+      { left: mr.left + 'px', top: mr.top + 'px', width: mr.width + 'px', height: mr.height + 'px', easing: ease, offset: 0 },
+      { left: hr.left + 'px', top: mr.top + 'px', width: hr.width + 'px', height: mr.height + 'px', easing: ease, offset: 0.5 },
+      { left: hr.left + 'px', top: hr.top + 'px', width: hr.width + 'px', height: hr.height + 'px', offset: 1 }
+    ], { duration: T * 2, easing: 'linear', fill: 'both' }).onfinish = function () {
       // hand over to the page-to-page morph: box -> project's main image, names -> corner titles
       [].forEach.call(document.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
