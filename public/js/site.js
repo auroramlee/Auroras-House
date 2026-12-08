@@ -666,13 +666,12 @@ try {
 } catch (e) { console.error('faq.js', e); }
 
 /* ---- Scroll pictures (About cards, Contact clock) ----
-   About and Contact never scroll, so the wheel (or a swipe) plays pictures of the work instead:
-   - scrolling down raises pictures up into the frames from the bottom,
-   - scrolling up brings them down from the top (and goes round the pictures the other way),
-   - change direction and they slide back the way they came before coming in from the other side,
-   - stop, and they ease back out of sight.
-   On About the four cards are offset: they fill one after another (left first going down, right
-   first going up), each showing a different picture. It takes a good few scroll steps to fill. */
+   About and Contact never scroll, so the wheel (or a swipe) plays pictures of the work instead.
+   It's driven by the scroll itself, slowly:
+   - scrolling down: every picture rises up from the bottom over the one before, one after another,
+   - scrolling up: they rewind, the top picture sinking back down to show the one before,
+   - stop, and the whole stack lowers out of sight.
+   On About the four cards are offset: each is a little behind the one to its left, with its own picture. */
 try {
 (function () {
   var d = document;
@@ -683,74 +682,61 @@ try {
     '/assets/6ae78455322a48c7c2aa468c_114.webp', '/assets/6ae78455322a48c7c2aa483c_OCA_IdentityUpdate_IS_240605-01.webp',
     '/assets/6ae78455322a48c7c2aa490e_Bendito_Mockup-N-Free-T_Shirt.webp', '/assets/6ae7bfae1ec8070a642cf2da_Hero-image.webp',
     '/assets/6ae78455322a48c7c2aa4785_370115100_990556675530854_4452422369331295897_n.webp'];
-  var FULL = 2600;   // scroll distance (px of wheel) to fill a frame completely
-  var STEP = 2000;   // scroll distance between one set of pictures and the next
+  var STEP = 1100;   // scroll distance (px) for one picture to rise all the way
+  var MAXD = 50;     // a big flick counts as a small step
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
   function Frame(host, shift) {
     var reel = d.createElement('div'); reel.className = 'am-reel'; reel.setAttribute('aria-hidden', 'true');
     host.insertBefore(reel, host.firstChild);
-    var imgs = {}, shown = null;
+    var imgs = {};
     function img(i) {
-      if (!imgs[i]) { var im = new Image(); im.src = PICS[i]; im.alt = ''; im.decoding = 'async'; reel.appendChild(im); imgs[i] = im; }
+      if (!imgs[i]) { var im = new Image(); im.src = PICS[i]; im.alt = ''; im.decoding = 'async'; im.style.visibility = 'hidden'; reel.appendChild(im); imgs[i] = im; }
       return imgs[i];
     }
-    return {
-      // f: 0..1 how full; from: 'bottom' or 'top'
-      set: function (f, from) {
-        var cut = ((1 - f) * 100).toFixed(2) + '%';
-        reel.style.clipPath = from === 'top' ? 'inset(0 0 ' + cut + ' 0)' : 'inset(' + cut + ' 0 0 0)';
-        host.classList.toggle('is-filled', f > 0.02);
-      },
-      pic: function (set, dir) {
-        var i = mod(set + shift); if (i === shown) return;
-        shown = i;
-        var im = img(i); reel.appendChild(im);    // newest on top
-        if (!reduce) im.animate([{ clipPath: dir < 0 ? 'inset(0 0 100% 0)' : 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-          { duration: 1100, easing: window.AM ? AM.css : 'ease' });
-        img(mod(i + dir));                          // the next one, ready
-      }
+    img(mod(shift));
+    // local: how many pictures have risen (2.4 = two up, the third 40% of the way); cover: 0..1 the stack's height
+    return function (local, cover) {
+      reel.style.clipPath = 'inset(' + ((1 - cover) * 100).toFixed(2) + '% 0 0 0)';
+      host.classList.toggle('is-filled', local > 0.03 && cover > 0.03);
+      var n = Math.floor(Math.max(0, local)), f = Math.max(0, local) - n;
+      var top = local > 0 ? img(mod(n + shift)) : null, under = n >= 1 ? img(mod(n - 1 + shift)) : null;
+      img(mod(n + 1 + shift));                                   // the next one, ready
+      for (var k in imgs) { var im = imgs[k]; if (im !== top && im !== under) im.style.visibility = 'hidden'; }
+      if (under) { under.style.visibility = 'visible'; under.style.zIndex = 1; under.style.clipPath = 'none'; }
+      if (top) { top.style.visibility = 'visible'; top.style.zIndex = 2; top.style.clipPath = 'inset(' + ((1 - f) * 100).toFixed(2) + '% 0 0 0)'; }
     };
   }
 
   function init() {
     var hosts = [].slice.call(d.querySelectorAll('.faq-card .faq-front'));
-    var stagger = 0.12;                               // how far each About card lags the one before
-    if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; stagger = 0; }
+    var lag = 0.35;                                  // how far (in pictures) each About card is behind the one before
+    if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; lag = 0; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var acc = 0, travel = 0, set = 0, idle = 0;
-    function draw() {
-      var from = acc >= 0 ? 'bottom' : 'top', g = Math.min(1, Math.abs(acc) / FULL), n = frames.length;
-      frames.forEach(function (fr, i) {
-        var k = acc >= 0 ? i : n - 1 - i;           // going down the left card leads; going up the right one
-        var span = 1 - stagger * (n - 1);           // so the last card still reaches full
-        fr.set(Math.max(0, Math.min(1, (g - stagger * k) / span)), from);
-      });
-    }
-    // The wheel moves a goal; what you see glides after it, so it never jumps with a flick.
-    var lastK = -1, goal = 0, raf = 0;
+    var pos = 0, goal = 0, cover = 1, coverGoal = 1, idle = 0, raf = 0;
+    function draw() { frames.forEach(function (fr, i) { fr(pos / STEP - i * lag, cover); }); }
+    // what you see glides after the wheel, so nothing jumps
     function loop() {
-      acc += (goal - acc) * (reduce ? 1 : 0.06);
-      if (Math.abs(goal - acc) < 0.5) { acc = goal; raf = 0; } else raf = requestAnimationFrame(loop);
+      var k = reduce ? 1 : 0.07;
+      pos += (goal - pos) * k; cover += (coverGoal - cover) * (reduce ? 1 : 0.06);
+      var still = Math.abs(goal - pos) < 0.5 && Math.abs(coverGoal - cover) < 0.002;
+      if (still) { pos = goal; cover = coverGoal; }
+      if (still && coverGoal === 0) { pos = goal = 0; cover = coverGoal = 1; }   // fully lowered: start again from empty
       draw();
+      raf = still ? 0 : requestAnimationFrame(loop);
     }
     function kick() { if (!raf) raf = requestAnimationFrame(loop); }
     function push(dy) {
       if (!dy) return;
-      dy = Math.max(-60, Math.min(60, dy));          // one big flick counts as a small step
-      var dir = dy > 0 ? 1 : -1;
-      goal = Math.max(-FULL * 1.1, Math.min(FULL * 1.1, goal + dy));
-      travel += Math.abs(dy);
-      var k = Math.floor(travel / STEP);              // a new set of pictures every STEP of scrolling
-      if (k !== lastK) { if (lastK >= 0) set += dir; lastK = k; frames.forEach(function (fr) { fr.pic(set, dir); }); }
+      dy = Math.max(-MAXD, Math.min(MAXD, dy));
+      goal = Math.max(0, goal + dy);                 // scrolling up rewinds, never past empty
+      coverGoal = 1;
       kick();
       clearTimeout(idle);
-      idle = setTimeout(settle, 450);
+      idle = setTimeout(function () { coverGoal = 0; kick(); }, 500);
     }
-    // stopped: everything glides back out the way it came
-    function settle() { goal = 0; kick(); }
     draw();
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
