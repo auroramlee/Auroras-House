@@ -839,7 +839,7 @@ try {
       var now = performance.now(), dir = dy > 0 ? 1 : -1;
       if (acc && (acc > 0) !== (dy > 0)) acc = 0;           // changed direction: count afresh
       // back at the start: nothing behind it, so it stretches like a rubber band and springs back
-      if (dir < 0 && count <= 0) { lastIn = now; band = Math.min(70, band + Math.abs(dy) * 0.28 * (1 - band / 80)); kick(); menus(); return; }
+      if (dir < 0 && count <= 0) { lastIn = now; band = Math.min(70, band + Math.abs(dy) * 0.28 * (1 - band / 80)); kick(); if (!touch) menus(); return; }
       if (!acc && now - lastIn > 250) go(dir);              // the start of a scroll brings a colour straight away
       lastIn = now;
       acc += dy;
@@ -855,6 +855,7 @@ try {
     // scrolling also opens the page menus in the corners; they close again soon after you stop
     var mt = 0;
     function menus() {
+      if (matchMedia('(max-width: 767px)').matches) return;   // phones: the menus only open when you tap a title
       var rows = [].slice.call(d.querySelectorAll('.title-row'));
       rows.forEach(function (r) { if (r._amOpen) r._amOpen(); });
       clearTimeout(mt);
