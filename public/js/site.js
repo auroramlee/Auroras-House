@@ -654,7 +654,8 @@ try {
    stronger one for the clock panel. The more you scroll, the more come, in stripes that move with your scroll
    (like dragging them); let go and they carry on, landing at the far edge with a soft click. Scroll up and you
    go back through them, from the left. The panel (Contact) or the four cards (About, one after another from
-   the left) follow the page a beat behind.
+   the left, each in a different colour: the strong colour of this pair and the next ones) follow the page
+   a beat behind.
    Only pairs where the dark text and places stay easy to read on both colours. */
 try {
 (function () {
@@ -695,8 +696,8 @@ try {
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var at = 0, acc = 0, raf = 0, lastT = 0, lastIn = 0;
     // the page, then each panel a beat behind the one before: a base colour with sweeps on top, newest on top
-    var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, lag: 0 };
-    var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, lag: LAG * (1 + i * 0.7) }; });
+    var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, lag: 0 };
+    var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: i, lag: LAG * (1 + i * 0.7) }; });
     var ALL = [P].concat(L2);
     function step(L, now, dt) {
       var keep = [], held = now - lastIn < 90;
@@ -734,8 +735,10 @@ try {
       at = (at + dir + N) % N;
       var c = PAIRS[at], now = performance.now();
       ALL.forEach(function (L) {
-        if (reduce) { L.base = c[L.k]; L.sweeps = []; step(L, now, 0); return; }
-        L.sweeps.push({ c: c[L.k], dir: dir, t0: now + L.lag * 1000, x: 0, tx: 0, v: 0 });   // panels a beat behind
+        // each card its own colour: the strong colour of this pair and of the next ones along
+        var col = PAIRS[(at + L.o) % N][L.k];
+        if (reduce) { L.base = col; L.sweeps = []; step(L, now, 0); return; }
+        L.sweeps.push({ c: col, dir: dir, t0: now + L.lag * 1000, x: 0, tx: 0, v: 0 });   // panels a beat behind
       });
     }
     function push(dy) {
