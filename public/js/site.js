@@ -717,8 +717,9 @@ try {
             s.x += s.v * dt; s.tx = s.x;
           }
         }
-        // it lands: the harder it hits the edge, the louder the click (cards quieter than the page)
-        if (s.x >= 0.998) { L.base = s.c; keep = []; if (window.AMClick) AMClick(Math.min(1, Math.abs(s.v) / 6) * (L.click ? 0.5 : 0.25)); return; }
+        // it lands: the faster it was going, the louder the click (cards quieter than the page)
+        s.peak = Math.max(s.peak || 0, Math.abs(s.v));
+        if (s.x >= 0.998) { L.base = s.c; keep = []; if (window.AMClick) AMClick((0.35 + 0.65 * Math.min(1, s.peak / 4)) * (L.click ? 0.55 : 0.3)); return; }
         keep.push(s);
       });
       L.sweeps = keep;
