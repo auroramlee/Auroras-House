@@ -651,9 +651,9 @@ try {
 /* ---- Contact: scrolling changes the colours ----
    Contact never scrolls, so scrolling wipes in new pairs of colours from Sanzo Wada's
    "A Dictionary of Colour Combinations" (two-colour combinations only): the lighter one for the page, the
-   stronger one for the clock panel. The more you scroll, the more come: each new pair sweeps in from the right,
-   chasing the last; scroll up and you go back through them, sweeping in from the left. The panel follows the
-   page a beat behind.
+   stronger one for the clock panel. The more you scroll, the more come, in stripes that move with your scroll
+   (like dragging them); let go and they carry on, landing at the far edge with a soft click. Scroll up and you
+   go back through them, from the left. The panel follows the page a beat behind.
    Only pairs where the dark text and places stay easy to read on both colours. */
 try {
 (function () {
@@ -676,31 +676,38 @@ try {
     ['#f58e84', '#00978d']    // 92  Coral Red / Benzol Green
   ];
   var N = PAIRS.length, LAG = 0.09;   // the panel starts this many seconds after the page
-  var STEP = 110;     // scroll (px) per new pair: keep scrolling and they keep coming, each sweep chasing the last
-  var GAP = 120;      // at most one new sweep this often (ms)
-  // Physics, not a fixed curve: your scroll pushes the sweeps along (a fast scroll throws them across),
-  // a spring always pulls each one on to the far edge, and damping stops it feeling floaty.
-  var PUSH = 0.011, SPRING = 38, DAMP = 9;
+  var STEP = 110;     // scroll (px) between one pair and the next, so a long scroll brings several, in stripes
+  var SPAN = 520;     // scroll (px) that drags a colour right across
+  // While you scroll, the colour edges move with your scroll, like dragging them. Let go and they carry on
+  // with the speed you gave them, a spring taking each one to the far edge, where it lands with a soft click.
+  var FOLLOW = 26, SPRING = 46, DAMP = 11;
   function init() {
     var page = d.querySelector('.screen-contact'), sq = d.querySelector('[data-tz-square]');
     if (!page || !sq) return;
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var at = 0, acc = 0, lastGo = 0, raf = 0, lastT = 0;
+    var at = 0, acc = 0, raf = 0, lastT = 0, lastIn = 0;
     // each element: a base colour with sweeps on top of it, newest on top
-    var P = { el: page, base: PAIRS[0][0], sweeps: [] }, Q = { el: sq, base: PAIRS[0][1], sweeps: [] };
+    var P = { el: page, base: PAIRS[0][0], sweeps: [], click: true }, Q = { el: sq, base: PAIRS[0][1], sweeps: [] };
     function step(L, now, dt) {
-      var keep = [];
+      var keep = [], held = now - lastIn < 90;
       L.sweeps.forEach(function (s) {
         if (now < s.t0) { keep.push(s); return; }
-        s.v += (SPRING * (1 - s.x) - DAMP * s.v) * dt;
-        s.x += s.v * dt;
-        if (s.x >= 0.999) { L.base = s.c; keep = []; return; }  // this one has covered everything under it
+        if (dt) {
+          if (held || s.tx - s.x > 0.005) {                    // following your scroll
+            var nx = s.x + (s.tx - s.x) * (1 - Math.exp(-dt * FOLLOW));
+            s.v = (nx - s.x) / dt; s.x = nx;
+          } else {                                             // let go: momentum and a spring to the edge
+            s.v += (SPRING * (1 - s.x) - DAMP * s.v) * dt;
+            s.x += s.v * dt; s.tx = s.x;
+          }
+        }
+        if (s.x >= 0.998) { L.base = s.c; keep = []; if (L.click && window.AMClick) AMClick(0.35); return; }
         keep.push(s);
       });
       L.sweeps = keep;
       var layers = [];
       keep.forEach(function (s) {
-        var w = (Math.max(0, s.x) * 100).toFixed(2);
+        var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(2);
         layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
       });
       L.el.style.backgroundColor = L.base;
@@ -713,31 +720,24 @@ try {
       if (P.sweeps.length || Q.sweeps.length) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
     }
     function kick() { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
-    // the scroll's push goes to every sweep moving the same way
-    function shove(dy) {
-      var now = performance.now();
-      [P, Q].forEach(function (L) { L.sweeps.forEach(function (s) { if ((dy > 0) === (s.dir > 0)) s.v += Math.abs(dy) * PUSH; }); });
-    }
-    function go(dir, dy) {
+    function go(dir) {
       at = (at + dir + N) % N;
-      var c = PAIRS[at], now = performance.now(), v = Math.abs(dy) * PUSH;
+      var c = PAIRS[at], now = performance.now();
       if (reduce) { P.base = c[0]; Q.base = c[1]; P.sweeps = []; Q.sweeps = []; step(P, now, 0); step(Q, now, 0); return; }
-      P.sweeps.push({ c: c[0], dir: dir, t0: now, x: 0, v: v });
-      Q.sweeps.push({ c: c[1], dir: dir, t0: now + LAG * 1000, x: 0, v: v });   // the panel a beat behind
-      kick();
+      P.sweeps.push({ c: c[0], dir: dir, t0: now, x: 0, tx: 0, v: 0 });
+      Q.sweeps.push({ c: c[1], dir: dir, t0: now + LAG * 1000, x: 0, tx: 0, v: 0 });   // the panel a beat behind
     }
     function push(dy) {
       if (!dy) return;
-      dy = Math.max(-150, Math.min(150, dy));
+      dy = Math.max(-160, Math.min(160, dy));
+      var now = performance.now(), dir = dy > 0 ? 1 : -1;
       if (acc && (acc > 0) !== (dy > 0)) acc = 0;           // changed direction: count afresh
-      var now = performance.now();
-      if (!acc && now - lastGo > 250) acc = (dy > 0 ? 1 : -1) * STEP;   // the start of a scroll changes it straight away
+      if (!acc && now - lastIn > 250) go(dir);              // the start of a scroll brings a colour straight away
+      lastIn = now;
       acc += dy;
-      shove(dy);                                            // and every bit of scroll pushes what's moving
-      if (Math.abs(acc) >= STEP && now - lastGo >= GAP) {
-        var dir = acc > 0 ? 1 : -1; acc -= dir * STEP; lastGo = now; go(dir, dy);
-        if (Math.abs(acc) > STEP * 3) acc = dir * STEP * 3;  // don't bank up a long queue
-      }
+      while (Math.abs(acc) >= STEP) { acc -= dir * STEP; go(dir); }
+      // drag every colour moving this way along with the scroll
+      [P, Q].forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN); }); });
       kick();
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
