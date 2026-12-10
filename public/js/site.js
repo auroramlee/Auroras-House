@@ -722,13 +722,12 @@ try {
 })();
 } catch (e) { console.error('click.js', e); }
 /* ---- Scroll pictures (About cards, Contact clock) ----
-   About and Contact never scroll, so the wheel (or a swipe) puts pictures of the work up instead.
-   Simple and snappy:
-   - each bit of scroll down puts the next picture up straight away (it shoots up from the bottom and lands
-     with a click), going round the cards in turn: first, second, third, fourth, then the first again;
-     scroll more or faster and more come up, quickly one after another;
-   - each bit of scroll up drops the last one;
-   - stop for a moment and they all drop out of the bottom together. */
+   About and Contact never scroll, so the wheel (or a swipe) puts pictures of the work up instead,
+   in the spirit of the Works cards:
+   - a scroll down puts up a set: one picture in each card, offset a beat apart from left to right,
+     each rising with the site easing and landing with a click; a long scroll puts up another set;
+   - a scroll up drops the last set, right to left;
+   - stop for a moment and they all drop out of the bottom, slightly offset. */
 try {
 (function () {
   var d = document;
@@ -742,11 +741,11 @@ try {
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
-  var UP = 420, DROP = 520;                    // ms
-  var RISE = 'cubic-bezier(.16,1,.3,1)';        // moves the instant you scroll, settles crisply at the top
+  var UP = 620, DROP = 560;                    // ms
+  var RISE = window.AM ? AM.css : 'cubic-bezier(.99,0,.34,1)';   // the site easing, as on the Works cards
   var FALL = 'cubic-bezier(.55,0,.9,.4)';       // drops away
-  var NEED = 90;      // scroll (px) per picture: about one wheel click
-  var GAP = 90;       // when several are due, they come up this far apart (ms)
+  var OFFSET = 120;   // each card a beat after the one before (ms)
+  var MORE = 900;     // scrolling on this far (px) in one go puts up another set
 
   // Pictures keep their own shape: full width of the frame, their own height (up to the frame's),
   // on the bottom edge, so they stack in uneven bands. In a wide frame (Contact's clock) they keep
@@ -768,16 +767,16 @@ try {
       a.onfinish = function () { el.remove(); };
     }
     return {
-      up: function () {
+      up: function (delay) {
         var el = new Image(); el.src = PICS[mod(next + shift)]; el.alt = ''; el.decoding = 'async';
         el.style.zIndex = z++; if (wide) el.className = ['at-l', 'at-r', 'at-c'][next % 3];
         reel.appendChild(el); new Image().src = PICS[mod(next + 1 + shift)];
         next++; stack.push(el); filled();
-        el.animate([{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], { duration: reduce ? 1 : UP, easing: RISE });
-        setTimeout(function () { if (window.AMClick) AMClick(); }, reduce ? 0 : UP * 0.35);   // click as it lands
+        el.animate([{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], { duration: reduce ? 1 : UP, delay: reduce ? 0 : delay, easing: RISE, fill: 'backwards' });
+        setTimeout(function () { if (window.AMClick) AMClick(); }, reduce ? 0 : delay + UP * 0.8);   // click as it lands
         while (stack.length > 9) stack.shift().remove();   // the oldest are long covered
       },
-      down: function () { if (!stack.length) return false; fall(stack.pop()); next--; filled(); return true; },
+      down: function (delay) { if (!stack.length) return false; fall(stack.pop(), delay); next--; filled(); return true; },
       clear: function (delay) { stack.forEach(function (el) { fall(el, delay); }); stack = []; filled(); }
     };
   }
@@ -787,30 +786,23 @@ try {
     if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var n = frames.length, turn = 0, acc = 0, queue = 0, pumping = 0, idle = 0;
-    function pump() {
-      if (!queue) { pumping = 0; return; }
-      pumping = 1;
-      if (queue > 0) { queue--; frames[turn].up(); turn = (turn + 1) % n; }
-      else { queue++; var back = (turn - 1 + n) % n; if (frames[back].down()) turn = back; }
-      setTimeout(pump, GAP);
-    }
+    var n = frames.length, gesture = 0, moved = 0, sets = 0, last = 0, busy = 0, idle = 0;
+    function setUp() { frames.forEach(function (fr, i) { fr.up(i * OFFSET); }); sets++; }
+    function setDown() { if (!sets) return; frames.forEach(function (fr, i) { fr.down((n - 1 - i) * OFFSET); }); sets--; }
     function push(dy) {
       if (!dy) return;
-      if (acc && (acc > 0) !== (dy > 0)) acc = 0;     // changed direction: start counting afresh
-      acc += dy;
-      while (Math.abs(acc) >= NEED) {
-        var s = acc > 0 ? 1 : -1; acc -= s * NEED;
-        if (queue && (queue > 0) !== (s > 0)) queue = 0;   // changed direction: forget what was waiting
-        queue = Math.max(-4, Math.min(4, queue + s));
-      }
-      if (queue && !pumping) pump();
+      var now = performance.now(), dir = dy > 0 ? 1 : -1;
+      // one scroll = one gesture: wheel events closer together than this belong to the same scroll
+      if (now - last > 220 || dir !== gesture) { gesture = dir; moved = 0; busy = 0; }
+      last = now;
+      moved += Math.abs(dy);
+      if (!busy && moved >= 30) { busy = 1; moved = 0; if (dir > 0) setUp(); else setDown(); }
+      else if (busy && moved >= MORE) { moved = 0; if (dir > 0) setUp(); else setDown(); }   // a long scroll: another set
       clearTimeout(idle);
-      idle = setTimeout(function () {                       // stopped: they all drop out together
-        queue = 0; acc = 0;
-        frames.forEach(function (fr, i) { fr.clear(i * 30); });
-        turn = 0;
-      }, 1200);
+      idle = setTimeout(function () {                       // stopped: they all drop out, slightly offset
+        frames.forEach(function (fr, i) { fr.clear(i * 60); });
+        sets = 0;
+      }, 1400);
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
