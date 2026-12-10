@@ -824,8 +824,10 @@ try {
         if (!C.sweeps.length) C.lean = 0;
         else if (Math.abs(drive * 4) > Math.abs(C.lean || 0)) C.lean = drive * 4;
         var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
-        C.pv += (PUSH.k * (target - C.p) - 2 * PUSH.z * Math.sqrt(PUSH.k) * C.pv) * dt;
-        C.p = Math.max(-30, Math.min(30, C.p + C.pv * dt));
+        for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) {   // small steps, so it's the same at any frame rate
+          C.pv += (PUSH.k * (target - C.p) - 2 * PUSH.z * Math.sqrt(PUSH.k) * C.pv) * h;
+          C.p = Math.max(-30, Math.min(30, C.p + C.pv * h));
+        }
         if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
         var x = band * (1 - i * 0.12) + C.p;
         C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
