@@ -673,22 +673,24 @@ try {
 } catch (e) { console.error('tzsquare.js', e); }
 
 /* ---- About and Contact: scrolling changes the colours ----
-   These pages never scroll, so scrolling wipes in new pairs of colours from Sanzo Wada's
-   "A Dictionary of Colour Combinations" (two-colour combinations only): the lighter one for the page, the
-   stronger one for the clock panel. The more you scroll, the more come, in stripes that move with your scroll
-   (like dragging them); let go and they carry on, landing at the far edge with a soft click. Scroll up and you
-   go back through them, from the left. The panel (Contact) or the four cards (About, one after another from
-   the left, each clearly after the one before) follow the page a beat behind.
-   Only pairs where the dark text and places stay easy to read on both colours. */
+   These pages never scroll, so scrolling (or swiping) sweeps in new colour pairs from Sanzo Wada's
+   "A Dictionary of Colour Combinations": the lighter colour for the page, the stronger one for the
+   Contact clock panel or the four About cards, which follow the page a beat behind, left to right.
+   - The colour edges move with your scroll, like dragging them; let go and they carry on with the speed
+     you gave them, a spring taking each to the far edge, where it lands with a click (higher through a run).
+   - On a phone, a short slow drag that wouldn't reach half way slides back; a flick brings more after it.
+   - The cards are pushed the way the colours go, and bounce back when it's over.
+   - Going back past the colours you started on, the cards stretch like a rubber band and spring back.
+   - Each visit starts on a random pair. Only pairs where the dark text stays easy to read on both. */
 try {
 (function () {
   var d = document, H = d.documentElement;
   var PAIRS = [
     ['#fbe6a0', '#f15a30'],   // 115 Naples Yellow / Peach Red
-    ['#ffefae', '#0093a5'],   // 99  Pale Lemon Yellow / Cerulian Blue
+    ['#ffefae', '#0093a5'],   // 99  Pale Lemon Yellow / Cerulean Blue
     ['#b5decc', '#099197'],   // 74  Turquoise Green / Green Blue
     ['#fbe6a0', '#f27291'],   // 14  Naples Yellow / Spinel Red
-    ['#f5ecc2', '#a7d4e4'],   // 72  Sulpher Yellow / Pale King's Blue
+    ['#f5ecc2', '#a7d4e4'],   // 72  Sulphur Yellow / Pale King's Blue
     ['#ffefae', '#bb7125'],   // 3   Pale Lemon Yellow / Raw Sienna
     ['#ffefae', '#afd472'],   // 111 Pale Lemon Yellow / Yellow Green
     ['#fdd4bd', '#f8ed43'],   // 45  Seashell Pink / Lemon Yellow
@@ -699,209 +701,178 @@ try {
     ['#ffefae', '#a1a39a'],   // 76  Pale Lemon Yellow / Warm Gray
     ['#f58e84', '#00978d']    // 92  Coral Red / Benzol Green
   ];
-  var N = PAIRS.length, LAG = 0.08;   // the panel starts this many seconds after the page
-  var STEP = 110;     // scroll (px) between one pair and the next, so a long scroll brings several, in stripes
-  var SPAN = 520;     // scroll (px) that drags a colour right across
-  // While you scroll, the colour edges move with your scroll, like dragging them. Let go and they carry on
-  // with the speed you gave them, a spring taking each one to the far edge, where it lands with a soft click.
-  var FOLLOW = 26, SPRING = 46, DAMP = 11;
+  var STEP = 110;              // scroll (px) between one colour and the next
+  var SPAN = 520;              // scroll (px) that drags a colour all the way across
+  var FOLLOW = 26, SPRING = 46, DAMP = 11;     // following the scroll; the spring after you let go
+  var PUSH = { k: 150, z: 0.55, max: 12 };     // how the cards are pushed (a slightly bouncy spring)
+  var phone = matchMedia('(max-width: 767px)');
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   function init() {
     var page, panels, start;
     if ((page = d.querySelector('.screen-contact'))) {
       var sq = d.querySelector('[data-tz-square]'); if (!sq) return;
-      panels = [[sq]]; start = ['#fff59e', '#e81900'];                 // the site's own yellow and red, to start
+      panels = [[sq]]; start = ['#fff59e', '#e81900'];
     } else if ((page = d.querySelector('.screen-about'))) {
       panels = [].map.call(d.querySelectorAll('.faq-card'), function (c) { return [].slice.call(c.querySelectorAll('.faq-face')); });
       if (!panels.length) return;
-      start = ['#fc3721', '#e81900'];                                  // the About reds, to start
+      start = ['#fc3721', '#e81900'];
     } else return;
-    PAIRS.unshift(start); N = PAIRS.length;
-    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var at = 0, acc = 0, raf = 0, lastT = 0, lastIn = 0;
-    var count = 0;                 // how far along from where the page started (can't go back past it)
-    var streak = 0, lastLand = 0;  // landings in this run, for the rising click
-    var band = 0, bandV = 0;       // rubber band at the start: how far it's stretched (px)
-    var peekT = 0;                 // when the peek of the next colour last started to grow
-    var PEEK = 0;                  // (no peek of the next colour)
-    // the page, then each panel a beat behind the one before: a base colour with sweeps on top, newest on top
-    var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, lag: 0 };
-    var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: 0, lag: 0.1 + i * 0.13 }; });   // each card clearly after the one before
-    var ALL = [P].concat(L2);
-    // start on a random scheme each visit (the page's own colours are one of them)
-    at = Math.floor(Math.random() * N);
-    ALL.forEach(function (L) { L.base = PAIRS[(at + L.o) % N][L.k]; step(L, performance.now(), 0); });
-    H.style.backgroundColor = d.body.style.backgroundColor = P.base;
-    function step(L, now, dt) {
-      var keep = [], held = now - lastIn < 90;
-      L.sweeps.forEach(function (s) {
-        if (now < s.t0) { keep.push(s); return; }
-        if (dt) {
-          if (held || s.tx - s.x > 0.005) {                    // following your scroll
-            var nx = s.x + (s.tx - s.x) * (1 - Math.exp(-dt * FOLLOW));
-            s.v = (nx - s.x) / dt; s.x = nx;
-          } else {                                             // let go: momentum and a spring to the edge
-            var g = s.goal == null ? 1 : s.goal;
-            s.v += (SPRING * s.k * (g - s.x) - DAMP * s.v) * dt;
-            s.x += s.v * dt; s.tx = s.x;
-          }
-        }
-        // it lands: the faster it was going, the louder the click (cards quieter than the page)
-        s.peak = Math.max(s.peak || 0, Math.abs(s.v));
-        if (s.goal === 0) { if (s.x <= 0.003 && Math.abs(s.v) < 0.3) return; keep.push(s); return; }   // slid back out: gone
-        if (s.x >= 0.998) { L.base = s.c; keep = []; land(L, s, now); return; }
-        keep.push(s);
-      });
-      L.sweeps = keep;
-      var layers = [], pk = peekW(now, L);
-      keep.forEach(function (s) {
-        var f = Math.max(0, Math.min(1, s.x));
-        // going forwards, a sweep starts from the sliver that was waiting, so it seems to grow out of it
-        var w = s.dir > 0 ? 'calc(' + (pk * (1 - f)).toFixed(2) + 'px + ' + (f * 100).toFixed(3) + '%)' : (f * 100).toFixed(3) + '%';
-        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + ', transparent ' + w + ')');
-      });
-      // the peek: a sliver of the next colour waiting at the right edge, when nothing is coming in
-      if (!keep.some(function (s) { return s.dir > 0; }) && pk > 0.1) {
-        var nc = PAIRS[(at + 1 + L.o) % N][L.k];
-        layers.push('linear-gradient(to left, ' + nc + ' ' + pk.toFixed(2) + 'px, transparent ' + pk.toFixed(2) + 'px)');
-      }
-      // only the face you can see changes while it sweeps (repainting a card's hidden back every frame makes
-      // Chrome flash it through); the back takes the new colour once the sweep is done
-      var img = layers.length ? layers.join(',') : 'none';
-      L.els.forEach(function (el, j) {
-        if (j === 0) { el.style.backgroundImage = img; el.style.backgroundColor = L.base; }
-        else if (el.style.backgroundColor !== L.base && !keep.length) el.style.backgroundColor = L.base;
+    var pairs = [start].concat(PAIRS), N = pairs.length;
+
+    // a layer: the page, or one card / the panel. faces[0] is what you see; a card's back gets the colour
+    // only once a sweep is done (repainting a hidden back every frame makes Chrome flash it through)
+    function layer(faces, k, lag) { return { faces: faces, box: faces[0].closest('.faq-card') || faces[0], k: k, lag: lag, base: '', sweeps: [], p: 0, pv: 0 }; }
+    var P = layer([page], 0, 0);
+    var CARDS = panels.map(function (f, i) { return layer(f, 1, 0.06 + i * 0.07); });
+    var ALL = [P].concat(CARDS);
+
+    var at = Math.floor(Math.random() * N);   // which pair is showing
+    var count = 0;                            // how far along from where the visit started
+    var acc = 0, lastIn = 0, raf = 0, lastT = 0;
+    var streak = 0, lastLand = 0, band = 0, bandV = 0;
+
+    function paint(L) {
+      var img = L.sweeps.map(function (s) {
+        var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(3) + '%';
+        return 'linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + ', transparent ' + w + ')';
+      }).reverse().join(',') || 'none';
+      L.faces[0].style.backgroundImage = img;
+      L.faces.forEach(function (f, j) { if (!j || !L.sweeps.length) f.style.backgroundColor = L.base; });
+    }
+    function setBase(L, c) { L.base = c; if (L === P) H.style.backgroundColor = d.body.style.backgroundColor = c; }
+    ALL.forEach(function (L) { setBase(L, pairs[at][L.k]); paint(L); });
+
+    // a new pair starts sweeping in (each layer a beat after the one before, each sweep a little different)
+    function go(dir) {
+      count += dir; at = (at + dir + N) % N;
+      var now = performance.now();
+      ALL.forEach(function (L) {
+        var c = pairs[at][L.k];
+        if (reduce) { setBase(L, c); L.sweeps = []; paint(L); return; }
+        L.sweeps.push({ id: count, c: c, dir: dir, t0: now + (L.lag + (L.lag ? Math.random() * 0.04 : 0)) * 1000,
+          x: 0, tx: 0, v: 0, goal: 1, m: 0.85 + Math.random() * 0.3, k: 0.85 + Math.random() * 0.3, peak: 0 });
       });
     }
-    // the sliver grows in after each landing (and when the page opens)
-    function peekW(now, L) {
-      if (reduce) return L.k ? PEEK * 0.6 : PEEK;
-      var p = Math.max(0, Math.min(1, (now - peekT - (L.lag || 0) * 1000) / 600));
-      return (L.k ? PEEK * 0.6 : PEEK) * (window.AM ? AM.ease(p) : p);
-    }
-    // a colour lands: a click (louder the faster it came, higher the longer the run) and a little thud
+
     function land(L, s, now) {
       if (now - lastLand > 900) streak = 0;
       lastLand = now; streak++;
-      if (window.AMClick) AMClick((0.35 + 0.65 * Math.min(1, s.peak / 4)) * (L.click ? 0.55 : 0.3), 1 + Math.min(streak - 1, 14) * 0.045);
-      peekT = now;
-      if (reduce) return;
-      // the push: a colour landing knocks the cards along the way it was going; the page's colour clearing
-      // knocks all of them, harder
-      var kick0 = (L.click ? 70 : 45) * (0.4 + 0.6 * Math.min(1, s.peak / 4)) * -s.dir;
-      (L.click ? L2 : [L]).forEach(function (C) { C.pv = (C.pv || 0) + kick0; });
+      if (window.AMClick) AMClick((0.35 + 0.65 * Math.min(1, s.peak / 4)) * (L === P ? 0.55 : 0.3), 1 + Math.min(streak - 1, 14) * 0.045);
+      // the page clearing knocks all the cards; a card's own colour landing knocks that card
+      var hit = (L === P ? 70 : 45) * (0.4 + 0.6 * Math.min(1, s.peak / 4)) * -s.dir;
+      (L === P ? CARDS : [L]).forEach(function (C) { C.pv += hit; });
     }
-    // the rubber band: the cards or panel move right as you pull back, with more resistance the further
-    // they go, then spring home when you let go
-    var bandEls = L2.map(function (L) { return L.els[0].closest('.faq-card') || L.els[0]; });
-    function bandStep(dt, now) {
-      if (!dt) return;
-      if (now - lastIn > 90) { bandV += (-260 * band - 22 * bandV) * dt; band += bandV * dt; }
-      else bandV = 0;
-      if (Math.abs(band) < 0.3 && Math.abs(bandV) < 1) { band = 0; bandV = 0; }
-      // Each card is pushed the way the colours sweeping through it are going (harder the faster they go),
-      // held there while you scroll, and springs back with a small bounce when it's over.
-      L2.forEach(function (C, i) {
+
+    function step(L, now, dt) {
+      var held = now - lastIn < 90, keep = [];
+      L.sweeps.forEach(function (s) {
+        if (now < s.t0) { keep.push(s); return; }
+        if (held || s.tx - s.x > 0.005) {                      // following your scroll
+          var nx = s.x + (s.tx - s.x) * (1 - Math.exp(-dt * FOLLOW));
+          s.v = dt ? (nx - s.x) / dt : 0; s.x = nx;
+        } else {                                               // let go: momentum, and a spring to its goal
+          s.v += (SPRING * s.k * (s.goal - s.x) - DAMP * s.v) * dt;
+          s.x += s.v * dt; s.tx = s.x;
+        }
+        s.peak = Math.max(s.peak, Math.abs(s.v));
+        if (!s.goal) { if (s.x > 0.003 || Math.abs(s.v) > 0.3) keep.push(s); return; }   // slid back out: gone
+        if (s.x >= 0.998) { setBase(L, s.c); keep = []; land(L, s, now); return; }       // covers all under it
+        keep.push(s);
+      });
+      L.sweeps = keep;
+      paint(L);
+    }
+
+    // the cards: pushed the way the colours go and stretched by the rubber band, on one spring each
+    function move(dt, now) {
+      if (now - lastIn > 90) { bandV += (-260 * band - 22 * bandV) * dt; band += bandV * dt; } else bandV = 0;
+      if (Math.abs(band) < 0.3 && Math.abs(bandV) < 1) band = bandV = 0;
+      CARDS.forEach(function (C, i) {
         var drive = 0;
-        C.sweeps.forEach(function (s) { if (now >= s.t0) drive += -s.dir * Math.min(3, Math.abs(s.v)); });
-        var target = Math.max(-12, Math.min(12, drive * 4));
-        C.p = C.p || 0; C.pv = C.pv || 0;
-        C.pv += (150 * (target - C.p) - 2 * 0.55 * Math.sqrt(150) * C.pv) * dt;   // a slightly bouncy spring
+        C.sweeps.forEach(function (s) { if (now >= s.t0) drive -= s.dir * Math.min(3, Math.abs(s.v)); });
+        var target = Math.max(-PUSH.max, Math.min(PUSH.max, drive * 4));
+        C.pv += (PUSH.k * (target - C.p) - 2 * PUSH.z * Math.sqrt(PUSH.k) * C.pv) * dt;
         C.p = Math.max(-22, Math.min(22, C.p + C.pv * dt));
-        if (Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5 && !target) { C.p = 0; C.pv = 0; }
+        if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
         var x = band * (1 - i * 0.12) + C.p;
-        bandEls[i].style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
+        C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
       });
     }
+
     function frame(now) {
       var dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
       ALL.forEach(function (L) { step(L, now, dt); });
-      H.style.backgroundColor = d.body.style.backgroundColor = P.base;   // under the page too
-      bandStep(dt, now);
-      var busy = ALL.some(function (L) { return L.sweeps.length; }) || Math.abs(band) > 0.3 || Math.abs(bandV) > 1 ||
-        L2.some(function (C) { return Math.abs(C.p || 0) > 0.05 || Math.abs(C.pv || 0) > 0.5; });
-      if (busy) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
+      move(dt, now);
+      var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv; });
+      if (busy) raf = requestAnimationFrame(frame); else raf = lastT = 0;
     }
-    function kick() { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
-    function go(dir) {
-      count += dir;
-      at = (at + dir + N) % N;
-      var c = PAIRS[at], now = performance.now();
-      ALL.forEach(function (L) {
-        var col = PAIRS[(at + L.o) % N][L.k];
-        if (reduce) { L.base = col; L.sweeps = []; step(L, now, 0); return; }
-        // every sweep a little different, like real things: its own weight and springiness, a slightly
-        // different start
-        L.sweeps.push({ id: count, c: col, dir: dir, t0: now + (L.lag + (L.lag ? Math.random() * 0.07 : 0)) * 1000, x: 0, tx: 0, v: 0,
-          m: 0.8 + Math.random() * 0.45, k: 0.75 + Math.random() * 0.5 });
-      });
-    }
+    function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+    // scrolling (or a finger) moves things along
     function push(dy, touch) {
       if (!dy) return;
       if (!touch) dy = Math.max(-160, Math.min(160, dy));
       var now = performance.now(), dir = dy > 0 ? 1 : -1;
-      if (acc && (acc > 0) !== (dy > 0)) acc = 0;           // changed direction: count afresh
-      // back at the start: nothing behind it, so it stretches like a rubber band and springs back
-      if (dir < 0 && count <= 0) { lastIn = now; band = Math.min(70, band + Math.abs(dy) * 0.28 * (1 - band / 80)); kick(); if (!touch) menus(); return; }
-      if (!acc && now - lastIn > 250) go(dir);              // the start of a scroll brings a colour straight away
+      if (!touch) menus();
+      if (dir < 0 && count <= 0) {                             // nothing before the start: rubber band
+        lastIn = now; band = Math.min(70, band + Math.abs(dy) * 0.28 * (1 - band / 80)); kick(); return;
+      }
+      if (acc && (acc > 0) !== (dy > 0)) acc = 0;              // changed direction: count afresh
+      if (!acc && now - lastIn > 250) go(dir);                 // the start of a scroll brings a colour at once
       lastIn = now;
       acc += dy;
-      var step = touch ? STEP * 2.5 : STEP;                 // a finger brings fewer at once, each one dragged further
-      while (Math.abs(acc) >= step && !(dir < 0 && count <= 0)) { acc -= dir * step; go(dir); }
-      // drag every colour moving this way along with the scroll
-      // (only ones that have started: the later cards don't catch up, so they land and clear one after another;
-      // heavier ones move less for the same scroll)
-      ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir && now >= s.t0) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN / s.m); }); });
+      var gap = touch ? STEP * 2.5 : STEP;                     // a finger brings fewer, each dragged further
+      while (Math.abs(acc) >= gap && !(dir < 0 && count <= 0)) { acc -= dir * gap; go(dir); }
+      // drag what's moving this way (only sweeps that have started, so the cards stay one after another;
+      // heavier ones move a little less)
+      ALL.forEach(function (L) { L.sweeps.forEach(function (s) {
+        if (s.dir === dir && now >= s.t0) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN / s.m);
+      }); });
       kick();
-      if (!touch) menus();                                  // (on phones the menus stay shut while you swipe)
     }
-    // scrolling also opens the page menus in the corners; they close again soon after you stop
+
+    // scrolling also opens the corner menus on a computer; they close soon after you stop (never on a phone)
     var mt = 0;
     function menus() {
-      if (matchMedia('(max-width: 767px)').matches) return;   // phones: the menus only open when you tap a title
+      if (phone.matches) return;
       var rows = [].slice.call(d.querySelectorAll('.title-row'));
       rows.forEach(function (r) { if (r._amOpen) r._amOpen(); });
       clearTimeout(mt);
       mt = setTimeout(function () { rows.forEach(function (r) { if (r._amClose) r._amClose(); }); }, 1100);
     }
+
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
-    // Phones: a swipe anywhere on the page (on the cards, the panel, the words, anywhere), up or sideways,
-    // drags the colours with your finger, about one colour across for a third of the screen; the page itself
-    // doesn't scroll or bounce. Let go and they carry on with your finger's speed.
-    var tx0 = null, ty0 = null, tt = 0, fv = 0;
-    function touchPush(dd) {
-      var span = Math.max(240, innerHeight * 0.34);
-      push(dd * SPAN / span, true);
-    }
-    d.addEventListener('touchstart', function (e) { var p = e.touches[0]; tx0 = p.clientX; ty0 = p.clientY; tt = performance.now(); fv = 0; }, { passive: true, capture: true });
+
+    // Phones: a swipe anywhere, up or sideways, drags the colours (a third of the screen ≈ one colour across);
+    // the page itself doesn't scroll. Letting go works like Works: the colour carries on at your finger's
+    // speed, and where it would naturally stop decides what happens.
+    var fx = null, fy = null, ft = 0, fv = 0;
+    function span() { return Math.max(240, innerHeight * 0.34); }
+    d.addEventListener('touchstart', function (e) { var p = e.touches[0]; fx = p.clientX; fy = p.clientY; ft = performance.now(); fv = 0; }, { passive: true, capture: true });
     d.addEventListener('touchmove', function (e) {
-      if (ty0 === null) return;
+      if (fy === null) return;
       if (e.cancelable) e.preventDefault();
-      var p = e.touches[0], dx = tx0 - p.clientX, dy = ty0 - p.clientY, now = performance.now();
-      var dd = Math.abs(dy) >= Math.abs(dx) ? dy : dx;          // swipe up or left = forwards
-      fv = dd / Math.max(8, now - tt);                         // finger speed, px per ms
-      tx0 = p.clientX; ty0 = p.clientY; tt = now;
-      touchPush(dd);
+      var p = e.touches[0], dx = fx - p.clientX, dy = fy - p.clientY, now = performance.now();
+      var dd = Math.abs(dy) >= Math.abs(dx) ? dy : dx;          // up or left = forwards
+      fv = dd / Math.max(8, now - ft);                         // px per ms
+      fx = p.clientX; fy = p.clientY; ft = now;
+      push(dd * SPAN / span(), true);
     }, { passive: false, capture: true });
     d.addEventListener('touchend', function () {
-      // Let go, as on Works: the colours carry on at your finger's speed, and where they'd naturally stop
-      // decides what happens. A quick flick throws the colour across and brings more after it; a short,
-      // slow drag that wouldn't reach half way slides back out.
-      tx0 = ty0 = null; lastIn = 0;
-      var span = Math.max(240, innerHeight * 0.34), sp = fv * 1000 / span;   // screens per second, + = forwards
-      if (performance.now() - tt > 120) sp = 0;                                         // finger had stopped before lifting
+      fx = fy = null; lastIn = 0;
+      var sp = performance.now() - ft > 120 ? 0 : fv * 1000 / span();   // screens per second (0 if it had stopped)
       var lead = null;
       P.sweeps.forEach(function (s) { if (s.id === count && (!lead || s.x > lead.x)) lead = s; });
-      if (!lead) return;
+      if (!lead) { kick(); return; }
       var v = sp * lead.dir, proj = lead.x + v * 0.32;
-      if (proj >= 0.5 || lead.x >= 0.5) {
-        ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === lead.dir) { s.goal = 1; s.tx = s.x; if (v > 0) s.v = Math.max(s.v, v * (s === lead ? 1 : 0.9)); } }); });
-        var extra = Math.min(3, Math.round(proj) - 1);                       // a strong flick: more colours follow
-        for (var k = 1; k <= extra; k++) {
+      if (proj >= 0.5 || lead.x >= 0.5) {                       // it goes: a strong flick brings more after it
+        ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === lead.dir) { s.goal = 1; s.tx = s.x; if (v > 0) s.v = Math.max(s.v, v * 0.95); } }); });
+        for (var k = 1; k <= Math.min(3, Math.round(proj) - 1); k++) {
           go(lead.dir);
-          ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.id === count) { s.goal = 1; s.v = v * (1 - k * 0.18); } }); });
+          ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.id === count) s.v = v * (1 - k * 0.18); }); });
         }
-      } else {
-        // back it goes: this colour slides out the way it came, and the page is where it was
+      } else {                                                 // it slides back out, and the page is where it was
         ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.id === count) { s.goal = 0; s.tx = s.x; s.v = Math.min(0, v); } }); });
         count -= lead.dir; at = (at - lead.dir + N) % N;
       }
@@ -932,11 +903,11 @@ try {
 })();
 } catch (e) { console.error('faq.js', e); }
 
+/* ---- Sound: a short mechanical click made in the browser (no audio file), shared as window.AMClick(vol, pitch)
+   (Works: a card locking into the centre; About/Contact: a colour landing). Browsers keep sound off until
+   the first click, tap or key press on the site. ---- */
 try {
 (function () {
-/* ---- Sound: a short mechanical click made in the browser (no audio file), shared as window.AMClick
-   (the Works carousel as a card locks into the centre; About/Contact as a picture hits the top). Browsers keep sound
-     muted until the first click, tap or key press on the site; it starts from then. ---- */
   var AC = window.AudioContext || window.webkitAudioContext;
   var ctx = null, noise = null, lastClick = 0;
   function makeCtx() {
