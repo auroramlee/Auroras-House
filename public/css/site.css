@@ -459,3 +459,14 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   html:has(.screen-about) .contact-links, html:has(.screen-contact) .contact-links {
     position: fixed; left: var(--_layout---grid-margin); right: auto; top: auto; bottom: 16px; padding: 0; z-index: 800; }
 }
+
+/* Phones: the top bar loses the name (there isn't room for it and the corner title); on Works the
+   Case studies / Archive toggle takes its place on the right, level with the title */
+@media (max-width: 767px) {
+  .top-bar .nav-name-link, .top-bar .nav-name { display: none !important; }
+  html:has(.fc-toggle) .top-bar .nav-info { display: none !important; }
+  .fc-toggle { left: auto; right: var(--_layout---grid-margin); transform: none; top: 14px !important; }
+  .fc-toggle button { padding: 11px 14px 9px; white-space: nowrap; }
+  /* About and Contact: nothing on the page takes the swipe for itself */
+  html:has(.screen-about), html:has(.screen-contact) { touch-action: none; }
+}

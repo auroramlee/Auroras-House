@@ -757,15 +757,16 @@ try {
           m: 0.8 + Math.random() * 0.45, k: 0.75 + Math.random() * 0.5, tilt: Math.random() < 0.5 ? -1 : 1 });
       });
     }
-    function push(dy) {
+    function push(dy, touch) {
       if (!dy) return;
-      dy = Math.max(-160, Math.min(160, dy));
+      if (!touch) dy = Math.max(-160, Math.min(160, dy));
       var now = performance.now(), dir = dy > 0 ? 1 : -1;
       if (acc && (acc > 0) !== (dy > 0)) acc = 0;           // changed direction: count afresh
       if (!acc && now - lastIn > 250) go(dir);              // the start of a scroll brings a colour straight away
       lastIn = now;
       acc += dy;
-      while (Math.abs(acc) >= STEP) { acc -= dir * STEP; go(dir); }
+      var step = touch ? STEP * 2.5 : STEP;                 // a finger brings fewer at once, each one dragged further
+      while (Math.abs(acc) >= step) { acc -= dir * step; go(dir); }
       // drag every colour moving this way along with the scroll
       // (only ones that have started: the later cards don't catch up, so they land and clear one after another;
       // heavier ones move less for the same scroll)
@@ -782,11 +783,30 @@ try {
       mt = setTimeout(function () { rows.forEach(function (r) { if (r._amClose) r._amClose(); }); }, 1100);
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
-    var ty = null;
-    addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
-    // phones: a swipe anywhere on the page does it (and the page itself doesn't scroll or bounce)
-    addEventListener('touchmove', function (e) { if (ty === null) return; if (e.cancelable) e.preventDefault(); var y = e.touches[0].clientY; push((ty - y) * 2); ty = y; }, { passive: false });
-    addEventListener('touchend', function () { ty = null; }, { passive: true });
+    // Phones: a swipe anywhere on the page (on the cards, the panel, the words, anywhere), up or sideways,
+    // drags the colours with your finger, about one colour across for a third of the screen; the page itself
+    // doesn't scroll or bounce. Let go and they carry on with your finger's speed.
+    var tx0 = null, ty0 = null, tt = 0, fv = 0;
+    function touchPush(dd) {
+      var span = Math.max(240, innerHeight * 0.34);
+      push(dd * SPAN / span, true);
+    }
+    d.addEventListener('touchstart', function (e) { var p = e.touches[0]; tx0 = p.clientX; ty0 = p.clientY; tt = performance.now(); fv = 0; }, { passive: true, capture: true });
+    d.addEventListener('touchmove', function (e) {
+      if (ty0 === null) return;
+      if (e.cancelable) e.preventDefault();
+      var p = e.touches[0], dx = tx0 - p.clientX, dy = ty0 - p.clientY, now = performance.now();
+      var dd = Math.abs(dy) >= Math.abs(dx) ? dy : dx;          // swipe up or left = forwards
+      fv = dd / Math.max(8, now - tt);                         // finger speed, px per ms
+      tx0 = p.clientX; ty0 = p.clientY; tt = now;
+      touchPush(dd);
+    }, { passive: false, capture: true });
+    d.addEventListener('touchend', function () {
+      // let go: what's moving keeps the finger's speed
+      var dir = fv > 0 ? 1 : -1, sp = Math.abs(fv) * 1000 / Math.max(240, innerHeight * 0.34);   // screens per second
+      ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir) { s.v = Math.max(s.v, sp); s.tx = s.x; } }); });
+      lastIn = 0; tx0 = ty0 = null;
+    }, { passive: true, capture: true });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
