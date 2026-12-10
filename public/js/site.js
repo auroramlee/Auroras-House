@@ -696,6 +696,11 @@ try {
     PAIRS.unshift(start); N = PAIRS.length;
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var at = 0, acc = 0, raf = 0, lastT = 0, lastIn = 0;
+    var count = 0;                 // how far along from where the page started (can't go back past it)
+    var streak = 0, lastLand = 0;  // landings in this run, for the rising click
+    var band = 0, bandV = 0;       // rubber band at the start: how far it's stretched (px)
+    var peekT = 0;                 // when the peek of the next colour last started to grow
+    var PEEK = 8;                  // px of the next colour waiting at the right edge
     // the page, then each panel a beat behind the one before: a base colour with sweeps on top, newest on top
     var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, lag: 0 };
     var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: 0, lag: 0.1 + i * 0.13 }; });   // each card clearly after the one before
@@ -704,6 +709,7 @@ try {
     at = Math.floor(Math.random() * N);
     ALL.forEach(function (L) { L.base = PAIRS[(at + L.o) % N][L.k]; step(L, performance.now(), 0); });
     H.style.backgroundColor = d.body.style.backgroundColor = P.base;
+    setTimeout(function () { peekT = performance.now(); kick(); }, 900);   // the first peek grows in once the page is up
     function step(L, now, dt) {
       var keep = [], held = now - lastIn < 90;
       L.sweeps.forEach(function (s) {
@@ -719,15 +725,22 @@ try {
         }
         // it lands: the faster it was going, the louder the click (cards quieter than the page)
         s.peak = Math.max(s.peak || 0, Math.abs(s.v));
-        if (s.x >= 0.998) { L.base = s.c; keep = []; if (window.AMClick) AMClick((0.35 + 0.65 * Math.min(1, s.peak / 4)) * (L.click ? 0.55 : 0.3)); return; }
+        if (s.x >= 0.998) { L.base = s.c; keep = []; land(L, s, now); return; }
         keep.push(s);
       });
       L.sweeps = keep;
-      var layers = [];
+      var layers = [], pk = peekW(now, L);
       keep.forEach(function (s) {
-        var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(2);
-        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
+        var f = Math.max(0, Math.min(1, s.x));
+        // going forwards, a sweep starts from the sliver that was waiting, so it seems to grow out of it
+        var w = s.dir > 0 ? 'calc(' + (pk * (1 - f)).toFixed(2) + 'px + ' + (f * 100).toFixed(3) + '%)' : (f * 100).toFixed(3) + '%';
+        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + ', transparent ' + w + ')');
       });
+      // the peek: a sliver of the next colour waiting at the right edge, when nothing is coming in
+      if (!keep.some(function (s) { return s.dir > 0; }) && pk > 0.1) {
+        var nc = PAIRS[(at + 1 + L.o) % N][L.k];
+        layers.push('linear-gradient(to left, ' + nc + ' ' + pk.toFixed(2) + 'px, transparent ' + pk.toFixed(2) + 'px)');
+      }
       // only the face you can see changes while it sweeps (repainting a card's hidden back every frame makes
       // Chrome flash it through); the back takes the new colour once the sweep is done
       var img = layers.length ? layers.join(',') : 'none';
@@ -736,14 +749,48 @@ try {
         else if (el.style.backgroundColor !== L.base && !keep.length) el.style.backgroundColor = L.base;
       });
     }
+    // the sliver grows in after each landing (and when the page opens)
+    function peekW(now, L) {
+      if (reduce) return L.k ? PEEK * 0.6 : PEEK;
+      var p = Math.max(0, Math.min(1, (now - peekT - (L.lag || 0) * 1000) / 600));
+      return (L.k ? PEEK * 0.6 : PEEK) * (window.AM ? AM.ease(p) : p);
+    }
+    // a colour lands: a click (louder the faster it came, higher the longer the run) and a little thud
+    function land(L, s, now) {
+      if (now - lastLand > 900) streak = 0;
+      lastLand = now; streak++;
+      if (window.AMClick) AMClick((0.35 + 0.65 * Math.min(1, s.peak / 4)) * (L.click ? 0.55 : 0.3), 1 + Math.min(streak - 1, 14) * 0.045);
+      peekT = now;
+      if (reduce) return;
+      // the thud: the card or panel gives a touch on the side it hit and settles (the page itself doesn't)
+      if (!L.click) {
+        var el = L.els[0].closest('.faq-card') || L.els[0], amt = 0.012 + 0.018 * Math.min(1, s.peak / 4);
+        el.style.transformOrigin = s.dir > 0 ? 'left center' : 'right center';
+        el.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(' + (1 - amt) + ')', offset: 0.3 }, { transform: 'scaleX(' + (1 + amt * 0.3) + ')', offset: 0.65 }, { transform: 'scaleX(1)' }],
+          { duration: 360, easing: 'ease-out' });
+      }
+    }
+    // the rubber band: the cards or panel move right as you pull back, with more resistance the further
+    // they go, then spring home when you let go
+    var bandEls = L2.map(function (L) { return L.els[0].closest('.faq-card') || L.els[0]; });
+    function bandStep(dt, now) {
+      if (!dt) return;
+      if (now - lastIn > 90) { bandV += (-260 * band - 22 * bandV) * dt; band += bandV * dt; }
+      else bandV = 0;
+      if (Math.abs(band) < 0.3 && Math.abs(bandV) < 1) { band = 0; bandV = 0; }
+      bandEls.forEach(function (el, i) { el.style.translate = band ? (band * (1 - i * 0.12)).toFixed(2) + 'px 0' : ''; });
+    }
     function frame(now) {
       var dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
       ALL.forEach(function (L) { step(L, now, dt); });
       H.style.backgroundColor = d.body.style.backgroundColor = P.base;   // under the page too
-      if (ALL.some(function (L) { return L.sweeps.length; })) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
+      bandStep(dt, now);
+      var busy = ALL.some(function (L) { return L.sweeps.length; }) || now - peekT < 700 || Math.abs(band) > 0.3 || Math.abs(bandV) > 1;
+      if (busy) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
     }
     function kick() { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
     function go(dir) {
+      count += dir;
       at = (at + dir + N) % N;
       var c = PAIRS[at], now = performance.now();
       ALL.forEach(function (L) {
@@ -760,11 +807,13 @@ try {
       if (!touch) dy = Math.max(-160, Math.min(160, dy));
       var now = performance.now(), dir = dy > 0 ? 1 : -1;
       if (acc && (acc > 0) !== (dy > 0)) acc = 0;           // changed direction: count afresh
+      // back at the start: nothing behind it, so it stretches like a rubber band and springs back
+      if (dir < 0 && count <= 0) { lastIn = now; band = Math.min(70, band + Math.abs(dy) * 0.28 * (1 - band / 80)); kick(); menus(); return; }
       if (!acc && now - lastIn > 250) go(dir);              // the start of a scroll brings a colour straight away
       lastIn = now;
       acc += dy;
       var step = touch ? STEP * 2.5 : STEP;                 // a finger brings fewer at once, each one dragged further
-      while (Math.abs(acc) >= step) { acc -= dir * step; go(dir); }
+      while (Math.abs(acc) >= step && !(dir < 0 && count <= 0)) { acc -= dir * step; go(dir); }
       // drag every colour moving this way along with the scroll
       // (only ones that have started: the later cards don't catch up, so they land and clear one after another;
       // heavier ones move less for the same scroll)
@@ -860,27 +909,28 @@ try {
   addEventListener('focus', wake);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
   makeCtx(); wake();
-  function click(vol) {
+  // vol 0..1; pitch 1 = normal, higher = a higher click (About/Contact raise it through a run of landings)
+  function click(vol, pitch) {
     vol = vol == null ? 1 : Math.max(0.15, Math.min(1, vol));
     if (!ctx) return;
     if (ctx.state !== 'running') {
       var p = wake();
-      if (p && p.then) p.then(function () { if (ctx && ctx.state === 'running') play(vol); }, function () {});
+      if (p && p.then) p.then(function () { if (ctx && ctx.state === 'running') play(vol, pitch); }, function () {});
       return;
     }
-    play(vol);
+    play(vol, pitch);
   }
-  function play(vol) {
-    vol = vol || 1;
+  function play(vol, pitch) {
+    vol = vol || 1; pitch = pitch || 1;
     var now = performance.now();
     if (now - lastClick < 40) return;
     lastClick = now;
     var t = ctx.currentTime;
     var src = ctx.createBufferSource(); src.buffer = noise;
-    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400 + Math.random() * 400; bp.Q.value = 1.2;
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = (2400 + Math.random() * 400) * pitch; bp.Q.value = 1.2;
     var g = ctx.createGain(); g.gain.setValueAtTime(0.9 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
     src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t);
-    var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.03);
+    var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(1400 * pitch, t); o.frequency.exponentialRampToValueAtTime(500 * pitch, t + 0.03);
     var g2 = ctx.createGain(); g2.gain.setValueAtTime(0.35 * vol, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
     o.connect(g2); g2.connect(ctx.destination); o.start(t); o.stop(t + 0.05);
   }
