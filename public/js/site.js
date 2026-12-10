@@ -244,7 +244,8 @@ try {
     var t = 0, switching = false;
     // the row clips its contents when shut, so keep it open-edged until the pages have tucked away
     var shut = 0;
-    function open() { clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); veil(true); }
+    var openedAt = 0;
+    function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); veil(true); }
     function close() {
       if (switching) return; clearTimeout(t);
       t = setTimeout(function () {
@@ -290,7 +291,8 @@ try {
       if (e.target.closest('.am-menu-link')) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!switching) { if (row.classList.contains('is-open')) { clearTimeout(t); row.classList.add('is-closing'); row.classList.remove('is-open'); clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 700); } else open(); }
+      // (a tap focuses the title, which opens it, then clicks it: don't let that same tap shut it again)
+      if (!switching) { if (row.classList.contains('is-open') && performance.now() - openedAt > 400) { clearTimeout(t); row.classList.add('is-closing'); row.classList.remove('is-open'); clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 700); } else open(); }
     }, true);
     row.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !switching) { row.classList.remove('is-open'); row.blur(); }
@@ -361,6 +363,9 @@ try {
 
   function init() {
     [].forEach.call(document.querySelectorAll('.title-row'), build);
+    // the veil follows the menus, however they're closed
+    if (window.MutationObserver) { var mo = new MutationObserver(function () { veil(!!document.querySelector('.title-row.is-open')); });
+      [].forEach.call(document.querySelectorAll('.title-row'), function (r) { mo.observe(r, { attributes: true, attributeFilter: ['class'] }); }); }
     turn();
     window.AMNav = { turn: turn };
     document.addEventListener('click', function (e) {
