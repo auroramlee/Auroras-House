@@ -44,6 +44,7 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
    so this plays at the same time as the swipe. */
 .title-row.is-turning { overflow: visible !important; }
 .title-row.is-turning > .title-style:not(.am-turn) { visibility: hidden; }
+.title-row.is-turning > .am-menu { visibility: hidden; }
 .am-turn { position: absolute; margin: 0; white-space: nowrap; pointer-events: none; }
 .title-row.am-instant, .title-row.am-instant * { transition: none !important; }
 /* the email, CV and Instagram sit in the same place on About and Contact, so they float still while

@@ -251,10 +251,13 @@ try {
     var t = 0, switching = false;
     // the row clips its contents when shut, so keep it open-edged until the pages have tucked away
     var shut = 0;
+    // On Works, About and Contact the menu is always open (on a phone, just the top one); on project pages it
+    // opens when you point at or tap the title
+    var pinned = !!document.querySelector('.fc, .screen-about, .screen-contact') && !(row.classList.contains('bottom') && matchMedia('(max-width: 767px)').matches);
     var openedAt = 0;
-    function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); veil(true); }
+    function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); if (!pinned) veil(true); }
     function close() {
-      if (switching) return; clearTimeout(t);
+      if (switching || pinned) return; clearTimeout(t);
       t = setTimeout(function () {
         row.classList.add('is-closing'); row.classList.remove('is-open'); veil(false);
         clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 400 + LIST.length * 60 + 160);
@@ -264,8 +267,13 @@ try {
       row.addEventListener('mouseenter', open);
       row.addEventListener('mouseleave', close);
     }
-    // other parts of the site can open and close it (About and Contact open it as you scroll)
-    row._amOpen = open; row._amClose = function () { if (!row.matches(':hover, :focus-within')) close(); };
+    if (pinned) { row.classList.add('is-pinned'); open(); }
+    // pointing at a page starts loading it, so clicking it is instant
+    menu.addEventListener('mouseover', function (e) {
+      var a = e.target.closest && e.target.closest('.am-menu-link');
+      if (!a || a._pf) return; a._pf = 1;
+      var l = document.createElement('link'); l.rel = 'prefetch'; l.href = a.href; document.head.appendChild(l);
+    });
     row.addEventListener('focusin', open);
     row.addEventListener('focusout', function (e) { if (!row.contains(e.relatedTarget)) close(); });
 
@@ -298,6 +306,7 @@ try {
       if (e.target.closest('.am-menu-link')) return;
       e.preventDefault();
       e.stopPropagation();
+      if (pinned) return;
       // (a tap focuses the title, which opens it, then clicks it: don't let that same tap shut it again)
       if (!switching) { if (row.classList.contains('is-open') && performance.now() - openedAt > 400) { clearTimeout(t); row.classList.add('is-closing'); row.classList.remove('is-open'); clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 700); } else open(); }
     }, true);
@@ -360,6 +369,8 @@ try {
       after(D, function () {
         // the picked page settles into the title colour, and the rest flip away letter by letter
         chosen.style.transition = 'color .25s'; chosen.style.color = cs.color;
+        // (where the menu stays open, the list has turned into exactly the new page's menu: hand over to it)
+        if (row.classList.contains('is-pinned')) { setTimeout(function () { items.forEach(function (el) { el.remove(); }); row.classList.remove('is-turning'); }, 250); return; }
         var longest = 0;
         items.forEach(function (el) {
           if (el === chosen) return;
@@ -696,8 +707,8 @@ try {
    - The colour edges move with your scroll, like dragging them; let go and they carry on with the speed
      you gave them, a spring taking each to the far edge, where it lands with a click (higher through a run).
    - On a phone, a short slow drag that wouldn't reach half way slides back; a flick brings more after it.
-   - The cards lean a little the way the colours are moving (more the faster they go), hold it while colours
-     are still coming through, and go back to their place once when the last one lands: no bounce.
+   - The cards lean a little the way the colours are moving (more the faster they go) and hold it while
+     colours are still coming through; the last one landing slams them further, then they spring back once.
    - Going back past the colours you started on, the cards stretch like a rubber band and spring back.
    - Each visit starts on a random pair. Only pairs where the dark text stays easy to read on both. */
 try {
@@ -723,7 +734,6 @@ try {
   var SPAN = 520;              // scroll (px) that drags a colour all the way across
   var FOLLOW = 40, SPRING = 95, DAMP = 18;     // following the scroll; the spring after you let go (snappy, no wobble)
   var PUSH = { k: 260, z: 1, max: 9 };         // how the cards lean with the colours (critically damped: no bounce)
-  var phone = matchMedia('(max-width: 767px)');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function init() {
@@ -780,7 +790,7 @@ try {
     }
 
     function step(L, now, dt) {
-      var held = now - lastIn < 90, keep = [];
+      var held = now - lastIn < 90, keep = [], landed = null;
       L.sweeps.forEach(function (s) {
         if (now < s.t0) { keep.push(s); return; }
         if (held || s.tx - s.x > 0.005) {                      // following your scroll
@@ -792,11 +802,14 @@ try {
         }
         s.peak = Math.max(s.peak, Math.abs(s.v));
         if (!s.goal) { if (s.x > 0.003 || Math.abs(s.v) > 0.3) keep.push(s); return; }   // slid back out: gone
-        if (s.x >= 0.998) { setBase(L, s.c); keep = []; land(L, s, now); return; }       // covers all under it
+        if (s.x >= 0.998) { setBase(L, s.c); keep = []; land(L, s, now); landed = s; return; }   // covers all under it
         keep.push(s);
       });
       L.sweeps = keep;
       paint(L);
+      // the last colour through a card lands: it slams the card further the way it was going (harder the
+      // faster it came), and the card then springs back to its place, once
+      if (landed && L !== P && !keep.length) L.pv -= landed.dir * (260 + 220 * Math.min(1, landed.peak / 3));
     }
 
     // the cards: leaning with the colours moving through them, and stretched by the rubber band
@@ -812,7 +825,7 @@ try {
         else if (Math.abs(drive * 4) > Math.abs(C.lean || 0)) C.lean = drive * 4;
         var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
         C.pv += (PUSH.k * (target - C.p) - 2 * PUSH.z * Math.sqrt(PUSH.k) * C.pv) * dt;
-        C.p = Math.max(-22, Math.min(22, C.p + C.pv * dt));
+        C.p = Math.max(-30, Math.min(30, C.p + C.pv * dt));
         if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
         var x = band * (1 - i * 0.12) + C.p;
         C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
@@ -824,7 +837,7 @@ try {
       ALL.forEach(function (L) { step(L, now, dt); });
       move(dt, now);
       var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv; });
-      if (busy) raf = requestAnimationFrame(frame); else { raf = lastT = 0; closeMenus(); }   // all settled: menus shut with it
+      if (busy) raf = requestAnimationFrame(frame); else raf = lastT = 0;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
@@ -833,7 +846,6 @@ try {
       if (!dy) return;
       if (!touch) dy = Math.max(-160, Math.min(160, dy));
       var now = performance.now(), dir = dy > 0 ? 1 : -1;
-      if (!touch) menus();
       if (dir < 0 && count <= 0) {                             // nothing before the start: rubber band
         lastIn = now; band = Math.min(70, band + Math.abs(dy) * 0.28 * (1 - band / 80)); kick(); return;
       }
@@ -849,21 +861,6 @@ try {
         if (s.dir === dir && now >= s.t0) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN / s.m);
       }); });
       kick();
-    }
-
-    // scrolling also opens the corner menus on a computer; they shut as the colours settle (never on a phone)
-    var mt = 0;
-    function menus() {
-      if (phone.matches) return;
-      var rows = [].slice.call(d.querySelectorAll('.title-row'));
-      rows.forEach(function (r) { if (r._amOpen) r._amOpen(); });
-      clearTimeout(mt);
-      mt = setTimeout(closeMenus, 2500);                       // (in case nothing moved)
-    }
-    function closeMenus() {
-      clearTimeout(mt);
-      if (phone.matches || performance.now() - lastIn < 150) return;
-      [].forEach.call(d.querySelectorAll('.title-row'), function (r) { if (r._amClose) r._amClose(); });
     }
 
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
