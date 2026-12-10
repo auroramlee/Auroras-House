@@ -695,26 +695,28 @@ try {
   addEventListener('focus', wake);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
   makeCtx(); wake();
-  function click() {
+  function click(vol) {
+    vol = vol == null ? 1 : Math.max(0.15, Math.min(1, vol));
     if (!ctx) return;
     if (ctx.state !== 'running') {
       var p = wake();
-      if (p && p.then) p.then(function () { if (ctx && ctx.state === 'running') play(); }, function () {});
+      if (p && p.then) p.then(function () { if (ctx && ctx.state === 'running') play(vol); }, function () {});
       return;
     }
-    play();
+    play(vol);
   }
-  function play() {
+  function play(vol) {
+    vol = vol || 1;
     var now = performance.now();
     if (now - lastClick < 40) return;
     lastClick = now;
     var t = ctx.currentTime;
     var src = ctx.createBufferSource(); src.buffer = noise;
     var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400 + Math.random() * 400; bp.Q.value = 1.2;
-    var g = ctx.createGain(); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+    var g = ctx.createGain(); g.gain.setValueAtTime(0.9 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
     src.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start(t);
     var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.03);
-    var g2 = ctx.createGain(); g2.gain.setValueAtTime(0.35, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    var g2 = ctx.createGain(); g2.gain.setValueAtTime(0.35 * vol, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
     o.connect(g2); g2.connect(ctx.destination); o.start(t); o.stop(t + 0.05);
   }
 
@@ -724,8 +726,9 @@ try {
 /* ---- Scroll pictures (About cards, Contact clock) ----
    About and Contact never scroll, so the wheel (or a swipe) puts pictures of the work up instead,
    in the spirit of the Works cards:
-   - a scroll down puts up a set: one picture in each card, offset a beat apart from left to right,
-     each rising with the site easing and landing with a click; a long scroll puts up another set;
+   - a scroll down puts up a set: one picture in each card, offset from left to right, landing with a click;
+     the push loses energy as it goes, so each picture rises a little slower and clicks a little softer
+     than the one before; a long scroll puts up another set, weaker still;
    - a scroll up drops the last set, right to left;
    - stop for a moment and they all drop out of the bottom, slightly offset. */
 try {
@@ -741,8 +744,8 @@ try {
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
-  var UP = 620, DROP = 560;                    // ms
-  var RISE = window.AM ? AM.css : 'cubic-bezier(.99,0,.34,1)';   // the site easing, as on the Works cards
+  var UP = 380, DROP = 560;                    // ms: the strongest push / the fall
+  var RISE = 'cubic-bezier(.22,1,.36,1)';      // pushed up, slowing against gravity as it arrives
   var FALL = 'cubic-bezier(.55,0,.9,.4)';       // drops away
   var OFFSET = 120;   // each card a beat after the one before (ms)
   var MORE = 900;     // scrolling on this far (px) in one go puts up another set
@@ -767,13 +770,14 @@ try {
       a.onfinish = function () { el.remove(); };
     }
     return {
-      up: function (delay) {
+      up: function (delay, e) {
+        var dur = Math.min(1100, UP / Math.sqrt(e));   // weaker push: slower to arrive
         var el = new Image(); el.src = PICS[mod(next + shift)]; el.alt = ''; el.decoding = 'async';
         el.style.zIndex = z++; if (wide) el.className = ['at-l', 'at-r', 'at-c'][next % 3];
         reel.appendChild(el); new Image().src = PICS[mod(next + 1 + shift)];
         next++; stack.push(el); filled();
-        el.animate([{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], { duration: reduce ? 1 : UP, delay: reduce ? 0 : delay, easing: RISE, fill: 'backwards' });
-        setTimeout(function () { if (window.AMClick) AMClick(); }, reduce ? 0 : delay + UP * 0.8);   // click as it lands
+        el.animate([{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], { duration: reduce ? 1 : dur, delay: reduce ? 0 : delay, easing: RISE, fill: 'backwards' });
+        setTimeout(function () { if (window.AMClick) AMClick(e); }, reduce ? 0 : delay + dur * 0.55);   // click as it lands, softer when weaker
         while (stack.length > 9) stack.shift().remove();   // the oldest are long covered
       },
       down: function (delay) { if (!stack.length) return false; fall(stack.pop(), delay); next--; filled(); return true; },
@@ -786,14 +790,25 @@ try {
     if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var n = frames.length, gesture = 0, moved = 0, sets = 0, last = 0, busy = 0, idle = 0;
-    function setUp() { frames.forEach(function (fr, i) { fr.up(i * OFFSET); }); sets++; }
+    var n = frames.length, gesture = 0, moved = 0, sets = 0, last = 0, busy = 0, idle = 0, count = 0;
+    // Like real physics: the scroll's push runs out of energy. The first picture flies up, each one after
+    // it has less push (slower, later, a softer click), and the last of a long scroll is the weakest.
+    var LOSS = 0.7;
+    function setUp() {
+      var t = 0;
+      frames.forEach(function (fr, i) {
+        var e = Math.pow(LOSS, count++);
+        fr.up(t, e);
+        t += OFFSET / Math.sqrt(e);                     // and the gaps stretch as the energy fades
+      });
+      sets++;
+    }
     function setDown() { if (!sets) return; frames.forEach(function (fr, i) { fr.down((n - 1 - i) * OFFSET); }); sets--; }
     function push(dy) {
       if (!dy) return;
       var now = performance.now(), dir = dy > 0 ? 1 : -1;
       // one scroll = one gesture: wheel events closer together than this belong to the same scroll
-      if (now - last > 220 || dir !== gesture) { gesture = dir; moved = 0; busy = 0; }
+      if (now - last > 220 || dir !== gesture) { gesture = dir; moved = 0; busy = 0; count = 0; }
       last = now;
       moved += Math.abs(dy);
       if (!busy && moved >= 30) { busy = 1; moved = 0; if (dir > 0) setUp(); else setDown(); }
@@ -802,7 +817,7 @@ try {
       idle = setTimeout(function () {                       // stopped: they all drop out, slightly offset
         frames.forEach(function (fr, i) { fr.clear(i * 60); });
         sets = 0;
-      }, 1400);
+      }, 650);
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
