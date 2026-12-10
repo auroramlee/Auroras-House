@@ -728,9 +728,9 @@ try {
     } else if ((page = d.querySelector('.screen-about'))) {
       panels = [].map.call(d.querySelectorAll('.faq-card'), function (c) { return [].slice.call(c.querySelectorAll('.faq-face')); });
       if (!panels.length) return;
-      start = ['#fc3721', '#e81900'];
+      start = null;                         // About only uses Sanzo Wada's pairs
     } else return;
-    var pairs = [start].concat(PAIRS), N = pairs.length;
+    var pairs = (start ? [start] : []).concat(PAIRS), N = pairs.length;
 
     // a layer: the page, or one card / the panel. faces[0] is what you see; a card's back gets the colour
     // only once a sweep is done (repainting a hidden back every frame makes Chrome flash it through)
