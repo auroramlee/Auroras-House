@@ -239,6 +239,8 @@ try {
       row.addEventListener('mouseenter', open);
       row.addEventListener('mouseleave', close);
     }
+    // other parts of the site can open and close it (About and Contact open it as you scroll)
+    row._amOpen = open; row._amClose = function () { if (!row.matches(':hover, :focus-within')) close(); };
     row.addEventListener('focusin', open);
     row.addEventListener('focusout', function (e) { if (!row.contains(e.relatedTarget)) close(); });
 
@@ -762,6 +764,15 @@ try {
       // drag every colour moving this way along with the scroll
       ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN); }); });
       kick();
+      menus();
+    }
+    // scrolling also opens the page menus in the corners; they close again soon after you stop
+    var mt = 0;
+    function menus() {
+      var rows = [].slice.call(d.querySelectorAll('.title-row'));
+      rows.forEach(function (r) { if (r._amOpen) r._amOpen(); });
+      clearTimeout(mt);
+      mt = setTimeout(function () { rows.forEach(function (r) { if (r._amClose) r._amClose(); }); }, 1100);
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
