@@ -699,6 +699,10 @@ try {
     var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, lag: 0 };
     var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: i, lag: LAG * (1 + i * 0.7) }; });
     var ALL = [P].concat(L2);
+    // start on a random scheme each visit (the page's own colours are one of them)
+    at = Math.floor(Math.random() * N);
+    ALL.forEach(function (L) { L.base = PAIRS[(at + L.o) % N][L.k]; step(L, performance.now(), 0); });
+    H.style.backgroundColor = d.body.style.backgroundColor = P.base;
     function step(L, now, dt) {
       var keep = [], held = now - lastIn < 90;
       L.sweeps.forEach(function (s) {
