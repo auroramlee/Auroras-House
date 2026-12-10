@@ -726,9 +726,7 @@ try {
       var layers = [];
       keep.forEach(function (s) {
         var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(2);
-        // the edge leans with its speed, like a sheet pulled across (each one leans its own way)
-        var lean = Math.max(-9, Math.min(9, s.v * 2.2 * s.tilt));
-        layers.unshift('linear-gradient(' + ((s.dir > 0 ? 270 : 90) + lean * s.dir).toFixed(2) + 'deg, ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
+        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
       });
       // only the face you can see changes while it sweeps (repainting a card's hidden back every frame makes
       // Chrome flash it through); the back takes the new colour once the sweep is done
@@ -752,9 +750,9 @@ try {
         var col = PAIRS[(at + L.o) % N][L.k];
         if (reduce) { L.base = col; L.sweeps = []; step(L, now, 0); return; }
         // every sweep a little different, like real things: its own weight and springiness, a slightly
-        // different start, its own lean
+        // different start
         L.sweeps.push({ c: col, dir: dir, t0: now + (L.lag + (L.lag ? Math.random() * 0.07 : 0)) * 1000, x: 0, tx: 0, v: 0,
-          m: 0.8 + Math.random() * 0.45, k: 0.75 + Math.random() * 0.5, tilt: Math.random() < 0.5 ? -1 : 1 });
+          m: 0.8 + Math.random() * 0.45, k: 0.75 + Math.random() * 0.5 });
       });
     }
     function push(dy, touch) {
