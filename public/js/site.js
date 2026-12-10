@@ -713,18 +713,21 @@ try {
             var nx = s.x + (s.tx - s.x) * (1 - Math.exp(-dt * FOLLOW));
             s.v = (nx - s.x) / dt; s.x = nx;
           } else {                                             // let go: momentum and a spring to the edge
-            s.v += (SPRING * (1 - s.x) - DAMP * s.v) * dt;
+            s.v += (SPRING * s.k * (1 - s.x) - DAMP * s.v) * dt;
             s.x += s.v * dt; s.tx = s.x;
           }
         }
-        if (s.x >= 0.998) { L.base = s.c; keep = []; if (L.click && window.AMClick) AMClick(0.35); return; }
+        // it lands: the harder it hits the edge, the louder the click (cards quieter than the page)
+        if (s.x >= 0.998) { L.base = s.c; keep = []; if (window.AMClick) AMClick(Math.min(1, Math.abs(s.v) / 6) * (L.click ? 0.5 : 0.25)); return; }
         keep.push(s);
       });
       L.sweeps = keep;
       var layers = [];
       keep.forEach(function (s) {
         var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(2);
-        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
+        // the edge leans with its speed, like a sheet pulled across (each one leans its own way)
+        var lean = Math.max(-9, Math.min(9, s.v * 2.2 * s.tilt));
+        layers.unshift('linear-gradient(' + ((s.dir > 0 ? 270 : 90) + lean * s.dir).toFixed(2) + 'deg, ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
       });
       // only the face you can see changes while it sweeps (repainting a card's hidden back every frame makes
       // Chrome flash it through); the back takes the new colour once the sweep is done
@@ -747,7 +750,10 @@ try {
       ALL.forEach(function (L) {
         var col = PAIRS[(at + L.o) % N][L.k];
         if (reduce) { L.base = col; L.sweeps = []; step(L, now, 0); return; }
-        L.sweeps.push({ c: col, dir: dir, t0: now + L.lag * 1000, x: 0, tx: 0, v: 0 });   // panels a beat behind
+        // every sweep a little different, like real things: its own weight and springiness, a slightly
+        // different start, its own lean
+        L.sweeps.push({ c: col, dir: dir, t0: now + (L.lag + (L.lag ? Math.random() * 0.07 : 0)) * 1000, x: 0, tx: 0, v: 0,
+          m: 0.8 + Math.random() * 0.45, k: 0.75 + Math.random() * 0.5, tilt: Math.random() < 0.5 ? -1 : 1 });
       });
     }
     function push(dy) {
@@ -760,7 +766,9 @@ try {
       acc += dy;
       while (Math.abs(acc) >= STEP) { acc -= dir * STEP; go(dir); }
       // drag every colour moving this way along with the scroll
-      ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN); }); });
+      // (only ones that have started: the later cards don't catch up, so they land and clear one after another;
+      // heavier ones move less for the same scroll)
+      ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir && now >= s.t0) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN / s.m); }); });
       kick();
       menus();
     }
