@@ -740,12 +740,14 @@ try {
             var nx = s.x + (s.tx - s.x) * (1 - Math.exp(-dt * FOLLOW));
             s.v = (nx - s.x) / dt; s.x = nx;
           } else {                                             // let go: momentum and a spring to the edge
-            s.v += (SPRING * s.k * (1 - s.x) - DAMP * s.v) * dt;
+            var g = s.goal == null ? 1 : s.goal;
+            s.v += (SPRING * s.k * (g - s.x) - DAMP * s.v) * dt;
             s.x += s.v * dt; s.tx = s.x;
           }
         }
         // it lands: the faster it was going, the louder the click (cards quieter than the page)
         s.peak = Math.max(s.peak || 0, Math.abs(s.v));
+        if (s.goal === 0) { if (s.x <= 0.003 && Math.abs(s.v) < 0.3) return; keep.push(s); return; }   // slid back out: gone
         if (s.x >= 0.998) { L.base = s.c; keep = []; land(L, s, now); return; }
         keep.push(s);
       });
@@ -829,7 +831,7 @@ try {
         if (reduce) { L.base = col; L.sweeps = []; step(L, now, 0); return; }
         // every sweep a little different, like real things: its own weight and springiness, a slightly
         // different start
-        L.sweeps.push({ c: col, dir: dir, t0: now + (L.lag + (L.lag ? Math.random() * 0.07 : 0)) * 1000, x: 0, tx: 0, v: 0,
+        L.sweeps.push({ id: count, c: col, dir: dir, t0: now + (L.lag + (L.lag ? Math.random() * 0.07 : 0)) * 1000, x: 0, tx: 0, v: 0,
           m: 0.8 + Math.random() * 0.45, k: 0.75 + Math.random() * 0.5 });
       });
     }
@@ -881,10 +883,29 @@ try {
       touchPush(dd);
     }, { passive: false, capture: true });
     d.addEventListener('touchend', function () {
-      // let go: what's moving keeps the finger's speed
-      var dir = fv > 0 ? 1 : -1, sp = Math.abs(fv) * 1000 / Math.max(240, innerHeight * 0.34);   // screens per second
-      ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir) { s.v = Math.max(s.v, sp); s.tx = s.x; } }); });
-      lastIn = 0; tx0 = ty0 = null;
+      // Let go, as on Works: the colours carry on at your finger's speed, and where they'd naturally stop
+      // decides what happens. A quick flick throws the colour across and brings more after it; a short,
+      // slow drag that wouldn't reach half way slides back out.
+      tx0 = ty0 = null; lastIn = 0;
+      var span = Math.max(240, innerHeight * 0.34), sp = fv * 1000 / span;   // screens per second, + = forwards
+      if (performance.now() - tt > 120) sp = 0;                                         // finger had stopped before lifting
+      var lead = null;
+      P.sweeps.forEach(function (s) { if (s.id === count && (!lead || s.x > lead.x)) lead = s; });
+      if (!lead) return;
+      var v = sp * lead.dir, proj = lead.x + v * 0.32;
+      if (proj >= 0.5 || lead.x >= 0.5) {
+        ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === lead.dir) { s.goal = 1; s.tx = s.x; if (v > 0) s.v = Math.max(s.v, v * (s === lead ? 1 : 0.9)); } }); });
+        var extra = Math.min(3, Math.round(proj) - 1);                       // a strong flick: more colours follow
+        for (var k = 1; k <= extra; k++) {
+          go(lead.dir);
+          ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.id === count) { s.goal = 1; s.v = v * (1 - k * 0.18); } }); });
+        }
+      } else {
+        // back it goes: this colour slides out the way it came, and the page is where it was
+        ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.id === count) { s.goal = 0; s.tx = s.x; s.v = Math.min(0, v); } }); });
+        count -= lead.dir; at = (at - lead.dir + N) % N;
+      }
+      kick();
     }, { passive: true, capture: true });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
