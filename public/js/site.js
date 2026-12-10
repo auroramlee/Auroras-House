@@ -648,6 +648,84 @@ try {
 })();
 } catch (e) { console.error('tzsquare.js', e); }
 
+/* ---- Contact: scrolling changes the colours ----
+   Contact never scrolls, so each scroll wipes in a new pair of colours from Sanzo Wada's
+   "A Dictionary of Colour Combinations" (two-colour combinations only): the lighter one for the page, the
+   stronger one for the clock panel. Scroll down and the new pair sweeps in from the right; scroll up and you go
+   back through them, sweeping in from the left. The panel follows the page a beat behind.
+   Only pairs where the dark text and places stay easy to read on both colours. */
+try {
+(function () {
+  var d = document, H = d.documentElement;
+  var PAIRS = [
+    ['#fff59e', '#e81900'],   // the site's own yellow and red, to start
+    ['#fbe6a0', '#f15a30'],   // 115 Naples Yellow / Peach Red
+    ['#ffefae', '#0093a5'],   // 99  Pale Lemon Yellow / Cerulian Blue
+    ['#b5decc', '#099197'],   // 74  Turquoise Green / Green Blue
+    ['#fbe6a0', '#f27291'],   // 14  Naples Yellow / Spinel Red
+    ['#f5ecc2', '#a7d4e4'],   // 72  Sulpher Yellow / Pale King's Blue
+    ['#ffefae', '#bb7125'],   // 3   Pale Lemon Yellow / Raw Sienna
+    ['#ffefae', '#afd472'],   // 111 Pale Lemon Yellow / Yellow Green
+    ['#fdd4bd', '#f8ed43'],   // 45  Seashell Pink / Lemon Yellow
+    ['#b4cdc2', '#f37420'],   // 7   Glaucous Green / Orange
+    ['#e0b3b6', '#719470'],   // 105 Cameo Pink / Chromium Green
+    ['#b5decc', '#c19f2c'],   // 36  Turquoise Green / Sulphine Yellow
+    ['#f8b6ba', '#b2b73e'],   // 87  Corinthian Pink / Citron Yellow
+    ['#ffefae', '#a1a39a'],   // 76  Pale Lemon Yellow / Warm Gray
+    ['#f58e84', '#00978d']    // 92  Coral Red / Benzol Green
+  ];
+  var N = PAIRS.length, DUR = 900, LAG = 140;
+  function init() {
+    var page = d.querySelector('.screen-contact'), sq = d.querySelector('[data-tz-square]');
+    if (!page || !sq) return;
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var at = 0, run = null, gesture = 0, last = 0;
+    function solid(c) {
+      page.style.backgroundImage = sq.style.backgroundImage = 'none';
+      page.style.backgroundColor = c[0]; sq.style.backgroundColor = c[1];
+      H.style.backgroundColor = d.body.style.backgroundColor = c[0];   // under the page too
+      var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c[0];
+    }
+    // the new colour covers the last w% of the element, from the right (or from the left going back)
+    function wipe(el, from, to, w, dir) {
+      var side = dir > 0 ? 'to left' : 'to right';
+      el.style.backgroundImage = 'linear-gradient(' + side + ', ' + to + ' ' + w + '%, ' + from + ' ' + w + '%)';
+    }
+    function go(dir) {
+      if (run) { run.stop = true; run.done(); }           // finish the last one at once
+      var from = PAIRS[at], to = PAIRS[(at + dir + N) % N];
+      at = (at + dir + N) % N;
+      var end = function () { solid(to); run = null; };
+      if (reduce || !window.AM) { end(); return; }
+      var total = DUR + LAG, t0 = performance.now(), stopped = false;
+      run = { stop: false, done: function () { stopped = true; end(); } };
+      (function frame(now) {
+        if (stopped) return;
+        var k = now - t0;
+        var a = AM.ease(Math.min(1, k / DUR)) * 100, b = AM.ease(Math.max(0, Math.min(1, (k - LAG) / DUR))) * 100;
+        wipe(page, from[0], to[0], a, dir); wipe(sq, from[1], to[1], b, dir);
+        if (k >= total) end(); else requestAnimationFrame(frame);
+      })(t0);
+    }
+    function push(dy) {
+      if (!dy) return;
+      var now = performance.now(), dir = dy > 0 ? 1 : -1;
+      // one scroll = one change: wheel events closer together than this belong to the same scroll
+      if (now - last > 220 || dir !== gesture) { gesture = dir; last = now; go(dir); return; }
+      last = now;
+    }
+    addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
+    var ty = null, moved = 0;
+    addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; moved = 0; }, { passive: true });
+    addEventListener('touchmove', function (e) {
+      if (ty === null) return; var y = e.touches[0].clientY; moved += ty - y; ty = y;
+      if (Math.abs(moved) > 40) { go(moved > 0 ? 1 : -1); ty = null; }
+    }, { passive: true });
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+})();
+} catch (e) { console.error('contactcolours.js', e); }
+
 /* ---- About: question cards ----
    Hover or keyboard focus turns a card over (CSS). On touch screens a tap turns it and turns the others back. */
 try {
