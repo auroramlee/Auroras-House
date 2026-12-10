@@ -648,18 +648,18 @@ try {
 })();
 } catch (e) { console.error('tzsquare.js', e); }
 
-/* ---- Contact: scrolling changes the colours ----
-   Contact never scrolls, so scrolling wipes in new pairs of colours from Sanzo Wada's
+/* ---- About and Contact: scrolling changes the colours ----
+   These pages never scroll, so scrolling wipes in new pairs of colours from Sanzo Wada's
    "A Dictionary of Colour Combinations" (two-colour combinations only): the lighter one for the page, the
    stronger one for the clock panel. The more you scroll, the more come, in stripes that move with your scroll
    (like dragging them); let go and they carry on, landing at the far edge with a soft click. Scroll up and you
-   go back through them, from the left. The panel follows the page a beat behind.
+   go back through them, from the left. The panel (Contact) or the four cards (About, one after another from
+   the left) follow the page a beat behind.
    Only pairs where the dark text and places stay easy to read on both colours. */
 try {
 (function () {
   var d = document, H = d.documentElement;
   var PAIRS = [
-    ['#fff59e', '#e81900'],   // the site's own yellow and red, to start
     ['#fbe6a0', '#f15a30'],   // 115 Naples Yellow / Peach Red
     ['#ffefae', '#0093a5'],   // 99  Pale Lemon Yellow / Cerulian Blue
     ['#b5decc', '#099197'],   // 74  Turquoise Green / Green Blue
@@ -675,19 +675,29 @@ try {
     ['#ffefae', '#a1a39a'],   // 76  Pale Lemon Yellow / Warm Gray
     ['#f58e84', '#00978d']    // 92  Coral Red / Benzol Green
   ];
-  var N = PAIRS.length, LAG = 0.09;   // the panel starts this many seconds after the page
+  var N = PAIRS.length, LAG = 0.08;   // the panel starts this many seconds after the page
   var STEP = 110;     // scroll (px) between one pair and the next, so a long scroll brings several, in stripes
   var SPAN = 520;     // scroll (px) that drags a colour right across
   // While you scroll, the colour edges move with your scroll, like dragging them. Let go and they carry on
   // with the speed you gave them, a spring taking each one to the far edge, where it lands with a soft click.
   var FOLLOW = 26, SPRING = 46, DAMP = 11;
   function init() {
-    var page = d.querySelector('.screen-contact'), sq = d.querySelector('[data-tz-square]');
-    if (!page || !sq) return;
+    var page, panels, start;
+    if ((page = d.querySelector('.screen-contact'))) {
+      var sq = d.querySelector('[data-tz-square]'); if (!sq) return;
+      panels = [[sq]]; start = ['#fff59e', '#e81900'];                 // the site's own yellow and red, to start
+    } else if ((page = d.querySelector('.screen-about'))) {
+      panels = [].map.call(d.querySelectorAll('.faq-card'), function (c) { return [].slice.call(c.querySelectorAll('.faq-face')); });
+      if (!panels.length) return;
+      start = ['#fc3721', '#e81900'];                                  // the About reds, to start
+    } else return;
+    PAIRS.unshift(start); N = PAIRS.length;
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var at = 0, acc = 0, raf = 0, lastT = 0, lastIn = 0;
-    // each element: a base colour with sweeps on top of it, newest on top
-    var P = { el: page, base: PAIRS[0][0], sweeps: [], click: true }, Q = { el: sq, base: PAIRS[0][1], sweeps: [] };
+    // the page, then each panel a beat behind the one before: a base colour with sweeps on top, newest on top
+    var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, lag: 0 };
+    var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, lag: LAG * (1 + i * 0.7) }; });
+    var ALL = [P].concat(L2);
     function step(L, now, dt) {
       var keep = [], held = now - lastIn < 90;
       L.sweeps.forEach(function (s) {
@@ -710,22 +720,23 @@ try {
         var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(2);
         layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
       });
-      L.el.style.backgroundColor = L.base;
-      L.el.style.backgroundImage = layers.length ? layers.join(',') : 'none';
+      var img = layers.length ? layers.join(',') : 'none';
+      L.els.forEach(function (el) { el.style.backgroundColor = L.base; el.style.backgroundImage = img; });
     }
     function frame(now) {
       var dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
-      step(P, now, dt); step(Q, now, dt);
+      ALL.forEach(function (L) { step(L, now, dt); });
       H.style.backgroundColor = d.body.style.backgroundColor = P.base;   // under the page too
-      if (P.sweeps.length || Q.sweeps.length) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
+      if (ALL.some(function (L) { return L.sweeps.length; })) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
     }
     function kick() { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
     function go(dir) {
       at = (at + dir + N) % N;
       var c = PAIRS[at], now = performance.now();
-      if (reduce) { P.base = c[0]; Q.base = c[1]; P.sweeps = []; Q.sweeps = []; step(P, now, 0); step(Q, now, 0); return; }
-      P.sweeps.push({ c: c[0], dir: dir, t0: now, x: 0, tx: 0, v: 0 });
-      Q.sweeps.push({ c: c[1], dir: dir, t0: now + LAG * 1000, x: 0, tx: 0, v: 0 });   // the panel a beat behind
+      ALL.forEach(function (L) {
+        if (reduce) { L.base = c[L.k]; L.sweeps = []; step(L, now, 0); return; }
+        L.sweeps.push({ c: c[L.k], dir: dir, t0: now + L.lag * 1000, x: 0, tx: 0, v: 0 });   // panels a beat behind
+      });
     }
     function push(dy) {
       if (!dy) return;
@@ -737,7 +748,7 @@ try {
       acc += dy;
       while (Math.abs(acc) >= STEP) { acc -= dir * STEP; go(dir); }
       // drag every colour moving this way along with the scroll
-      [P, Q].forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN); }); });
+      ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN); }); });
       kick();
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
@@ -748,7 +759,7 @@ try {
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
-} catch (e) { console.error('contactcolours.js', e); }
+} catch (e) { console.error('pagecolours.js', e); }
 
 /* ---- About: question cards ----
    Hover or keyboard focus turns a card over (CSS). On touch screens a tap turns it and turns the others back. */
@@ -828,108 +839,3 @@ try {
   window.AMClick = click;
 })();
 } catch (e) { console.error('click.js', e); }
-/* ---- Scroll pictures (About cards) ----
-   About never scrolls, so the wheel (or a swipe) puts pictures of the work up instead,
-   in the spirit of the Works cards:
-   - a scroll down puts up a set: one picture in each card, offset from left to right, landing with a click;
-     the push loses energy as it goes, so each picture rises a little slower and clicks a little softer
-     than the one before; a long scroll puts up another set, weaker still;
-   - a scroll up drops the last set, right to left;
-   - stop for a moment and they all drop out of the bottom, slightly offset. */
-try {
-(function () {
-  var d = document;
-  var PICS = ['/assets/6ae78455322a48c7c2aa48fb_ipad3.webp', '/assets/6b04367417757a8009e5bbf4_bird_purple_lounge.jpg',
-    '/assets/6ae78455322a48c7c2aa486e_2x3-portrait-canvas-mockup-hanging-on-wall-front-view.webp', '/assets/6ae78455322a48c7c2aa47ff_53.webp',
-    '/assets/6ae78455322a48c7c2aa49df_Mockup_busstop.webp', '/assets/6ae78455322a48c7c2aa46bf_archway.webp',
-    '/assets/6ae78455322a48c7c2aa49d4_Open_back.webp', '/assets/6ae78455322a48c7c2aa481e_MM_Billboard_BB-LDN-06.webp',
-    '/assets/6ae78455322a48c7c2aa468c_114.webp', '/assets/6ae78455322a48c7c2aa483c_OCA_IdentityUpdate_IS_240605-01.webp',
-    '/assets/6ae78455322a48c7c2aa490e_Bendito_Mockup-N-Free-T_Shirt.webp', '/assets/6ae7bfae1ec8070a642cf2da_Hero-image.webp',
-    '/assets/6ae78455322a48c7c2aa4785_370115100_990556675530854_4452422369331295897_n.webp'];
-  var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function mod(n) { return ((n % N) + N) % N; }
-
-  var UP = 380, DROP = 560;                    // ms: the strongest push / the fall
-  var RISE = 'cubic-bezier(.22,1,.36,1)';      // pushed up, slowing against gravity as it arrives
-  var FALL = 'cubic-bezier(.55,0,.9,.4)';       // drops away
-  var OFFSET = 120;   // each card a beat after the one before (ms)
-  var MORE = 900;     // scrolling on this far (px) in one go puts up another set
-
-  // Pictures keep their own shape: full width of the frame, their own height (up to the frame's),
-  // on the bottom edge, so they stack in uneven bands. In a wide frame (Contact's clock) they keep
-  // their shape at up to the frame's height instead, placed left, right or in the middle.
-  function Frame(host, shift) {
-    var reel = d.createElement('div'); reel.className = 'am-reel'; reel.setAttribute('aria-hidden', 'true');
-    host.insertBefore(reel, host.firstChild);
-    var stack = [], next = 0, z = 1;
-    var wide = host.offsetWidth > host.offsetHeight * 1.3;
-    reel.classList.toggle('is-wide', wide);
-    new Image().src = PICS[mod(shift)];
-    function filled() { host.classList.toggle('is-filled', stack.length > 0); }
-    function fall(el, delay) {
-      var from = getComputedStyle(el).transform;
-      el.getAnimations().forEach(function (a) { a.cancel(); });
-      el.style.transform = 'translateY(101%)';
-      var a = el.animate([{ transform: from === 'none' ? 'translateY(0)' : from }, { transform: 'translateY(101%)' }],
-        { duration: reduce ? 1 : DROP, delay: reduce ? 0 : (delay || 0), easing: FALL, fill: 'backwards' });
-      a.onfinish = function () { el.remove(); };
-    }
-    return {
-      up: function (delay, e) {
-        var dur = Math.min(1100, UP / Math.sqrt(e));   // weaker push: slower to arrive
-        var el = new Image(); el.src = PICS[mod(next + shift)]; el.alt = ''; el.decoding = 'async';
-        el.style.zIndex = z++; if (wide) el.className = ['at-l', 'at-r', 'at-c'][next % 3];
-        reel.appendChild(el); new Image().src = PICS[mod(next + 1 + shift)];
-        next++; stack.push(el); filled();
-        el.animate([{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], { duration: reduce ? 1 : dur, delay: reduce ? 0 : delay, easing: RISE, fill: 'backwards' });
-        setTimeout(function () { if (window.AMClick) AMClick(e); }, reduce ? 0 : delay + dur * 0.55);   // click as it lands, softer when weaker
-        while (stack.length > 9) stack.shift().remove();   // the oldest are long covered
-      },
-      down: function (delay) { if (!stack.length) return false; fall(stack.pop(), delay); next--; filled(); return true; },
-      clear: function (delay) { stack.forEach(function (el) { fall(el, delay); }); stack = []; filled(); }
-    };
-  }
-
-  function init() {
-    var hosts = [].slice.call(d.querySelectorAll('.faq-card .faq-front'));
-    if (!hosts.length) return;                       // About only
-    var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var n = frames.length, gesture = 0, moved = 0, sets = 0, last = 0, busy = 0, idle = 0, count = 0, landAt = 0;
-    // Like real physics: the scroll's push runs out of energy. The first picture flies up, each one after
-    // it has less push (slower, later, a softer click), and the last of a long scroll is the weakest.
-    var LOSS = 0.7;
-    function setUp() {
-      var t = 0;
-      frames.forEach(function (fr, i) {
-        var e = Math.pow(LOSS, count++);
-        fr.up(t, e);
-        landAt = Math.max(landAt, performance.now() + t + Math.min(1100, UP / Math.sqrt(e)));
-        t += OFFSET / Math.sqrt(e);                     // and the gaps stretch as the energy fades
-      });
-      sets++;
-    }
-    function setDown() { if (!sets) return; frames.forEach(function (fr, i) { fr.down((n - 1 - i) * OFFSET); }); sets--; }
-    function push(dy) {
-      if (!dy) return;
-      var now = performance.now(), dir = dy > 0 ? 1 : -1;
-      // one scroll = one gesture: wheel events closer together than this belong to the same scroll
-      if (now - last > 220 || dir !== gesture) { gesture = dir; moved = 0; busy = 0; count = 0; }
-      last = now;
-      moved += Math.abs(dy);
-      if (!busy && moved >= 30) { busy = 1; moved = 0; if (dir > 0) setUp(); else setDown(); }
-      else if (busy && moved >= MORE) { moved = 0; if (dir > 0) setUp(); else setDown(); }   // a long scroll: another set
-      clearTimeout(idle);
-      idle = setTimeout(function () {                       // stopped: they all drop out, slightly offset
-        frames.forEach(function (fr, i) { fr.clear(i * 60); });
-        sets = 0;
-      }, Math.max(650, landAt - performance.now() + 250));   // soon after you stop, once the last has landed
-    }
-    addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
-    var ty = null;
-    addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
-    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push((ty - y) * 1.5); ty = y; }, { passive: true });
-    addEventListener('touchend', function () { ty = null; }, { passive: true });
-  }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
-})();
-} catch (e) { console.error('scrollpics.js', e); }
