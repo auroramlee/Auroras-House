@@ -724,9 +724,9 @@ try {
 /* ---- Scroll pictures (About cards, Contact clock) ----
    About and Contact never scroll, so the wheel (or a swipe) lifts pictures of the work instead:
    - scrolling lifts a picture up from the bottom, as far as you scroll;
-   - past half way a magnet takes it: it's pulled the rest of the way, faster and faster, and clicks into place;
+   - a short way up a magnet takes it: it carries on the rest of the way without a pause, faster and faster, and clicks into place;
      keep scrolling and the next one starts to lift. On About they go round the cards one at a time, left to right.
-   - stop before half way and it falls back; scroll back past the bottom and the newest one falls;
+   - stop before the magnet has it and it falls back; scroll back past the bottom and the newest one falls;
    - stop for a moment and the magnet lets go: they all fall out of the bottom, nearly together. */
 try {
 (function () {
@@ -741,9 +741,10 @@ try {
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
-  var SNAP = 240, DROP = 640;   // magnet pull for the rest of the way / fall (ms)
+  var SNAP = 320, DROP = 640;
+  var CATCH = 0.2;     // how far the scroll lifts a picture before the magnet takes it the rest of the way   // magnet pull for the rest of the way / fall (ms)
   var LIFT = 700;      // scroll (px) to lift a picture all the way by hand; past half of it the magnet takes over
-  var PULL = 'cubic-bezier(.5,0,1,.6)';    // the magnet: faster and faster until it hits the top
+  var PULL = 'cubic-bezier(.35,.25,.9,.55)';   // carries on from the scroll's speed, then faster into the top   // the magnet: faster and faster until it hits the top
   var FALL = 'cubic-bezier(.5,0,.9,.3)';   // let go: a moment's hang, then gravity
 
   // Pictures keep their own shape: full width of the frame, their own height (up to the frame's),
@@ -819,7 +820,7 @@ try {
     var n = frames.length, active = 0, goal = 0, pos = 0, raf = 0, rest = 0, idle = 0, base = 0;
     function step() {
       var fr = frames[active], f = (pos - base) / LIFT;
-      if (f >= 0.5) { fr.lift(f); fr.snap(); base = pos; active = (active + 1) % n; }      // the magnet takes it; on to the next card
+      if (f >= CATCH) { fr.lift(f); fr.snap(); base = pos; active = (active + 1) % n; }      // the magnet takes it; on to the next card
       else if (f < -0.25) {                                                              // scrolled back past the bottom:
         fr.release(); active = (active - 1 + n) % n; frames[active].undeal(); base = pos;  // the last one up falls
       }
@@ -841,7 +842,7 @@ try {
         // decide from where the scroll ended, but move the picture on from where it is now (no jump)
         if (raf) { cancelAnimationFrame(raf); raf = 0; }
         var fr = frames[active];
-        if (fr.lifting()) { if ((goal - base) / LIFT >= 0.5) { fr.snap(); active = (active + 1) % n; } else fr.release(); }
+        if (fr.lifting()) { if ((goal - base) / LIFT >= CATCH) { fr.snap(); active = (active + 1) % n; } else fr.release(); }
         pos = goal; base = pos;
       }, 260);
       idle = setTimeout(function () { frames.forEach(function (fr, i) { fr.sweep(i * 40); }); active = 0; }, 1300);
