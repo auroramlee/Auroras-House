@@ -444,7 +444,8 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 
   /* About and Contact, top to bottom: the cards or the clock panel take the space that's left, then the
      paragraph; the email/CV/Instagram list sits in the bottom-left corner, level with the bottom title */
-  .screen-about, .screen-contact { height: 100svh; min-height: 0; padding: 76px var(--_layout---grid-margin) 92px; justify-content: flex-start; gap: 16px; }
+  /* (the top starts below the corner menu, which stays open) */
+  .screen-about, .screen-contact { height: 100svh; min-height: 0; padding: 128px var(--_layout---grid-margin) 92px; justify-content: flex-start; gap: 16px; }
   .screen-about .screen-copy, .screen-contact .screen-copy { font-size: clamp(14px, 4vw, 16px); line-height: 1.3; max-width: none; }
   .screen-about .faq-cards { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: var(--_layout---grid-gutter); }
   .screen-about .faq-face { padding: 14px; }
