@@ -470,3 +470,16 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   /* About and Contact: nothing on the page takes the swipe for itself */
   html:has(.screen-about), html:has(.screen-contact) { touch-action: none; }
 }
+
+/* Phones: when a menu is open, a veil in the page's colour covers the page so the pages listed don't sit
+   over its words and pictures (js: nav) */
+.am-menu-veil { display: none; }
+@media (max-width: 767px) {
+  .am-menu-veil { display: block; position: fixed; inset: 0; z-index: 4900; opacity: 0; pointer-events: none;
+    transition: opacity .35s var(--am-ease); }
+  html.am-menu-on .am-menu-veil { opacity: 1; pointer-events: auto; }
+  html.am-menu-on .fc-toggle, html.am-menu-on .top-bar .nav-info { opacity: 0; pointer-events: none; }
+  .fc-toggle, .top-bar .nav-info { transition: opacity .3s var(--am-ease); }
+  /* the drag on Works can start anywhere on the page */
+  html:has(.fc) { touch-action: none; }
+}

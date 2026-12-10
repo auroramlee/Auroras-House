@@ -264,8 +264,11 @@
   }, { passive: false });
 
   var sx = 0, sy = 0, lx = 0, ly = 0, lt = 0, vel = 0, startOff = 0, axis = '';
-  stage.addEventListener('pointerdown', function (e) {
+  // a drag can start anywhere on the page (the white around and under the cards too), except on the
+  // toggle, the menus and other links outside the cards
+  document.addEventListener('pointerdown', function (e) {
     if (e.button !== 0) return;
+    if (!stage.contains(e.target) && e.target.closest && e.target.closest('a, button, .title-row, .fc-toggle, .top-bar')) return;
     down = true; dragged = false; axis = ''; sx = lx = e.clientX; sy = ly = e.clientY; lt = performance.now(); vel = 0; startOff = offset;
     if (offTween) offTween.stop = true;
   });

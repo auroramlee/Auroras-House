@@ -185,6 +185,23 @@ try {
   // the pages listed under the title, in order, carrying on round from the current page
   var LIST = at < 0 ? PAGES.slice() : PAGES.slice(at + 1).concat(PAGES.slice(0, at));
 
+  // Phones: an open menu would sit on top of the page's own things, so the page is covered with its own
+  // colour first (a plain veil) and the pages are listed on that; tap anywhere else to close
+  var veilEl = null;
+  function veil(on) {
+    if (!matchMedia('(max-width: 767px)').matches) return;
+    if (!veilEl) {
+      veilEl = document.createElement('div'); veilEl.className = 'am-menu-veil'; veilEl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(veilEl);
+      veilEl.addEventListener('click', function () {
+        [].forEach.call(document.querySelectorAll('.title-row.is-open'), function (r) { r.classList.add('is-closing'); r.classList.remove('is-open'); setTimeout(function () { r.classList.remove('is-closing'); }, 700); });
+        veil(false);
+      });
+    }
+    if (!on && document.querySelector('.title-row.is-open')) return;   // the other corner's menu is still open
+    if (on) veilEl.style.backgroundColor = getComputedStyle(document.documentElement).backgroundColor;
+    document.documentElement.classList.toggle('am-menu-on', on);
+  }
   function build(row) {
     if (row.querySelector('.am-menu')) return;
     row.removeAttribute('data-scroll-to');
@@ -227,11 +244,11 @@ try {
     var t = 0, switching = false;
     // the row clips its contents when shut, so keep it open-edged until the pages have tucked away
     var shut = 0;
-    function open() { clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); }
+    function open() { clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); veil(true); }
     function close() {
       if (switching) return; clearTimeout(t);
       t = setTimeout(function () {
-        row.classList.add('is-closing'); row.classList.remove('is-open');
+        row.classList.add('is-closing'); row.classList.remove('is-open'); veil(false);
         clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 400 + LIST.length * 60 + 160);
       }, 120);
     }
@@ -819,7 +836,7 @@ try {
       // heavier ones move less for the same scroll)
       ALL.forEach(function (L) { L.sweeps.forEach(function (s) { if (s.dir === dir && now >= s.t0) s.tx = Math.min(1.02, s.tx + Math.abs(dy) / SPAN / s.m); }); });
       kick();
-      menus();
+      if (!touch) menus();                                  // (on phones the menus stay shut while you swipe)
     }
     // scrolling also opens the page menus in the corners; they close again soon after you stop
     var mt = 0;
