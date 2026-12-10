@@ -675,53 +675,70 @@ try {
     ['#ffefae', '#a1a39a'],   // 76  Pale Lemon Yellow / Warm Gray
     ['#f58e84', '#00978d']    // 92  Coral Red / Benzol Green
   ];
-  var N = PAIRS.length, DUR = 800, LAG = 120;
+  var N = PAIRS.length, LAG = 0.09;   // the panel starts this many seconds after the page
   var STEP = 110;     // scroll (px) per new pair: keep scrolling and they keep coming, each sweep chasing the last
   var GAP = 120;      // at most one new sweep this often (ms)
+  // Physics, not a fixed curve: your scroll pushes the sweeps along (a fast scroll throws them across),
+  // a spring always pulls each one on to the far edge, and damping stops it feeling floaty.
+  var PUSH = 0.011, SPRING = 38, DAMP = 9;
   function init() {
     var page = d.querySelector('.screen-contact'), sq = d.querySelector('[data-tz-square]');
     if (!page || !sq) return;
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var at = 0, acc = 0, lastGo = 0, raf = 0;
+    var at = 0, acc = 0, lastGo = 0, raf = 0, lastT = 0;
     // each element: a base colour with sweeps on top of it, newest on top
     var P = { el: page, base: PAIRS[0][0], sweeps: [] }, Q = { el: sq, base: PAIRS[0][1], sweeps: [] };
-    function paint(L, now) {
-      var keep = [], layers = [];
+    function step(L, now, dt) {
+      var keep = [];
       L.sweeps.forEach(function (s) {
-        var p = AM.ease(Math.max(0, Math.min(1, (now - s.t0) / DUR)));
-        if (p >= 1) { L.base = s.c; keep = []; return; }      // this one has covered everything under it
-        keep.push(s); s.w = p * 100;
+        if (now < s.t0) { keep.push(s); return; }
+        s.v += (SPRING * (1 - s.x) - DAMP * s.v) * dt;
+        s.x += s.v * dt;
+        if (s.x >= 0.999) { L.base = s.c; keep = []; return; }  // this one has covered everything under it
+        keep.push(s);
       });
       L.sweeps = keep;
+      var layers = [];
       keep.forEach(function (s) {
-        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + s.w.toFixed(2) + '%, transparent ' + s.w.toFixed(2) + '%)');
+        var w = (Math.max(0, s.x) * 100).toFixed(2);
+        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
       });
       L.el.style.backgroundColor = L.base;
       L.el.style.backgroundImage = layers.length ? layers.join(',') : 'none';
     }
     function frame(now) {
-      paint(P, now); paint(Q, now);
+      var dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
+      step(P, now, dt); step(Q, now, dt);
       H.style.backgroundColor = d.body.style.backgroundColor = P.base;   // under the page too
-      raf = (P.sweeps.length || Q.sweeps.length) ? requestAnimationFrame(frame) : 0;
+      if (P.sweeps.length || Q.sweeps.length) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
     }
-    function go(dir) {
+    function kick() { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
+    // the scroll's push goes to every sweep moving the same way
+    function shove(dy) {
+      var now = performance.now();
+      [P, Q].forEach(function (L) { L.sweeps.forEach(function (s) { if ((dy > 0) === (s.dir > 0)) s.v += Math.abs(dy) * PUSH; }); });
+    }
+    function go(dir, dy) {
       at = (at + dir + N) % N;
-      var c = PAIRS[at], now = performance.now();
-      if (reduce || !window.AM) { P.base = c[0]; Q.base = c[1]; P.sweeps = []; Q.sweeps = []; frame(now); return; }
-      P.sweeps.push({ c: c[0], dir: dir, t0: now, w: 0 });
-      Q.sweeps.push({ c: c[1], dir: dir, t0: now + LAG, w: 0 });   // the panel a beat behind
-      if (!raf) raf = requestAnimationFrame(frame);
+      var c = PAIRS[at], now = performance.now(), v = Math.abs(dy) * PUSH;
+      if (reduce) { P.base = c[0]; Q.base = c[1]; P.sweeps = []; Q.sweeps = []; step(P, now, 0); step(Q, now, 0); return; }
+      P.sweeps.push({ c: c[0], dir: dir, t0: now, x: 0, v: v });
+      Q.sweeps.push({ c: c[1], dir: dir, t0: now + LAG * 1000, x: 0, v: v });   // the panel a beat behind
+      kick();
     }
     function push(dy) {
       if (!dy) return;
+      dy = Math.max(-150, Math.min(150, dy));
       if (acc && (acc > 0) !== (dy > 0)) acc = 0;           // changed direction: count afresh
       var now = performance.now();
       if (!acc && now - lastGo > 250) acc = (dy > 0 ? 1 : -1) * STEP;   // the start of a scroll changes it straight away
-      acc += Math.max(-150, Math.min(150, dy));
+      acc += dy;
+      shove(dy);                                            // and every bit of scroll pushes what's moving
       if (Math.abs(acc) >= STEP && now - lastGo >= GAP) {
-        var dir = acc > 0 ? 1 : -1; acc -= dir * STEP; lastGo = now; go(dir);
+        var dir = acc > 0 ? 1 : -1; acc -= dir * STEP; lastGo = now; go(dir, dy);
         if (Math.abs(acc) > STEP * 3) acc = dir * STEP * 3;  // don't bank up a long queue
       }
+      kick();
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
