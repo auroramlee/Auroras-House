@@ -145,6 +145,22 @@
     offTween = AM.tween(Math.min(1100, 600 + Math.abs(d) * 120), function (e) { offset = from + d * e; kick(); });
   }
   function turnBy(k) { turnTo(Math.round(offset) + k); }
+  // Letting go of a swipe: the cards carry on at the speed of your finger and slow down to the card they
+  // would naturally stop on (a quick flick goes further and faster; a slow drag just settles). A spring,
+  // so it never starts slower than your finger was going.
+  function fling(v) {                              // v: cards per second
+    if (offTween) offTween.stop = true;
+    if (reduce) { offset = Math.round(offset + v * 0.3); kick(); return; }
+    var target = Math.round(offset + v * 0.3), K = 70, C = 2 * Math.sqrt(K) * 1.05, last = 0;
+    var me = offTween = { stop: false };
+    (function frame(now) {
+      if (me.stop) return;
+      var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
+      v += (K * (target - offset) - C * v) * dt; offset += v * dt;
+      if (Math.abs(target - offset) < 0.0015 && Math.abs(v) < 0.02) { offset = target; kick(); if (offTween === me) offTween = null; return; }
+      kick(); requestAnimationFrame(frame);
+    })(performance.now());
+  }
 
   /* ---- Case studies / Archive ---- */
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
@@ -287,7 +303,7 @@
   function up() {
     if (!down) return;
     down = false;
-    if (dragged) { root.classList.remove('is-dragging'); turnTo(Math.round(offset - vel * 160 / (W * (SIDE + GAP)))); }
+    if (dragged) { root.classList.remove('is-dragging'); fling(-vel * 1000 / (W * (SIDE + GAP))); }
   }
   addEventListener('pointerup', up);
   addEventListener('pointercancel', up);

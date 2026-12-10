@@ -717,7 +717,7 @@ try {
     var streak = 0, lastLand = 0;  // landings in this run, for the rising click
     var band = 0, bandV = 0;       // rubber band at the start: how far it's stretched (px)
     var peekT = 0;                 // when the peek of the next colour last started to grow
-    var PEEK = 8;                  // px of the next colour waiting at the right edge
+    var PEEK = 0;                  // (no peek of the next colour)
     // the page, then each panel a beat behind the one before: a base colour with sweeps on top, newest on top
     var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, lag: 0 };
     var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: 0, lag: 0.1 + i * 0.13 }; });   // each card clearly after the one before
@@ -726,7 +726,6 @@ try {
     at = Math.floor(Math.random() * N);
     ALL.forEach(function (L) { L.base = PAIRS[(at + L.o) % N][L.k]; step(L, performance.now(), 0); });
     H.style.backgroundColor = d.body.style.backgroundColor = P.base;
-    setTimeout(function () { peekT = performance.now(); kick(); }, 900);   // the first peek grows in once the page is up
     function step(L, now, dt) {
       var keep = [], held = now - lastIn < 90;
       L.sweeps.forEach(function (s) {
@@ -781,10 +780,14 @@ try {
       if (reduce) return;
       // the thud: the card or panel gives a touch on the side it hit and settles (the page itself doesn't)
       if (!L.click) {
-        var el = L.els[0].closest('.faq-card') || L.els[0], amt = 0.012 + 0.018 * Math.min(1, s.peak / 4);
+        // (one at a time per card, and only for a proper landing, so a quick run of colours doesn't make it shake)
+        var el = L.els[0].closest('.faq-card') || L.els[0];
+        if (now - (el._thud || 0) < 420 || s.peak < 0.8) return;
+        el._thud = now;
+        var amt = 0.004 + 0.008 * Math.min(1, s.peak / 4);
         el.style.transformOrigin = s.dir > 0 ? 'left center' : 'right center';
-        el.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(' + (1 - amt) + ')', offset: 0.3 }, { transform: 'scaleX(' + (1 + amt * 0.3) + ')', offset: 0.65 }, { transform: 'scaleX(1)' }],
-          { duration: 360, easing: 'ease-out' });
+        el.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(' + (1 - amt).toFixed(4) + ')', offset: 0.35 }, { transform: 'scaleX(1)' }],
+          { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)' });
       }
     }
     // the rubber band: the cards or panel move right as you pull back, with more resistance the further
