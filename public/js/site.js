@@ -778,17 +778,10 @@ try {
       if (window.AMClick) AMClick((0.35 + 0.65 * Math.min(1, s.peak / 4)) * (L.click ? 0.55 : 0.3), 1 + Math.min(streak - 1, 14) * 0.045);
       peekT = now;
       if (reduce) return;
-      // the thud: the card or panel gives a touch on the side it hit and settles (the page itself doesn't)
-      if (!L.click) {
-        // (one at a time per card, and only for a proper landing, so a quick run of colours doesn't make it shake)
-        var el = L.els[0].closest('.faq-card') || L.els[0];
-        if (now - (el._thud || 0) < 420 || s.peak < 0.8) return;
-        el._thud = now;
-        var amt = 0.004 + 0.008 * Math.min(1, s.peak / 4);
-        el.style.transformOrigin = s.dir > 0 ? 'left center' : 'right center';
-        el.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(' + (1 - amt).toFixed(4) + ')', offset: 0.35 }, { transform: 'scaleX(1)' }],
-          { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)' });
-      }
+      // the push: a colour landing knocks the cards along the way it was going; the page's colour clearing
+      // knocks all of them, harder
+      var kick0 = (L.click ? 70 : 45) * (0.4 + 0.6 * Math.min(1, s.peak / 4)) * -s.dir;
+      (L.click ? L2 : [L]).forEach(function (C) { C.pv = (C.pv || 0) + kick0; });
     }
     // the rubber band: the cards or panel move right as you pull back, with more resistance the further
     // they go, then spring home when you let go
@@ -798,14 +791,27 @@ try {
       if (now - lastIn > 90) { bandV += (-260 * band - 22 * bandV) * dt; band += bandV * dt; }
       else bandV = 0;
       if (Math.abs(band) < 0.3 && Math.abs(bandV) < 1) { band = 0; bandV = 0; }
-      bandEls.forEach(function (el, i) { el.style.translate = band ? (band * (1 - i * 0.12)).toFixed(2) + 'px 0' : ''; });
+      // Each card is pushed the way the colours sweeping through it are going (harder the faster they go),
+      // held there while you scroll, and springs back with a small bounce when it's over.
+      L2.forEach(function (C, i) {
+        var drive = 0;
+        C.sweeps.forEach(function (s) { if (now >= s.t0) drive += -s.dir * Math.min(3, Math.abs(s.v)); });
+        var target = Math.max(-12, Math.min(12, drive * 4));
+        C.p = C.p || 0; C.pv = C.pv || 0;
+        C.pv += (150 * (target - C.p) - 2 * 0.55 * Math.sqrt(150) * C.pv) * dt;   // a slightly bouncy spring
+        C.p = Math.max(-22, Math.min(22, C.p + C.pv * dt));
+        if (Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5 && !target) { C.p = 0; C.pv = 0; }
+        var x = band * (1 - i * 0.12) + C.p;
+        bandEls[i].style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
+      });
     }
     function frame(now) {
       var dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
       ALL.forEach(function (L) { step(L, now, dt); });
       H.style.backgroundColor = d.body.style.backgroundColor = P.base;   // under the page too
       bandStep(dt, now);
-      var busy = ALL.some(function (L) { return L.sweeps.length; }) || now - peekT < 700 || Math.abs(band) > 0.3 || Math.abs(bandV) > 1;
+      var busy = ALL.some(function (L) { return L.sweeps.length; }) || Math.abs(band) > 0.3 || Math.abs(bandV) > 1 ||
+        L2.some(function (C) { return Math.abs(C.p || 0) > 0.05 || Math.abs(C.pv || 0) > 0.5; });
       if (busy) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; }
     }
     function kick() { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } }
