@@ -275,8 +275,8 @@ try {
         sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1');
         sessionStorage.setItem('am-turn', JSON.stringify({ stack: stack, s: stack.indexOf(link.getAttribute('aria-label') || link.textContent.trim()) }));
       } catch (_) {}
-      // shut the menus at once, so only the titles themselves travel with the page
-      [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.add('am-instant'); r.classList.remove('is-open', 'is-closing', 'lh-red', 'lh-white'); });
+      // the menu stays open while the next page loads; on the next page it carries straight on into the turn
+      [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
       location.href = link.href;
     }
     addEventListener('pageshow', function (e) { if (e.persisted) switching = false; });
@@ -308,6 +308,17 @@ try {
     var data; try { data = JSON.parse(sessionStorage.getItem('am-turn') || 'null'); sessionStorage.removeItem('am-turn'); } catch (_) {}
     if (!data || !data.stack || data.s < 1 || reduce) return;
     var n = data.stack.length, s = data.s, ease = window.AM ? AM.css : 'ease', D = 900;
+    // The new page first shows the menu exactly as it was left open, then the turn plays in step with the page
+    // swipe: both start when the swipe starts, last as long (0.9s) and use the same easing.
+    var anims = [], waiting = [], go = false;
+    function after(ms, fn) { if (go) setTimeout(fn, ms); else waiting.push([ms, fn]); }
+    function start() {
+      if (go) return; go = true;
+      anims.forEach(function (a) { a.play(); });
+      waiting.forEach(function (w) { setTimeout(w[1], w[0]); });
+    }
+    if (window.AMReveal) AMReveal.then(start, start); else setTimeout(start, 0);
+    setTimeout(start, 1500);                                   // (browsers without page swipes)
     [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
       var title = row.querySelector(':scope > p, :scope > .title-style');
       if (!title) return;
@@ -338,9 +349,9 @@ try {
             { transform: 'translateY(' + down + 'px)', opacity: 1, offset: 1 }
           ];
         }
-        el.animate(k, { duration: D, easing: ease, fill: 'forwards' });
+        var an = el.animate(k, { duration: D, easing: ease, fill: 'forwards' }); if (!go) an.pause(); anims.push(an);
       });
-      setTimeout(function () {
+      after(D, function () {
         // the picked page settles into the title colour, and the rest flip away letter by letter
         chosen.style.transition = 'color .25s'; chosen.style.color = cs.color;
         var longest = 0;
@@ -807,7 +818,7 @@ try {
       ALL.forEach(function (L) { step(L, now, dt); });
       move(dt, now);
       var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv; });
-      if (busy) raf = requestAnimationFrame(frame); else raf = lastT = 0;
+      if (busy) raf = requestAnimationFrame(frame); else { raf = lastT = 0; closeMenus(); }   // all settled: menus shut with it
     }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
@@ -834,14 +845,19 @@ try {
       kick();
     }
 
-    // scrolling also opens the corner menus on a computer; they close soon after you stop (never on a phone)
+    // scrolling also opens the corner menus on a computer; they shut as the colours settle (never on a phone)
     var mt = 0;
     function menus() {
       if (phone.matches) return;
       var rows = [].slice.call(d.querySelectorAll('.title-row'));
       rows.forEach(function (r) { if (r._amOpen) r._amOpen(); });
       clearTimeout(mt);
-      mt = setTimeout(function () { rows.forEach(function (r) { if (r._amClose) r._amClose(); }); }, 1100);
+      mt = setTimeout(closeMenus, 2500);                       // (in case nothing moved)
+    }
+    function closeMenus() {
+      clearTimeout(mt);
+      if (phone.matches || performance.now() - lastIn < 150) return;
+      [].forEach.call(d.querySelectorAll('.title-row'), function (r) { if (r._amClose) r._amClose(); });
     }
 
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });

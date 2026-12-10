@@ -134,6 +134,10 @@ try {
       ss('am-from', location.pathname);
     }, true);
 
+    // other scripts can wait for the page to be revealed (and its swipe to start): AMReveal.then(...)
+    window.AMReveal = new Promise(function (res) {
+      addEventListener('pagereveal', function (e) { if (e.viewTransition) e.viewTransition.ready.then(res, res); else res(); }, { once: true });
+    });
     addEventListener('pagereveal', function (e) {
       var swipe = ss('am-swipe'); ss('am-swipe', null);
       if (!e.viewTransition) { D.classList.remove('am-vt'); ss(KEY, null); return; }
