@@ -654,8 +654,7 @@ try {
    stronger one for the clock panel. The more you scroll, the more come, in stripes that move with your scroll
    (like dragging them); let go and they carry on, landing at the far edge with a soft click. Scroll up and you
    go back through them, from the left. The panel (Contact) or the four cards (About, one after another from
-   the left, each in a different colour: the strong colour of this pair and the next ones) follow the page
-   a beat behind.
+   the left, each filling from a different side) follow the page a beat behind.
    Only pairs where the dark text and places stay easy to read on both colours. */
 try {
 (function () {
@@ -682,6 +681,8 @@ try {
   // While you scroll, the colour edges move with your scroll, like dragging them. Let go and they carry on
   // with the speed you gave them, a spring taking each one to the far edge, where it lands with a soft click.
   var FOLLOW = 26, SPRING = 46, DAMP = 11;
+  // which way a colour comes in (scrolling up reverses it): the page from the right; on About each card its own way
+  var SIDES = ['to left', 'to top', 'to right', 'to bottom'];
   function init() {
     var page, panels, start;
     if ((page = d.querySelector('.screen-contact'))) {
@@ -696,8 +697,8 @@ try {
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var at = 0, acc = 0, raf = 0, lastT = 0, lastIn = 0;
     // the page, then each panel a beat behind the one before: a base colour with sweeps on top, newest on top
-    var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, lag: 0 };
-    var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: i, lag: LAG * (1 + i * 0.7) }; });
+    var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, side: 0, lag: 0 };
+    var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: 0, side: i % 4, lag: LAG * (1 + i * 0.7) }; });
     var ALL = [P].concat(L2);
     // start on a random scheme each visit (the page's own colours are one of them)
     at = Math.floor(Math.random() * N);
@@ -723,10 +724,15 @@ try {
       var layers = [];
       keep.forEach(function (s) {
         var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(2);
-        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
+        layers.unshift('linear-gradient(' + SIDES[(L.side + (s.dir > 0 ? 0 : 2)) % 4] + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
       });
+      // only the face you can see changes while it sweeps (repainting a card's hidden back every frame makes
+      // Chrome flash it through); the back takes the new colour once the sweep is done
       var img = layers.length ? layers.join(',') : 'none';
-      L.els.forEach(function (el) { el.style.backgroundColor = L.base; el.style.backgroundImage = img; });
+      L.els.forEach(function (el, j) {
+        if (j === 0) { el.style.backgroundImage = img; el.style.backgroundColor = L.base; }
+        else if (el.style.backgroundColor !== L.base && !keep.length) el.style.backgroundColor = L.base;
+      });
     }
     function frame(now) {
       var dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
@@ -739,7 +745,6 @@ try {
       at = (at + dir + N) % N;
       var c = PAIRS[at], now = performance.now();
       ALL.forEach(function (L) {
-        // each card its own colour: the strong colour of this pair and of the next ones along
         var col = PAIRS[(at + L.o) % N][L.k];
         if (reduce) { L.base = col; L.sweeps = []; step(L, now, 0); return; }
         L.sweeps.push({ c: col, dir: dir, t0: now + L.lag * 1000, x: 0, tx: 0, v: 0 });   // panels a beat behind
