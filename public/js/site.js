@@ -790,7 +790,7 @@ try {
     if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var n = frames.length, gesture = 0, moved = 0, sets = 0, last = 0, busy = 0, idle = 0, count = 0;
+    var n = frames.length, gesture = 0, moved = 0, sets = 0, last = 0, busy = 0, idle = 0, count = 0, landAt = 0;
     // Like real physics: the scroll's push runs out of energy. The first picture flies up, each one after
     // it has less push (slower, later, a softer click), and the last of a long scroll is the weakest.
     var LOSS = 0.7;
@@ -799,6 +799,7 @@ try {
       frames.forEach(function (fr, i) {
         var e = Math.pow(LOSS, count++);
         fr.up(t, e);
+        landAt = Math.max(landAt, performance.now() + t + Math.min(1100, UP / Math.sqrt(e)));
         t += OFFSET / Math.sqrt(e);                     // and the gaps stretch as the energy fades
       });
       sets++;
@@ -817,7 +818,7 @@ try {
       idle = setTimeout(function () {                       // stopped: they all drop out, slightly offset
         frames.forEach(function (fr, i) { fr.clear(i * 60); });
         sets = 0;
-      }, 650);
+      }, Math.max(650, landAt - performance.now() + 250));   // soon after you stop, once the last has landed
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
