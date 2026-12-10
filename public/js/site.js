@@ -679,8 +679,8 @@ try {
    - The colour edges move with your scroll, like dragging them; let go and they carry on with the speed
      you gave them, a spring taking each to the far edge, where it lands with a click (higher through a run).
    - On a phone, a short slow drag that wouldn't reach half way slides back; a flick brings more after it.
-   - The cards lean a little the way the colours are moving (more the faster they go) and settle back
-     smoothly as they slow: one continuous movement, no bounce or second knock.
+   - The cards lean a little the way the colours are moving (more the faster they go), hold it while colours
+     are still coming through, and go back to their place once when the last one lands: no bounce.
    - Going back past the colours you started on, the cards stretch like a rubber band and spring back.
    - Each visit starts on a random pair. Only pairs where the dark text stays easy to read on both. */
 try {
@@ -704,8 +704,8 @@ try {
   ];
   var STEP = 110;              // scroll (px) between one colour and the next
   var SPAN = 520;              // scroll (px) that drags a colour all the way across
-  var FOLLOW = 26, SPRING = 46, DAMP = 11;     // following the scroll; the spring after you let go
-  var PUSH = { k: 120, z: 1, max: 10 };        // how the cards lean with the colours (critically damped: no bounce)
+  var FOLLOW = 40, SPRING = 95, DAMP = 18;     // following the scroll; the spring after you let go (snappy, no wobble)
+  var PUSH = { k: 260, z: 1, max: 9 };         // how the cards lean with the colours (critically damped: no bounce)
   var phone = matchMedia('(max-width: 767px)');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -787,9 +787,13 @@ try {
       if (now - lastIn > 90) { bandV += (-260 * band - 22 * bandV) * dt; band += bandV * dt; } else bandV = 0;
       if (Math.abs(band) < 0.3 && Math.abs(bandV) < 1) band = bandV = 0;
       CARDS.forEach(function (C, i) {
+        // the lean builds with the colours' speed and is held until every colour on this card has landed,
+        // so the card goes back to its place once, not after each colour
         var drive = 0;
         C.sweeps.forEach(function (s) { if (now >= s.t0) drive -= s.dir * Math.min(3, Math.abs(s.v)); });
-        var target = Math.max(-PUSH.max, Math.min(PUSH.max, drive * 4));
+        if (!C.sweeps.length) C.lean = 0;
+        else if (Math.abs(drive * 4) > Math.abs(C.lean || 0)) C.lean = drive * 4;
+        var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
         C.pv += (PUSH.k * (target - C.p) - 2 * PUSH.z * Math.sqrt(PUSH.k) * C.pv) * dt;
         C.p = Math.max(-22, Math.min(22, C.p + C.pv * dt));
         if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
