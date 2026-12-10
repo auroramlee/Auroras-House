@@ -725,7 +725,7 @@ try {
    About and Contact never scroll, so the wheel (or a swipe) lifts pictures of the work instead:
    - scrolling lifts a picture up from the bottom, as far as you scroll;
    - past half way a magnet takes it: it's pulled the rest of the way, faster and faster, and clicks into place;
-     keep scrolling and the next one starts to lift. On About each card is a little behind the one to its left.
+     keep scrolling and the next one starts to lift. On About they go round the cards one at a time, left to right.
    - stop before half way and it falls back; scroll back past the bottom and the newest one falls;
    - stop for a moment and the magnet lets go: they all fall out of the bottom, nearly together. */
 try {
@@ -812,20 +812,18 @@ try {
 
   function init() {
     var hosts = [].slice.call(d.querySelectorAll('.faq-card .faq-front'));
-    var LAG = 0;
-    if (hosts.length) LAG = LIFT * 0.18;             // About: each card a little behind the one to its left
-    else { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
+    if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    var goal = 0, pos = 0, raf = 0, rest = 0, idle = 0;
-    var base = frames.map(function (fr, i) { return i * LAG; });   // where each card's current picture started
+    // One picture at a time, going round the cards: first card, second, third, fourth, then the first again.
+    var n = frames.length, active = 0, goal = 0, pos = 0, raf = 0, rest = 0, idle = 0, base = 0;
     function step() {
-      frames.forEach(function (fr, i) {
-        var f = (pos - base[i]) / LIFT;
-        if (f >= 0.5) { fr.lift(f); fr.snap(); base[i] = pos; }             // the magnet takes it
-        else if (f < -0.25) { fr.release(); fr.undeal(); base[i] = pos; }   // scrolled back past the bottom
-        else fr.lift(f);
-      });
+      var fr = frames[active], f = (pos - base) / LIFT;
+      if (f >= 0.5) { fr.lift(f); fr.snap(); base = pos; active = (active + 1) % n; }      // the magnet takes it; on to the next card
+      else if (f < -0.25) {                                                              // scrolled back past the bottom:
+        fr.release(); active = (active - 1 + n) % n; frames[active].undeal(); base = pos;  // the last one up falls
+      }
+      else fr.lift(f);
     }
     function loop() {
       pos += (goal - pos) * (reduce ? 1 : 0.18);
@@ -840,15 +838,13 @@ try {
       // stop before half way and it falls back; stop for a little longer and everything falls
       clearTimeout(rest); clearTimeout(idle);
       rest = setTimeout(function () {
-        // decide from where the scroll ended, but move each picture on from where it is now (no jump)
+        // decide from where the scroll ended, but move the picture on from where it is now (no jump)
         if (raf) { cancelAnimationFrame(raf); raf = 0; }
-        frames.forEach(function (fr, i) {
-          if (!fr.lifting()) return;
-          if ((goal - base[i]) / LIFT >= 0.5) fr.snap(); else fr.release();
-        });
-        pos = goal; base = frames.map(function (fr, i) { return pos + i * LAG; });
+        var fr = frames[active];
+        if (fr.lifting()) { if ((goal - base) / LIFT >= 0.5) { fr.snap(); active = (active + 1) % n; } else fr.release(); }
+        pos = goal; base = pos;
       }, 260);
-      idle = setTimeout(function () { frames.forEach(function (fr, i) { fr.sweep(i * 40); }); }, 1300);
+      idle = setTimeout(function () { frames.forEach(function (fr, i) { fr.sweep(i * 40); }); active = 0; }, 1300);
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
