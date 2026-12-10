@@ -50,6 +50,13 @@ try {
     }, { passive: true });
     d.addEventListener('mouseover', function (e) { tgt = e.target; if (seen) look(); }, { passive: true });
     d.documentElement.addEventListener('mouseleave', function () { cur.classList.remove('on'); seen = false; });
+    // changing page: the dot stays exactly where it is (it's kept out of the page swipe in the CSS, and the
+    // next page puts it back at the same spot before the pointer has even moved)
+    addEventListener('pagehide', function () { try { if (seen) sessionStorage.setItem('am-cursor', x + ',' + y); } catch (_) {} });
+    try {
+      var at = (sessionStorage.getItem('am-cursor') || '').split(',').map(Number); sessionStorage.removeItem('am-cursor');
+      if (at.length === 2 && !isNaN(at[0])) { x = cx = at[0]; y = cy = at[1]; seen = true; cur.classList.add('on'); frame(); }
+    } catch (_) {}
     addEventListener('scroll', function () { if (seen) { tgt = d.elementFromPoint(x, y); look(); } }, { passive: true });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start); else start();
@@ -334,9 +341,8 @@ try {
         return el;
       });
       var chosen = items[s];
-      // the picked page is red while it travels (white on the red About page, where red wouldn't show)
-      var bg = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || []).map(Number);
-      chosen.style.color = (bg[0] > 170 && bg[1] < 90 && bg[2] < 90) ? 'var(--_colours---grey--100)' : 'var(--_colours---red--100)';
+      // the picked page is red while it travels (always red: no page is red any more)
+      chosen.style.color = 'var(--_colours---red--100)';
       items.forEach(function (el, j) {
         var k;
         if (j >= s) k = [{ transform: 'translateY(0)' }, { transform: 'translateY(' + (-s * pitch) + 'px)' }];

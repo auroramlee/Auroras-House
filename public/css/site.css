@@ -29,6 +29,10 @@
 ::view-transition-group(am-title-top), ::view-transition-group(am-title-bottom),
 ::view-transition-new(am-title-top), ::view-transition-new(am-title-bottom) { animation: none; }
 ::view-transition-old(am-title-top), ::view-transition-old(am-title-bottom) { display: none; }
+/* the cursor stays put while the pages swipe (js: cursor puts it back in the same spot on the next page) */
+.cursor-wrapper { view-transition-name: am-cursor; }
+::view-transition-group(am-cursor), ::view-transition-new(am-cursor) { animation: none; }
+::view-transition-old(am-cursor) { display: none; }
 ::view-transition-old(am-hero), ::view-transition-new(am-hero) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
 /* Changing page from the corner menu: the page swipes up and away and the new one swipes in from
    below, while the corner titles and the top bar stay put (js: motion, nav) */
