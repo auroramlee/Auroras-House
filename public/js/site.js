@@ -741,9 +741,9 @@ try {
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
-  var SNAP = 380, DROP = 640;   // magnet pull for the rest of the way / fall (ms)
-  var LIFT = 1600;     // scroll (px) to lift a picture all the way by hand; past half of it the magnet takes over
-  var PULL = 'cubic-bezier(.6,0,.9,.4)';   // the magnet: faster and faster until it hits the top
+  var SNAP = 240, DROP = 640;   // magnet pull for the rest of the way / fall (ms)
+  var LIFT = 700;      // scroll (px) to lift a picture all the way by hand; past half of it the magnet takes over
+  var PULL = 'cubic-bezier(.5,0,1,.6)';    // the magnet: faster and faster until it hits the top
   var FALL = 'cubic-bezier(.5,0,.9,.3)';   // let go: a moment's hang, then gravity
 
   // Pictures keep their own shape: full width of the frame, their own height (up to the frame's),
@@ -826,14 +826,14 @@ try {
       else fr.lift(f);
     }
     function loop() {
-      pos += (goal - pos) * (reduce ? 1 : 0.18);
+      pos += (goal - pos) * (reduce ? 1 : 0.4);
       if (Math.abs(goal - pos) < 0.5) pos = goal;
       step();
       raf = pos === goal ? 0 : requestAnimationFrame(loop);
     }
     function push(dy) {
       if (!dy) return;
-      goal += Math.max(-80, Math.min(80, dy));
+      goal += Math.max(-140, Math.min(140, dy));
       if (!raf) raf = requestAnimationFrame(loop);
       // stop before half way and it falls back; stop for a little longer and everything falls
       clearTimeout(rest); clearTimeout(idle);
