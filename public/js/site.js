@@ -742,7 +742,7 @@ try {
   function mod(n) { return ((n % N) + N) % N; }
 
   var SNAP = 380, DROP = 640;   // magnet pull for the rest of the way / fall (ms)
-  var LIFT = 900;      // scroll (px) to lift a picture all the way by hand; past half of it the magnet takes over
+  var LIFT = 1600;     // scroll (px) to lift a picture all the way by hand; past half of it the magnet takes over
   var PULL = 'cubic-bezier(.6,0,.9,.4)';   // the magnet: faster and faster until it hits the top
   var FALL = 'cubic-bezier(.5,0,.9,.3)';   // let go: a moment's hang, then gravity
 
