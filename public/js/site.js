@@ -797,6 +797,7 @@ try {
     }
     function push(dy) {
       if (!dy) return;
+      if (acc && (acc > 0) !== (dy > 0)) acc = 0;     // changed direction: start counting afresh
       acc += dy;
       while (Math.abs(acc) >= NEED) {
         var s = acc > 0 ? 1 : -1; acc -= s * NEED;
