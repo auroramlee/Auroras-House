@@ -656,7 +656,7 @@ try {
    stronger one for the clock panel. The more you scroll, the more come, in stripes that move with your scroll
    (like dragging them); let go and they carry on, landing at the far edge with a soft click. Scroll up and you
    go back through them, from the left. The panel (Contact) or the four cards (About, one after another from
-   the left, each filling from a different side) follow the page a beat behind.
+   the left, each clearly after the one before) follow the page a beat behind.
    Only pairs where the dark text and places stay easy to read on both colours. */
 try {
 (function () {
@@ -683,8 +683,6 @@ try {
   // While you scroll, the colour edges move with your scroll, like dragging them. Let go and they carry on
   // with the speed you gave them, a spring taking each one to the far edge, where it lands with a soft click.
   var FOLLOW = 26, SPRING = 46, DAMP = 11;
-  // which way a colour comes in (scrolling up reverses it): the page from the right; on About each card its own way
-  var SIDES = ['to left', 'to top', 'to right', 'to bottom'];
   function init() {
     var page, panels, start;
     if ((page = d.querySelector('.screen-contact'))) {
@@ -699,8 +697,8 @@ try {
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var at = 0, acc = 0, raf = 0, lastT = 0, lastIn = 0;
     // the page, then each panel a beat behind the one before: a base colour with sweeps on top, newest on top
-    var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, side: 0, lag: 0 };
-    var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: 0, side: i % 4, lag: LAG * (1 + i * 0.7) }; });
+    var P = { els: [page], base: start[0], sweeps: [], click: true, k: 0, o: 0, lag: 0 };
+    var L2 = panels.map(function (els, i) { return { els: els, base: start[1], sweeps: [], k: 1, o: 0, lag: 0.1 + i * 0.13 }; });   // each card clearly after the one before
     var ALL = [P].concat(L2);
     // start on a random scheme each visit (the page's own colours are one of them)
     at = Math.floor(Math.random() * N);
@@ -726,7 +724,7 @@ try {
       var layers = [];
       keep.forEach(function (s) {
         var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(2);
-        layers.unshift('linear-gradient(' + SIDES[(L.side + (s.dir > 0 ? 0 : 2)) % 4] + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
+        layers.unshift('linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + '%, transparent ' + w + '%)');
       });
       // only the face you can see changes while it sweeps (repainting a card's hidden back every frame makes
       // Chrome flash it through); the back takes the new colour once the sweep is done
@@ -777,7 +775,8 @@ try {
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
     addEventListener('touchstart', function (e) { ty = e.touches[0].clientY; }, { passive: true });
-    addEventListener('touchmove', function (e) { if (ty === null) return; var y = e.touches[0].clientY; push((ty - y) * 2); ty = y; }, { passive: true });
+    // phones: a swipe anywhere on the page does it (and the page itself doesn't scroll or bounce)
+    addEventListener('touchmove', function (e) { if (ty === null) return; if (e.cancelable) e.preventDefault(); var y = e.touches[0].clientY; push((ty - y) * 2); ty = y; }, { passive: false });
     addEventListener('touchend', function () { ty = null; }, { passive: true });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();

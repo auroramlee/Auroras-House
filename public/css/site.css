@@ -405,7 +405,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 @media (max-width: 767px) {
   .screen { height: auto; min-height: 100svh; padding-top: 96px; padding-bottom: 96px; }
   .screen-grid { grid-template-columns: 1fr; row-gap: 16px; }
-  .screen-side, .screen-lead, .screen-copy,   .screen-lead { font-size: clamp(28px, 8.5vw, 44px); }
+  .screen-side, .screen-lead { font-size: clamp(28px, 8.5vw, 44px); }
 }
 
 /* About: questions as cards that turn over on hover, focus or tap (js: faq) */
@@ -432,4 +432,30 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 @media (max-width: 767px) {
   .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; }
   .fc { --fc-w: min(62vw, calc((100svh - 260px) / 1.25)); }
+}
+
+/* Phones: About and Contact are one screen tall too, with nothing to scroll (a swipe changes the colours).
+   Top to bottom: the cards or the clock panel take the space that's left, then the paragraph, then the
+   email/CV/Instagram list in the bottom-left corner opposite the bottom title. */
+@media (max-width: 767px) {
+  html:has(.screen-about), html:has(.screen-contact),
+  html:has(.screen-about) body, html:has(.screen-contact) body { overflow: hidden; overscroll-behavior: none; height: 100%; }
+  .screen-about, .screen-contact { height: 100svh; min-height: 0; padding: 76px var(--_layout---grid-margin) 92px;
+    justify-content: flex-start; gap: 16px; touch-action: none; }
+  .screen-about .screen-copy, .screen-contact .screen-copy { font-size: clamp(14px, 4vw, 16px); line-height: 1.3; max-width: none; }
+  /* About: the four cards, two by two, as tall as the screen allows */
+  .screen-about .faq-cards { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; grid-template-rows: 1fr 1fr; }
+  .screen-about .faq-card { height: auto; min-height: 0; }
+  .screen-about .faq-face { padding: 14px; }
+  .screen-about .faq-back { font-size: 13px; }
+  .screen-about .screen-foot { flex: none; }
+  /* Contact: the clock panel takes the space, the paragraph under it */
+  .screen-contact .screen-contact-grid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 0; }
+  .screen-contact .tz-wrap { flex: 1 1 auto; min-height: 0; height: auto; }
+  .screen-contact .tz-square { height: 100%; aspect-ratio: auto; }
+  .screen-contact .contact-text { flex: none; }
+  /* the list sits in the bottom-left corner, level with the bottom title */
+  .screen-about ~ .contact-links, .screen-contact ~ .contact-links,
+  html:has(.screen-about) .contact-links, html:has(.screen-contact) .contact-links {
+    position: fixed; left: var(--_layout---grid-margin); right: auto; top: auto; bottom: 16px; padding: 0; z-index: 800; }
 }
