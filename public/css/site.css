@@ -374,7 +374,7 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   position: relative;
   width: 100%;
   height: 100%;
-  background: var(--_colours---yellow--300);
+  background: var(--_colours---red--100);
   container-type: inline-size;
 }
 /* scroll pictures (js: scrollpics): a picture layer inside the frame, under its words */
@@ -385,11 +385,8 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .am-reel.is-wide img.at-l { left: 0; right: auto; }
 .am-reel.is-wide img.at-r { left: auto; right: 0; }
 .am-reel.is-wide img.at-c { left: 0; right: 0; margin: 0 auto; }
-.tz-square, .faq-front { isolation: isolate; }
+.faq-front { isolation: isolate; }
 /* while pictures are in, the words stay readable over both the pictures and the colour behind */
-.tz-square .tz-label { z-index: 1; }
-.tz-square.is-filled .tz-label { mix-blend-mode: difference; }
-.tz-square.is-filled .tz-time, .tz-square.is-filled .tz-city { color: var(--_colours---grey--100); }
 .faq-front.is-filled { color: var(--_colours---grey--100); text-shadow: 0 0 12px rgba(0,0,0,.35); }
 .tz-label {
   position: absolute; left: 0; top: 0;
@@ -405,6 +402,8 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 .tz-square.is-ready .tz-label { opacity: 1; transition: left .8s var(--am-ease), top .8s var(--am-ease), transform .8s var(--am-ease), opacity .3s; }
 /* the same type as the name and clock in the top bar (and the same grey: you can't click them) */
 .tz-time, .tz-city { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--am-meta); }
+/* on the red panel the places are dark, like the text on the red About cards */
+.tz-square .tz-time, .tz-square .tz-city { color: var(--_colours---grey--900); }
 
 @media (max-width: 767px) {
   .contact-text, .tz-wrap { grid-column: 1 / -1; }

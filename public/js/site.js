@@ -639,6 +639,9 @@ try {
     var ms = 60000 - (Date.now() % 60000);
     setTimeout(function () { place(sq); setInterval(function () { place(sq); }, 60000); }, ms + 50);
     var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { place(sq); }, 80); });
+    // and whenever the panel itself changes size (it can settle after the page has loaded), so no place is
+    // left where the panel's edge used to be
+    if (window.ResizeObserver) { var lw = 0, lh = 0; new ResizeObserver(function () { if (sq.clientWidth === lw && sq.clientHeight === lh) return; lw = sq.clientWidth; lh = sq.clientHeight; place(sq); }).observe(sq); }
     if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { place(sq); });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
@@ -723,8 +726,8 @@ try {
   window.AMClick = click;
 })();
 } catch (e) { console.error('click.js', e); }
-/* ---- Scroll pictures (About cards, Contact clock) ----
-   About and Contact never scroll, so the wheel (or a swipe) puts pictures of the work up instead,
+/* ---- Scroll pictures (About cards) ----
+   About never scrolls, so the wheel (or a swipe) puts pictures of the work up instead,
    in the spirit of the Works cards:
    - a scroll down puts up a set: one picture in each card, offset from left to right, landing with a click;
      the push loses energy as it goes, so each picture rises a little slower and clicks a little softer
@@ -787,8 +790,7 @@ try {
 
   function init() {
     var hosts = [].slice.call(d.querySelectorAll('.faq-card .faq-front'));
-    if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
-    if (!hosts.length) return;
+    if (!hosts.length) return;                       // About only
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
     var n = frames.length, gesture = 0, moved = 0, sets = 0, last = 0, busy = 0, idle = 0, count = 0, landAt = 0;
     // Like real physics: the scroll's push runs out of energy. The first picture flies up, each one after
