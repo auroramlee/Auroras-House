@@ -722,12 +722,13 @@ try {
 })();
 } catch (e) { console.error('click.js', e); }
 /* ---- Scroll pictures (About cards, Contact clock) ----
-   About and Contact never scroll, so the wheel (or a swipe) lifts pictures of the work instead:
-   - scrolling lifts a picture up from the bottom, as far as you scroll;
-   - a short way up a magnet takes it: it carries on the rest of the way without a pause, faster and faster, and clicks into place;
-     keep scrolling and the next one starts to lift. On About they go round the cards one at a time, left to right.
-   - stop before the magnet has it and it falls back; scroll back past the bottom and the newest one falls;
-   - stop for a moment and the magnet lets go: they all fall out of the bottom, nearly together. */
+   About and Contact never scroll, so the wheel (or a swipe) puts pictures of the work up instead.
+   Simple and snappy:
+   - each bit of scroll down puts the next picture up straight away (it shoots up from the bottom and lands
+     with a click), going round the cards in turn: first, second, third, fourth, then the first again;
+     scroll more or faster and more come up, quickly one after another;
+   - each bit of scroll up drops the last one;
+   - stop for a moment and they all drop out of the bottom together. */
 try {
 (function () {
   var d = document;
@@ -741,74 +742,44 @@ try {
   var N = PICS.length, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function mod(n) { return ((n % N) + N) % N; }
 
-  var SNAP = 320, DROP = 640;
-  var CATCH = 0.2;     // how far the scroll lifts a picture before the magnet takes it the rest of the way   // magnet pull for the rest of the way / fall (ms)
-  var LIFT = 700;      // scroll (px) to lift a picture all the way by hand; past half of it the magnet takes over
-  var PULL = 'cubic-bezier(.35,.25,.9,.55)';   // carries on from the scroll's speed, then faster into the top   // the magnet: faster and faster until it hits the top
-  var FALL = 'cubic-bezier(.5,0,.9,.3)';   // let go: a moment's hang, then gravity
+  var UP = 420, DROP = 520;                    // ms
+  var RISE = 'cubic-bezier(.16,1,.3,1)';        // moves the instant you scroll, settles crisply at the top
+  var FALL = 'cubic-bezier(.55,0,.9,.4)';       // drops away
+  var NEED = 90;      // scroll (px) per picture: about one wheel click
+  var GAP = 90;       // when several are due, they come up this far apart (ms)
 
   // Pictures keep their own shape: full width of the frame, their own height (up to the frame's),
-  // sitting on the bottom edge, so they stack in uneven bands.
+  // on the bottom edge, so they stack in uneven bands. In a wide frame (Contact's clock) they keep
+  // their shape at up to the frame's height instead, placed left, right or in the middle.
   function Frame(host, shift) {
     var reel = d.createElement('div'); reel.className = 'am-reel'; reel.setAttribute('aria-hidden', 'true');
     host.insertBefore(reel, host.firstChild);
-    var stack = [], next = 0, z = 1, cur = null;
-    // In a wide frame (Contact's clock) a picture at full width would be taller than the frame, so there
-    // pictures keep their shape at up to the frame's height instead, placed left, right or in the middle.
+    var stack = [], next = 0, z = 1;
     var wide = host.offsetWidth > host.offsetHeight * 1.3;
     reel.classList.toggle('is-wide', wide);
     new Image().src = PICS[mod(shift)];
-    function filled() { host.classList.toggle('is-filled', stack.length > 0 || !!cur); }
-    function at(f) { return 'translateY(' + ((1 - f) * 101).toFixed(2) + '%)'; }
+    function filled() { host.classList.toggle('is-filled', stack.length > 0); }
     function fall(el, delay) {
       var from = getComputedStyle(el).transform;
-      el.getAnimations().forEach(function (a) { a.onfinish = null; a.cancel(); });
+      el.getAnimations().forEach(function (a) { a.cancel(); });
       el.style.transform = 'translateY(101%)';
       var a = el.animate([{ transform: from === 'none' ? 'translateY(0)' : from }, { transform: 'translateY(101%)' }],
-        { duration: reduce ? 1 : DROP, delay: reduce ? 0 : (delay || 0), easing: FALL, fill: 'backwards' });   // hold still while it waits its turn
+        { duration: reduce ? 1 : DROP, delay: reduce ? 0 : (delay || 0), easing: FALL, fill: 'backwards' });
       a.onfinish = function () { el.remove(); };
     }
-    var F = {
-      // the picture being lifted by the scroll: f 0..1 of the way up
-      lift: function (f) {
-        if (!cur) {
-          if (f <= 0) return;
-          var el = new Image(); el.src = PICS[mod(next + shift)]; el.alt = ''; el.decoding = 'async';
-          el.style.zIndex = z++; if (wide) el.className = ['at-l', 'at-r', 'at-c'][next % 3];
-          reel.appendChild(el); new Image().src = PICS[mod(next + 1 + shift)];
-          next++; cur = el; filled();
-        }
-        cur.style.transform = at(Math.max(0, f));
-      },
-      // past half way: the magnet pulls it the rest of the way and it clicks into place
-      snap: function () {
-        if (!cur) return;
-        var el = cur, from = el.style.transform; cur = null;
-        stack.push(el);
-        el.style.transform = 'none';
-        var a = el.animate([{ transform: from }, { transform: 'translateY(0)' }], { duration: reduce ? 1 : SNAP, easing: PULL });
-        a.onfinish = function () { if (window.AMClick) AMClick(); };
+    return {
+      up: function () {
+        var el = new Image(); el.src = PICS[mod(next + shift)]; el.alt = ''; el.decoding = 'async';
+        el.style.zIndex = z++; if (wide) el.className = ['at-l', 'at-r', 'at-c'][next % 3];
+        reel.appendChild(el); new Image().src = PICS[mod(next + 1 + shift)];
+        next++; stack.push(el); filled();
+        el.animate([{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], { duration: reduce ? 1 : UP, easing: RISE });
+        setTimeout(function () { if (window.AMClick) AMClick(); }, reduce ? 0 : UP * 0.35);   // click as it lands
         while (stack.length > 9) stack.shift().remove();   // the oldest are long covered
       },
-      // not past half way when you stop: it falls back
-      release: function () { if (cur) { fall(cur); cur = null; next--; filled(); } },
-      lifting: function () { return !!cur; },
-      // scrolling up past the bottom: the newest one up falls
-      undeal: function () { if (stack.length) { fall(stack.pop()); next--; filled(); } },
-      // stopped: everything falls, nearly together (one hidden behind the one in front goes with it)
-      sweep: function (delay) {
-        F.release();
-        var order = stack.slice().reverse(), leaders = [];
-        order.forEach(function (el) {
-          var h = el.offsetHeight, w = el.offsetWidth, l = el.offsetLeft, lead = null;
-          for (var i = 0; i < leaders.length; i++) { var L = leaders[i]; if (L.h >= h - 1 && L.l <= l + 1 && L.l + L.w >= l + w - 1) { lead = L; break; } }
-          if (!lead) { lead = { h: h, w: w, l: l, t: delay + leaders.length * 45 + Math.random() * 30 }; leaders.push(lead); }
-          fall(el, lead.t);
-        });
-        stack = []; filled();
-      }
+      down: function () { if (!stack.length) return false; fall(stack.pop()); next--; filled(); return true; },
+      clear: function (delay) { stack.forEach(function (el) { fall(el, delay); }); stack = []; filled(); }
     };
-    return F;
   }
 
   function init() {
@@ -816,36 +787,29 @@ try {
     if (!hosts.length) { var sq = d.querySelector('[data-tz-square]'); if (sq) hosts = [sq]; }
     if (!hosts.length) return;
     var frames = hosts.map(function (h, i) { return Frame(h, i * 3); });
-    // One picture at a time, going round the cards: first card, second, third, fourth, then the first again.
-    var n = frames.length, active = 0, goal = 0, pos = 0, raf = 0, rest = 0, idle = 0, base = 0;
-    function step() {
-      var fr = frames[active], f = (pos - base) / LIFT;
-      if (f >= CATCH) { fr.lift(f); fr.snap(); base = pos; active = (active + 1) % n; }      // the magnet takes it; on to the next card
-      else if (f < -0.25) {                                                              // scrolled back past the bottom:
-        fr.release(); active = (active - 1 + n) % n; frames[active].undeal(); base = pos;  // the last one up falls
-      }
-      else fr.lift(f);
-    }
-    function loop() {
-      pos += (goal - pos) * (reduce ? 1 : 0.4);
-      if (Math.abs(goal - pos) < 0.5) pos = goal;
-      step();
-      raf = pos === goal ? 0 : requestAnimationFrame(loop);
+    var n = frames.length, turn = 0, acc = 0, queue = 0, pumping = 0, idle = 0;
+    function pump() {
+      if (!queue) { pumping = 0; return; }
+      pumping = 1;
+      if (queue > 0) { queue--; frames[turn].up(); turn = (turn + 1) % n; }
+      else { queue++; var back = (turn - 1 + n) % n; if (frames[back].down()) turn = back; }
+      setTimeout(pump, GAP);
     }
     function push(dy) {
       if (!dy) return;
-      goal += Math.max(-140, Math.min(140, dy));
-      if (!raf) raf = requestAnimationFrame(loop);
-      // stop before half way and it falls back; stop for a little longer and everything falls
-      clearTimeout(rest); clearTimeout(idle);
-      rest = setTimeout(function () {
-        // decide from where the scroll ended, but move the picture on from where it is now (no jump)
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
-        var fr = frames[active];
-        if (fr.lifting()) { if ((goal - base) / LIFT >= CATCH) { fr.snap(); active = (active + 1) % n; } else fr.release(); }
-        pos = goal; base = pos;
-      }, 260);
-      idle = setTimeout(function () { frames.forEach(function (fr, i) { fr.sweep(i * 40); }); active = 0; }, 1300);
+      acc += dy;
+      while (Math.abs(acc) >= NEED) {
+        var s = acc > 0 ? 1 : -1; acc -= s * NEED;
+        if (queue && (queue > 0) !== (s > 0)) queue = 0;   // changed direction: forget what was waiting
+        queue = Math.max(-4, Math.min(4, queue + s));
+      }
+      if (queue && !pumping) pump();
+      clearTimeout(idle);
+      idle = setTimeout(function () {                       // stopped: they all drop out together
+        queue = 0; acc = 0;
+        frames.forEach(function (fr, i) { fr.clear(i * 30); });
+        turn = 0;
+      }, 1200);
     }
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
     var ty = null;
