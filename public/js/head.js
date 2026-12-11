@@ -9,8 +9,8 @@ try {
 /* ---- Motion system: one easing curve, tweens, FLIP, page-to-page morphs ---- */
 try {
 /* Aurora's House motion system.
-   One curve for every movement: outgoing velocity 99%, incoming 66% (After Effects influence),
-   i.e. cubic-bezier(.99, 0, .34, 1). Exposes window.AM for the other scripts:
+   One curve for every movement: outgoing velocity 66%, incoming 99% (After Effects influence),
+   i.e. cubic-bezier(.66, 0, .01, 1). Exposes window.AM for the other scripts:
      AM.ease(t)              eased progress 0..1
      AM.tween(ms, fn, done)  rAF tween using the curve
      AM.scrollTo(y, ms)      eased window scroll
@@ -19,7 +19,7 @@ try {
    them: the card you click grows into the project's hero image, and back again. */
 (function () {
   var D = document.documentElement;
-  var X1 = .99, Y1 = 0, X2 = .34, Y2 = 1;
+  var X1 = .66, Y1 = 0, X2 = .01, Y2 = 1;
   function bz(a, b, t) { var u = 1 - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; }
   function ease(t) {
     if (t <= 0) return 0; if (t >= 1) return 1;
@@ -27,7 +27,7 @@ try {
     for (var i = 0; i < 24; i++) { u = (lo + hi) / 2; if (bz(X1, X2, u) < t) lo = u; else hi = u; }
     return bz(Y1, Y2, u);
   }
-  var CSS = 'cubic-bezier(.99,0,.34,1)';
+  var CSS = 'cubic-bezier(.66, 0, .01, 1)';
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function tween(ms, fn, done) {
@@ -69,7 +69,7 @@ try {
       el.animate([
         { transformOrigin: '0 0', transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')' },
         { transformOrigin: '0 0', transform: 'none' }
-      ], { duration: ms || 700, easing: CSS });
+      ], { duration: ms || 500, easing: CSS });
     });
   }
 

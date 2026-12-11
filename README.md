@@ -18,7 +18,7 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 - `css/site.css` everything added since: motion and flips, top bar, corner menu, carousel, About/Contact.
 - `js/head.js` runs before the page draws: loader set-up and the motion system (`window.AM`).
 - `js/site.js` site behaviour, one commented block per feature; the contents are listed at the top.
-- `js/panels.js` Works/About/Contact as panels: the menus, back button and hold-and-swipe change panel.
+- `js/panels.js` Works/About/Contact as panels: the menus, back button and swiping up or down change panel (sideways belongs to the page: the Works pictures, the About/Contact colours).
 - `js/carousel.js` the Works carousel.
 - `tools/pages.py` keeps `about.html` and `contact.html` in step with `index.html`.
 - `archive/` (not published) Webflow's old runtime, jQuery and the web-font loader, no longer used.

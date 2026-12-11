@@ -2,9 +2,9 @@
    Colours always come from the colour variables. Sections:
    1. Motion   2. Top bar   3. Corner menu   4. Works carousel (home)   5. Contact + working hours */
 
-/* 1. Motion: one curve everywhere (outgoing velocity 99%, incoming 66%) ------------------------ */
+/* 1. Motion: one curve everywhere (outgoing velocity 66%, incoming 99%) ------------------------ */
 :root {
-  --am-ease: cubic-bezier(.99, 0, .34, 1);
+  --am-ease: cubic-bezier(.66, 0, .01, 1);
   --_layout---grid-margin: 12px;   /* tight margins: everything sits close to the screen edge */
   --hero-x: 0px;   /* project main image: full screen (side margin) */
   --hero-y: 0px;   /* (top/bottom margin) */
@@ -24,7 +24,7 @@
 ::view-transition-group(*),
 ::view-transition-old(*),
 ::view-transition-new(*) {
-  animation-duration: .9s;
+  animation-duration: .65s;
   animation-timing-function: var(--am-ease);
 }
 ::view-transition-group(am-hero) { animation-duration: 1.1s; }
@@ -47,8 +47,8 @@
 /* Changing page from the corner menu: the page swipes up and away and the new one swipes in from
    below,
 while the corner titles and the top bar stay put (js: motion, nav) */
-html.am-swipe::view-transition-old(root) { animation: amSwipeOut .9s var(--am-ease) both; }
-html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-ease) both; }
+html.am-swipe::view-transition-old(root) { animation: amSwipeOut .65s var(--am-ease) both; }
+html.am-swipe::view-transition-new(root) { animation: amSwipeIn .65s var(--am-ease) both; }
 /* ...while,
 on the new page,
 the corner menu finishes turning like a vertical carousel (js: nav):
@@ -82,10 +82,6 @@ so they float still while
 .contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }  /* same spot on About and Contact,
 as in the Figma */
 @keyframes amSwipeOut { to { transform: translateY(-100%); } }
-/* hold and swipe (js: panels): held,
-the page gives a little to show it's been picked up */
-main { transition: scale .25s var(--am-ease); }
-html.am-held:not(.am-panels-moving) main { scale: .985; }   /* (and back to full size once you drag) */
 @media (hover: none) { html.page-panels { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }}
 @keyframes amSwipeIn { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -442,7 +438,7 @@ the place on the inside (js: tzsquare) */
   transform-origin: 0 0;
   opacity: 0;
 }
-.tz-square.is-ready .tz-label { opacity: 1; transition: left .8s var(--am-ease), top .8s var(--am-ease), transform .8s var(--am-ease), opacity .3s; }
+.tz-square.is-ready .tz-label { opacity: 1; transition: left .55s var(--am-ease), top .55s var(--am-ease), transform .55s var(--am-ease), opacity .3s; }
 /* the same type as the name and clock in the top bar (and the same grey: you can't click them) */
 .tz-time,
 .tz-city { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--am-meta); }
@@ -464,7 +460,9 @@ split into four */
   margin: clamp(0px, 6vh, 96px) 0 0 calc((100% - 5 * var(--_layout---grid-gutter)) / 6 + var(--_layout---grid-gutter));
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--_layout---grid-gutter); }
 .faq-card { perspective: 1600px; outline: none; }
-.faq-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .9s var(--am-ease); }
+.faq-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .6s var(--am-ease); }
+/* the turn is a spring: it starts at once and settles with a slight give (browsers without linear() keep the curve) */
+.faq-card .faq-inner { transition: transform .75s linear(0, 0.045, 0.153, 0.292, 0.438, 0.576, 0.698, 0.8, 0.88, 0.941, 0.983, 1.012, 1.028, 1.036, 1.038, 1.036, 1.032, 1.027, 1.021, 1.016, 1.011, 1.007, 1.004, 1.002, 1.001, 0.999, 1) !important; }
 /* (pointing turns a card only where there's a real pointer: on a phone, touching or swiping across a card
    counts as hovering it, so there only a tap turns it) */
 .faq-card:is(:focus-visible, .is-flipped) .faq-inner { transform: rotateY(180deg); }

@@ -132,37 +132,39 @@
     }
   }
 
+  // the pictures follow `offset` exactly (your finger, or a spring); only the mouse wheel, which comes in
+  // steps, is smoothed a little
+  var smooth = false;
   function tick() {
     var diff = offset - pos;
     if (reduce || Math.abs(diff) < 0.0015) { pos = offset; raf = 0; layout(); return; }
-    pos += diff * 0.18;
+    pos = smooth ? pos + diff * 0.3 : offset;
     layout();
     raf = requestAnimationFrame(tick);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
-  function turnTo(t) {
+  // Every movement that isn't your finger is a spring: it starts at once, and if it's interrupted (another
+  // click, a key, a swipe) the next movement carries on from the speed it had, rather than starting again.
+  var sv = 0, goal = 0;                            // the cards' speed while a spring moves them (cards per second), and where to
+  function springTo(target, v, K) {
     if (offTween) offTween.stop = true;
-    var from = offset, d = t - from;
-    if (!AM || reduce || Math.abs(d) < 0.001) { offset = t; kick(); return; }
-    offTween = AM.tween(Math.min(1100, 600 + Math.abs(d) * 120), function (e) { offset = from + d * e; kick(); });
-  }
-  function turnBy(k) { turnTo(Math.round(offset) + k); }
-  // Letting go of a swipe: the cards carry on at the speed of your finger and slow down to the card they
-  // would naturally stop on (a quick flick goes further and faster; a slow drag just settles). A spring,
-  // so it never starts slower than your finger was going.
-  function fling(v) {                              // v: cards per second
-    if (offTween) offTween.stop = true;
-    if (reduce) { offset = Math.round(offset + v * 0.3); kick(); return; }
-    var target = Math.round(offset + v * 0.3), K = 70, C = 2 * Math.sqrt(K) * 1.05, last = 0;
-    var me = offTween = { stop: false };
+    smooth = false;
+    if (reduce) { offset = target; kick(); return; }
+    var C = 2 * Math.sqrt(K) * 1.05, last = 0, me = offTween = { stop: false };
+    sv = v; goal = target;
     (function frame(now) {
       if (me.stop) return;
       var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
-      v += (K * (target - offset) - C * v) * dt; offset += v * dt;
-      if (Math.abs(target - offset) < 0.0015 && Math.abs(v) < 0.02) { offset = target; kick(); if (offTween === me) offTween = null; return; }
+      for (var n = 3, h = dt / n; n--;) { sv += (K * (target - offset) - C * sv) * h; offset += sv * h; }
+      if (Math.abs(target - offset) < 0.0015 && Math.abs(sv) < 0.02) { offset = target; sv = 0; kick(); if (offTween === me) offTween = null; return; }
       kick(); requestAnimationFrame(frame);
     })(performance.now());
   }
+  function turnTo(t) { springTo(t, offTween && !offTween.stop ? sv : 0, 150); }
+  function turnBy(k) { turnTo((offTween && !offTween.stop ? goal : Math.round(offset)) + k); }
+  // Letting go of a swipe: the cards carry on at the speed of your finger and slow down to the card they
+  // would naturally stop on (a quick flick goes further and faster; a slow drag just settles).
+  function fling(v) { springTo(Math.round(offset + v * 0.3), v, 90); }   // v: cards per second
 
   /* ---- Case studies / Archive ---- */
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
@@ -278,6 +280,7 @@
     var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (e.deltaMode === 1) d *= 32; else if (e.deltaMode === 2) d *= innerHeight;
     if (offTween) offTween.stop = true;
+    smooth = true;
     offset += Math.max(-0.6, Math.min(0.6, d / 160));
     kick();
     clearTimeout(wheelTimer);
@@ -291,14 +294,16 @@
     if (e.button !== 0 || !showing()) return;
     if (!stage.contains(e.target) && e.target.closest && e.target.closest('a, button, .title-row, .fc-toggle, .top-bar')) return;
     down = true; dragged = false; axis = ''; sx = lx = e.clientX; sy = ly = e.clientY; lt = performance.now(); vel = 0; startOff = offset;
-    if (offTween) offTween.stop = true;
+    if (offTween) offTween.stop = true;             // (caught while moving: it stops under your finger)
+    smooth = false;
   });
   addEventListener('pointermove', function (e) {
     if (!down) return;
     var mx = e.clientX - sx, my = e.clientY - sy;
     if (!dragged) {
       if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
-      dragged = true; axis = Math.abs(mx) >= Math.abs(my) ? 'x' : 'y'; root.classList.add('is-dragging');
+      if (Math.abs(my) > Math.abs(mx)) { down = false; return; }   // up and down changes page (js/panels.js)
+      dragged = true; axis = 'x'; root.classList.add('is-dragging');
     }
     var now = performance.now();
     vel = (axis === 'x' ? e.clientX - lx : e.clientY - ly) / Math.max(now - lt, 1); lx = e.clientX; ly = e.clientY; lt = now;
@@ -309,6 +314,7 @@
     if (!down) return;
     down = false;
     if (dragged) { root.classList.remove('is-dragging'); fling(-vel * 1000 / (W * (SIDE + GAP))); }
+    else if (Math.abs(offset - Math.round(offset)) > 0.001) turnTo(Math.round(offset));   // caught and let go: settle
   }
   addEventListener('pointerup', up);
   addEventListener('pointercancel', up);

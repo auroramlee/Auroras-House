@@ -16,8 +16,9 @@
      Corner menu ............. the corner titles' menus, the turn and roll of their lists
      Flips ................... letters flipping (AMFlip), the peek hover
      Contact clock ........... the places round the clock panel
-     About and Contact colours  scrolling / swiping changes the colours
+     About and Contact colours  scrolling / swiping sideways changes the colours
      About cards ............. the question cards
+     Pressing ................ everything you can tap sinks as you press it
      Sound ................... the click (AMClick)
    Works/About/Contact changing panel: js/panels.js. The Works carousel: js/carousel.js. */
 
@@ -412,7 +413,7 @@ try {
     return { w: w, anim: anim, chosen: words[s], row: row };
   }
 
-  // The same turn, driven by hand (hold and swipe): set(p) puts it p of the way through (0..1); done()
+  // The same turn, driven by hand (swiping up or down): set(p) puts it p of the way through (0..1); done()
   // takes the reels away again.
   function roll(s, dir) {
     var reels = [];
@@ -427,11 +428,11 @@ try {
   }
 
   // Arriving from the menu on a project page: the reel turns to the page you picked, in step with the page
-  // swipe (it starts when the swipe starts, lasts as long, 0.9s, and uses the same easing).
+  // swipe (it starts when the swipe starts, lasts as long, 0.65s, and uses the same easing).
   function turn() {
     var data; try { data = JSON.parse(sessionStorage.getItem('am-turn') || 'null'); sessionStorage.removeItem('am-turn'); } catch (_) {}
     if (!data || !data.stack || data.s < 1 || reduce) return;
-    var s = data.s, ease = window.AM ? AM.css : 'ease', D = 900;
+    var s = data.s, ease = window.AM ? AM.css : 'ease', D = 650;
     var anims = [], later = [], started = false;
     function after(ms, fn) { if (started) setTimeout(fn, ms); else later.push([ms, fn]); }
     function start() {
@@ -633,7 +634,7 @@ try {
   }
   function slide(el, from, to, done) {
     (el._pk || []).forEach(function (a) { a.cancel(); });
-    var opts = { duration: reduce ? 1 : 480, easing: window.AM ? AM.css : 'ease', fill: 'forwards' };
+    var opts = { duration: reduce ? 1 : 320, easing: window.AM ? AM.css : 'ease', fill: 'forwards' };
     el._pkFrom = from; el._pkTo = to; el._pkAt = to;
     el._pk = layers(el).map(function (l) { return l.animate([{ backgroundPosition: pos(el, l, from) }, { backgroundPosition: pos(el, l, to) }], opts); });
     if (done) el._pk[0].onfinish = done;
@@ -773,7 +774,7 @@ try {
 } catch (e) { console.error('tzsquare.js', e); }
 
 /* ---- About and Contact: scrolling changes the colours ----
-   These pages never scroll, so scrolling (or swiping) sweeps in new colour pairs from Sanzo Wada's
+   These pages never scroll, so scrolling (or swiping sideways on a phone) sweeps in new colour pairs from Sanzo Wada's
    "A Dictionary of Colour Combinations": the lighter colour for the page, the stronger one for the
    Contact clock panel or the four About cards, which follow the page a beat behind, left to right.
    - The colour edges move with your scroll, like dragging them; let go and they carry on with the speed
@@ -940,23 +941,27 @@ try {
 
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
 
-    // Phones: a swipe anywhere, up or sideways, drags the colours (about a quarter of the screen ≈ one colour across);
-    // the page itself doesn't scroll. Letting go works like Works: the colour carries on at your finger's
-    // speed, and where it would naturally stop decides what happens.
-    var fx = null, fy = null, ft = 0, fv = 0;
-    function span() { return Math.max(190, innerHeight * 0.27); }
-    d.addEventListener('touchstart', function (e) { if (!showing()) return; var p = e.touches[0]; fx = p.clientX; fy = p.clientY; ft = performance.now(); fv = 0; }, { passive: true, capture: true });
+    // Phones: a swipe sideways anywhere drags the colours (about half the screen's width ≈ one colour across);
+    // up and down changes page (js/panels.js). Letting go works like Works: the colour carries on at your
+    // finger's speed, and where it would naturally stop decides what happens.
+    var fx = null, fy = null, ft = 0, fv = 0, fa = '';
+    function span() { return Math.max(160, innerWidth * 0.45); }
+    d.addEventListener('touchstart', function (e) { if (!showing()) return; var p = e.touches[0]; fx = p.clientX; fy = p.clientY; ft = performance.now(); fv = 0; fa = ''; }, { passive: true, capture: true });
     d.addEventListener('touchmove', function (e) {
       if (fy === null) return;
-      if (e.cancelable) e.preventDefault();
       var p = e.touches[0], dx = fx - p.clientX, dy = fy - p.clientY, now = performance.now();
-      var dd = Math.abs(dy) >= Math.abs(dx) ? dy : dx;          // up or left = forwards
-      fv = dd / Math.max(8, now - ft);                         // px per ms
+      if (!fa) {                                               // which way: decided once, after a few pixels
+        if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+        if (Math.abs(dy) > Math.abs(dx)) { fx = fy = null; return; }
+        fa = 'x'; fx = p.clientX; ft = now; return;            // (start from here, so nothing jumps)
+      }
+      if (e.cancelable) e.preventDefault();
+      fv = dx / Math.max(8, now - ft);                         // px per ms; left = forwards
       fx = p.clientX; fy = p.clientY; ft = now;
-      push(dd * SPAN / span(), true);
+      push(dx * SPAN / span(), true);
     }, { passive: false, capture: true });
     d.addEventListener('touchend', function () {
-      if (fy === null) return;
+      if (fy === null || !fa) { fx = fy = null; return; }
       fx = fy = null; lastIn = 0;
       var sp = performance.now() - ft > 120 ? 0 : fv * 1000 / span();   // screens per second (0 if it had stopped)
       var lead = null;
@@ -1010,6 +1015,41 @@ try {
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
 } catch (e) { console.error('faq.js', e); }
+
+/* ---- Pressing: everything you can tap answers the moment your finger (or the mouse button) goes down ----
+   It sinks a little (text links, which can't shrink, dim instead) and comes back as you let go. Moving
+   off it (a swipe that started on it) lets it go too. */
+try {
+(function () {
+  var SEL = 'a[href], button, [role=tab], .faq-card, .fc-slide';
+  var on = null, x0 = 0, y0 = 0, a = null;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) return;
+  function press(e) {
+    if (e.button) return;
+    var el = e.target.closest && e.target.closest(SEL);
+    if (!el || el.closest('.cursor-wrapper')) return;
+    release();
+    var inline = getComputedStyle(el).display === 'inline', big = el.offsetWidth > 240;
+    on = el; x0 = e.clientX; y0 = e.clientY;
+    a = el.animate(inline ? [{ opacity: 1 }, { opacity: 0.45 }] : [{ scale: '1' }, { scale: big ? '0.985' : '0.95' }],
+      { duration: 90, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
+    a.am = inline;
+  }
+  function release() {
+    if (!on) return;
+    var el = on, prev = a; on = null; a = null;
+    var from = prev.effect.getKeyframes()[1];
+    var back = el.animate(prev.am ? [{ opacity: from.opacity }, { opacity: 1 }] : [{ scale: from.scale }, { scale: '1' }],
+      { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+    prev.cancel();
+    back.onfinish = function () { back.cancel(); };
+  }
+  addEventListener('pointerdown', press, { capture: true, passive: true });
+  addEventListener('pointermove', function (e) { if (on && Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 8) release(); }, { capture: true, passive: true });
+  ['pointerup', 'pointercancel', 'blur'].forEach(function (t) { addEventListener(t, release, { capture: true, passive: true }); });
+  addEventListener('touchmove', function (e) { var p = e.touches[0]; if (on && p && Math.abs(p.clientX - x0) + Math.abs(p.clientY - y0) > 8) release(); }, { capture: true, passive: true });
+})();
+} catch (e) { console.error('press.js', e); }
 
 /* ---- Sound: a short mechanical click made in the browser (no audio file), shared as window.AMClick(vol, pitch)
    (Works: a card locking into the centre; About/Contact: a colour landing). Browsers keep sound off until

@@ -6,9 +6,10 @@
    put; the menu rolls to the new page's order in step. The address and the browser's back button follow.
 
    Ways to change page:
-   - pick a page in a corner menu (the panels slide in 0.9s, with the site easing);
-   - hold anywhere until you feel a tap, then move your thumb: up turns on to the next page, down back, a
-     page for every short movement, round and round like a dial; let go and it settles on the nearest;
+   - pick a page in a corner menu (the panels slide in 0.65s, with the site easing);
+   - swipe (or drag with the mouse) up or down anywhere: the pages follow your finger exactly, round and
+     round (Works, About, Contact, Works...); let go and they carry on at your speed and settle on a page.
+     Catch them while they're moving and they stop under your finger. Sideways stays with the page itself;
    - the browser's back and forward buttons.
 
    Uses: AMNav.roll / set / here (js/site.js: nav), AM.ease (js/head.js). */
@@ -21,7 +22,7 @@
   [].forEach.call(d.querySelectorAll('.panel'), function (p) { panels[p.dataset.panel] = p; });
   var links = d.querySelector('.contact-links');
   var current = H.dataset.panel in panels ? H.dataset.panel : 'works';
-  var D = 900, HOLD = 380;
+  var D = 650;
   var ease = function (t) { return window.AM ? AM.ease(t) : t; };
   var moving = null;                                          // the change in progress, if any
 
@@ -84,28 +85,7 @@
     };
   }
 
-  // animate a change from where it is (p0) to arrived (1) or back (0)
-  function run(c, p0, p1, ms, done) {
-    var t0 = performance.now();
-    (function f(now) {
-      // (from rest: the site easing; carrying on from a drag: slowing down from the finger's speed)
-      var k = Math.min(1, (now - t0) / ms), e = p0 === 0 && p1 === 1 ? ease(k) : 1 - Math.pow(1 - k, 3);
-      c.set(p0 + (p1 - p0) * e);
-      if (k < 1) requestAnimationFrame(f); else { c.end(p1 === 1); moving = null; if (done) done(); }
-    })(t0);
-  }
-
-  // change page: by path (from the menus, or the back button)
-  function go(path, s, push) {
-    var to = byPath(path);
-    if (!to || to === current || moving) return;
-    s = s || steps(to);
-    var dir = s <= ORDER.length / 2 ? 1 : -1;                 // forwards comes up from below; back, down
-    moving = Change(to, dir, s);
-    if (push !== false) history.pushState({ panel: to }, '', panels[to].dataset.path);
-    d.title = panels[to].dataset.title;
-    run(moving, 0, 1, D);
-  }
+  var go;                                                     // change page by path (below)
 
   // ---- the back and forward buttons ----
   history.replaceState({ panel: current }, '');
@@ -114,11 +94,11 @@
     if (to && to !== current) go(panels[to].dataset.path, steps(to), false);
   });
 
-  // ---- hold and swipe ----
+  // ---- swiping up and down ----
   // a tap you can feel: vibrate where phones allow it; on iPhone, flicking a hidden switch gives one
   var sw = null;
   function haptic() {
-    if (navigator.vibrate) { navigator.vibrate(10); return; }
+    if (navigator.vibrate) { navigator.vibrate(8); return; }
     try {
       if (!sw) {
         sw = d.createElement('label'); sw.setAttribute('aria-hidden', 'true');
@@ -128,74 +108,122 @@
       sw.click();
     } catch (_) {}
   }
-  // While held, the thumb turns the pages like a dial: every STEP px is a whole page, and you can keep going
-  // round all three. The pages follow your thumb (smoothed a touch); each page you pass gives a tap.
-  // Let go and it settles on the nearest page (a flick carries it on to the next).
-  var STEP = 90;
-  var timer = 0, held = false, id = null, x0 = 0, y0 = 0, ly = 0, lt = 0, v = 0, blockUntil = 0;
-  var X = 0, shown = 0, seg = null, base = 0, raf = 0, start = '';
+
+  // The pages are one loop you move through with your thumb. X is where you are, in pages from where the
+  // movement began (1 = the next page fully showing, 1.5 = half way to the one after). Dragging moves X
+  // exactly with your finger (a screen's height is a page); let go and a spring carries on at your speed
+  // and settles on a page; touch again while it's moving and you catch it where it is.
+  var X = 0, start = current, seg = null, base = 0, anim = null, blockUntil = 0;
   function at(k) { return ORDER[((ORDER.indexOf(start) + k) % ORDER.length + ORDER.length) % ORDER.length]; }
-  // show position x (in pages from where you started: 1.5 = half way from the next page to the one after)
   function render(x) {
     var b = Math.floor(x), f = x - b;
     if (!seg || b !== base) {
-      if (seg) { seg.end(false); haptic(); }
+      if (seg) { seg.end(false); haptic(); }                  // a page passed: a tap
       base = b;
       var page = at(b);
       if (page !== current) { if (window.AMNav) AMNav.set(panels[page].dataset.path); show(page); }
-      seg = Change(at(b + 1), 1, 1);                       // from this page towards the next one
+      seg = Change(at(b + 1), 1, 1);                           // from this page towards the next one
     }
     seg.set(f);
+    var vis = f > 0.5 ? at(b + 1) : at(b);                     // the browser's bars take the colour of what you mostly see
+    if (vis !== painted) paintPage(vis);
   }
-  function loop() {
-    shown += (X - shown) * 0.35;
-    if (Math.abs(X - shown) < 0.001) shown = X;
-    render(shown);
-    raf = shown === X ? 0 : requestAnimationFrame(loop);
+  var painted = '';
+  var paint0 = paintPage; paintPage = function (name) { painted = name; paint0(name); };
+
+  function stop() { if (anim) { anim.stop = true; anim = null; } }
+  // land on page X (a whole number): tidy up and update the address
+  function land() {
+    if (seg) { seg.end(false); seg = null; }
+    var page = at(Math.round(X));
+    if (page !== current) { if (window.AMNav) AMNav.set(panels[page].dataset.path); show(page); }
+    if (page !== start) {
+      if (!(history.state && history.state.panel === page)) history.pushState({ panel: page }, '', panels[page].dataset.path);
+      d.title = panels[page].dataset.title;
+    }
+    start = page; X = 0; base = 0; moving = null;
   }
+  // a spring from where X is to target, starting at speed v (pages per second): never slower than your
+  // finger was going, no bounce past the page
+  function springTo(target, v) {
+    stop();
+    var me = anim = { stop: false }, K = 210, C = 2 * Math.sqrt(K), last = 0;
+    moving = me;
+    (function f(now) {
+      if (me.stop) return;
+      var dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
+      for (var n = 4, h = dt / n; n--;) { v += (K * (target - X) - C * v) * h; X += v * h; }
+      if ((target - X) * (target - X + v * 0.001) < 0 && Math.abs(v) > 0) { X = target; v = 0; }   // (never overshoot)
+      if (Math.abs(target - X) < 0.0008 && Math.abs(v) < 0.05) { X = target; render(X); anim = null; land(); return; }
+      render(X); requestAnimationFrame(f);
+    })(performance.now());
+  }
+  // a page picked from the menus (or the back button): the same movement, with the site curve
+  function tweenTo(target, ms) {
+    stop();
+    var me = anim = { stop: false }, from = X, t0 = performance.now();
+    moving = me;
+    (function f(now) {
+      if (me.stop) return;
+      var k = Math.min(1, (now - t0) / ms);
+      X = from + (target - from) * ease(k); render(X);
+      if (k < 1) requestAnimationFrame(f); else { anim = null; land(); }
+    })(t0);
+  }
+  go = function (path, s, push) {
+    var to = byPath(path);
+    if (!to) return;
+    if (!anim) { start = current; X = 0; base = 0; seg = null; }
+    var here = at(Math.round(X));                              // (where it's heading, if it's already moving)
+    s = (ORDER.indexOf(to) - ORDER.indexOf(here) + ORDER.length) % ORDER.length;
+    if (!s && !anim) return;
+    var t = Math.round(X) + (s <= ORDER.length / 2 ? s : s - ORDER.length);   // forwards from below; back from above
+    if (push === false) history.replaceState({ panel: to }, '', panels[to].dataset.path);
+    else history.pushState({ panel: to }, '', panels[to].dataset.path);
+    d.title = panels[to].dataset.title;
+    tweenTo(t, D);
+  };
+
+  // the finger: up and down moves the pages; sideways belongs to the page (the Works pictures, the colours)
+  var id = null, axis = '', x0 = 0, y0 = 0, X0 = 0, samples = [];
   function pos(e) { var p = e.touches ? e.touches[0] : e; return p && [p.clientX, p.clientY]; }
   function down(e) {
-    if (e.button || moving) return;
+    if (e.button) return;
     var p = pos(e); if (!p) return;
-    x0 = p[0]; y0 = ly = p[1]; v = 0; lt = performance.now(); held = false; id = e.touches ? 'touch' : 'mouse';
-    clearTimeout(timer);
-    timer = setTimeout(function () {                         // held still long enough: picked up
-      held = true; H.classList.add('am-held'); haptic();
-      start = current; X = shown = 0; base = 0; seg = null;
-    }, HOLD);
+    id = e.touches ? 'touch' : 'mouse'; axis = ''; x0 = p[0]; y0 = p[1];
+    if (anim) { stop(); axis = 'y'; X0 = X; moving = true; }  // caught while moving: it's yours at once
+    samples = [[performance.now(), p[1]]];
   }
   function move(e) {
-    if (!id) return;
+    // (these pages never scroll: keep the browser from starting a scroll of its own before we know which way)
+    if (e.touches && e.touches.length === 1 && e.cancelable) e.preventDefault();
+    if (!id || (id === 'touch') !== !!e.touches) return;
     var p = pos(e); if (!p) return;
-    if (!held) { if (Math.abs(p[0] - x0) + Math.abs(p[1] - y0) > 8) { clearTimeout(timer); id = null; } return; }   // a normal swipe: the page's
-    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();                                              // ours now
+    if (!axis) {
+      var dx = Math.abs(p[0] - x0), dy = Math.abs(p[1] - y0);
+      if (dx < 7 && dy < 7) return;
+      if (dx >= dy) { id = null; return; }                    // sideways: not ours
+      axis = 'y'; stop(); X0 = 0; start = current; X = 0; base = 0; seg = null; moving = true;
+      y0 += p[1] > y0 ? 7 : -7;                                // (less the few pixels it took to tell which way)
+    }
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
     var now = performance.now();
-    v = 0.7 * v + 0.3 * (ly - p[1]) / STEP / Math.max(1, now - lt) * 1000;   // pages per second (+ = thumb up)
-    ly = p[1]; lt = now;
-    X = (y0 - p[1]) / STEP;                                  // thumb up: on to the next page (from below)
-    if (!raf) raf = requestAnimationFrame(loop);
+    samples.push([now, p[1]]); while (samples.length > 2 && now - samples[0][0] > 90) samples.shift();
+    X = X0 + (y0 - p[1]) / innerHeight;                        // thumb up: the next page comes up from below
+    render(X);
   }
   function up(e) {
-    clearTimeout(timer);
-    if (!held) { id = null; return; }
+    if (!id) return;
+    var was = axis; id = null; axis = '';
+    if (was !== 'y') { if (moving === true) moving = null; return; }
     e.stopImmediatePropagation();
-    held = false; id = null; H.classList.remove('am-held');
-    blockUntil = performance.now() + 400;                    // the click this release makes doesn't open or turn anything
-    cancelAnimationFrame(raf); raf = 0;
-    if (!seg) return;
-    // settle on the nearest page (a flick carries on to the next one)
-    var target = Math.round(shown + Math.max(-0.6, Math.min(0.6, v * 0.12)));
-    var from = shown, t0 = performance.now(), ms = 320 + 120 * Math.min(1, Math.abs(target - from));
-    moving = true;
-    (function f(now) {
-      var k = Math.min(1, (now - t0) / ms), e2 = 1 - Math.pow(1 - k, 3);
-      shown = from + (target - from) * e2; render(shown);
-      if (k < 1) { requestAnimationFrame(f); return; }
-      seg.end(false); seg = null; moving = null;
-      var page = at(target);
-      if (page !== current) { if (window.AMNav) AMNav.set(panels[page].dataset.path); show(page); }
-      if (page !== start) { history.pushState({ panel: page }, '', panels[page].dataset.path); d.title = panels[page].dataset.title; }
-    })(t0);
+    blockUntil = performance.now() + 350;                     // the click this release makes doesn't open anything
+    var a = samples[0], b = samples[samples.length - 1], dt = (b[0] - a[0]) / 1000;
+    var v = dt > 0.008 && performance.now() - b[0] < 80 ? (a[1] - b[1]) / innerHeight / dt : 0;   // pages per second
+    // where it would come to rest if it carried on at that speed, then the page on that side of half way
+    var proj = X + v * 0.22, lo = Math.floor(X), t = proj - lo >= 0.5 ? lo + 1 : lo;
+    if (Math.abs(v) > 0.35 && Math.sign(v) !== Math.sign(t - X) && Math.abs(t - X) > 0.001) t = v > 0 ? Math.ceil(X) : Math.floor(X);   // a flick always goes the way you flicked
+    springTo(t, v);
   }
   addEventListener('touchstart', down, { capture: true, passive: true });
   addEventListener('touchmove', move, { capture: true, passive: false });
@@ -204,9 +232,8 @@
   addEventListener('mousedown', down, { capture: true });
   addEventListener('mousemove', move, { capture: true });
   addEventListener('mouseup', up, { capture: true });
-  addEventListener('pointermove', function (e) { if (held) e.stopImmediatePropagation(); }, { capture: true });
+  addEventListener('pointermove', function (e) { if (axis === 'y') e.stopImmediatePropagation(); }, { capture: true });
   addEventListener('click', function (e) { if (performance.now() < blockUntil) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true });
-  addEventListener('contextmenu', function (e) { if (held || id) e.preventDefault(); }, { capture: true });   // (no long-press menu)
 
   show(current);
   window.AMPanels = { go: function (path, s) { go(path, s); }, current: function () { return current; } };
