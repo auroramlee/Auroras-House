@@ -342,9 +342,9 @@ try {
       apply();
       addEventListener('resize', function () { G = null; apply(); });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { G = null; apply(); });
-      // Picking a page from it: the list spins like a carousel, in one movement. It rolls up, the project's
-      // name passing over the top and off the screen, and keeps rolling round the pages, slowing into place
-      // with the one you picked on top, with the pages after it below: exactly that page's own menu. Then the page
+      // Picking a page from it: the list spins like a carousel, in one flung movement. It rolls up, the
+      // project's name passing over the top and off the screen, and keeps rolling round the pages, springing
+      // into place with the one you picked on top, with the pages after it below: exactly that page's own menu. Then the page
       // changes (see go()), its menu already in place.
       var spin = function (label, done) {
         if (ut) ut.stop = true; u = 1; G = null; apply();
@@ -363,12 +363,22 @@ try {
         });
         win.appendChild(col); row.appendChild(win);
         row.classList.add('is-spinning');
-        // one continuous spin: moving from the first frame, slowing only as it comes into place
-        var D = Math.min(1300, 700 + target * 70), t0 = performance.now();
+        // The spin: a little wind-up (the list dips a touch), then it's flung round by a spring, fast from
+        // the start, overshooting its place a little and settling back, ticking as each page passes the top.
+        // Once the project's name has gone over the top, the window closes up from four lines to three.
+        var y = 0, v = 0, K = 120, C = 2 * 0.66 * Math.sqrt(K), WIND = 110, DIP = 0.2, t0 = performance.now(), last = 0, ticks = 0, passed = 0;
+        var bottomPad = 0;
         (function f(now) {
-          var k = Math.min(1, (now - t0) / D), y = target * (1 - Math.pow(1 - k, 3));
+          var ms = now - t0, dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
+          if (ms < WIND) y = -DIP * Math.sin(ms / WIND * Math.PI / 2);
+          else for (var s2 = 4, h = dt / s2; s2--;) { v += (K * (target - y) - C * v) * h; y += v * h; }
           col.style.translate = '0 ' + (-y * pitch).toFixed(2) + 'px';
-          if (k < 1) requestAnimationFrame(f); else done();
+          var c = Math.max(0, Math.min(1, (y - n) / Math.max(1, target - n)));
+          win.style.clipPath = 'inset(' + Math.max(0, G.ty - 3).toFixed(2) + 'px -100vw ' + (c * pitch).toFixed(2) + 'px -100vw)';   // (cut at the top line too, like a carousel's window)
+          var p2 = Math.floor(y + 0.5);                       // a tick as each page reaches the top line
+          if (p2 > passed && p2 <= target) { passed = p2; ticks++; if (window.AMClick && row === drops[0].row) AMClick(0.28 + 0.1 * Math.min(1, Math.abs(v) / 12), 1 + ticks * 0.035); }
+          if (ms > WIND && Math.abs(target - y) < 0.004 && Math.abs(v) < 0.05) { col.style.translate = '0 ' + (-target * pitch).toFixed(2) + 'px'; done(); return; }
+          requestAnimationFrame(f);
         })(t0);
       };
       drops.push({ row: row, spin: spin, open: function () { openedAt = performance.now(); prefetchPages(); row.classList.add('is-open'); to(1); },

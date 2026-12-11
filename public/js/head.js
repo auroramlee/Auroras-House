@@ -134,13 +134,15 @@ try {
       ss('am-from', location.pathname);
     }, true);
 
-    // Going back from a project to Works (the back button): the whole project page, as it is on screen,
-    // becomes the window that closes there (js/carousel.js), so its main image isn't lifted out of it
+    // Leaving a project for Works, About or Contact (the back button, or the corner menu): the main image
+    // stays part of the page, so it leaves with it (going back, the whole page is the window that closes:
+    // js/carousel.js; from the menu, the page swipes away). On its own it would linger and fade out on top
+    // of the page arriving.
     addEventListener('pageswap', function (e) {
       if (!e.viewTransition) return;
       try {
         var to = e.activation && e.activation.entry && new URL(e.activation.entry.url);
-        if (!to || to.pathname !== '/' || e.activation.navigationType !== 'traverse') return;
+        if (!to || !/^\/(about|contact)?(\.html)?$|^\/index(\.html)?$/.test(to.pathname)) return;
         [].forEach.call(document.querySelectorAll('.hero-image,[style*="am-hero"]'), function (el) { el.style.viewTransitionName = 'none'; });
       } catch (_) {}
     });

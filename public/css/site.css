@@ -47,6 +47,11 @@
 /* Changing page from the corner menu: the page swipes up and away and the new one swipes in from
    below,
 while the corner titles and the top bar stay put (js: motion, nav) */
+/* (the two pages slide as solid sheets: the browser's usual blend would add them together where they
+   overlap, washing the text out for a moment) */
+html.am-swipe::view-transition-image-pair(root) { isolation: auto; }
+html.am-swipe::view-transition-old(root),
+html.am-swipe::view-transition-new(root) { mix-blend-mode: normal; }
 html.am-swipe::view-transition-old(root) { animation: amSwipeOut .65s var(--am-ease) both; }
 html.am-swipe::view-transition-new(root) { animation: amSwipeIn .65s var(--am-ease) both; }
 /* ...while,
