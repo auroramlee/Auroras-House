@@ -559,4 +559,7 @@ three panels (js: panels) ------------------------------- */
 /* (panels not showing aren't drawn at all, whatever their contents say) */
 .page-panels .panel:not(.is-current):not(.is-moving) { visibility: hidden; content-visibility: hidden; }
 /* the email/CV/Instagram list belongs to About and Contact */
-html[data-panel="works"]:not(.am-panels-moving) .contact-links { visibility: hidden; }
+html[data-panel="works"]:not(.am-panels-moving) .contact-links { visibility: hidden; }/* the page's colour along the top and bottom edges, for Safari's bars to pick up (js: panels) */
+.am-edge { position: fixed; left: 0; right: 0; height: 6px; z-index: 8000; pointer-events: none; background-color: var(--am-page, transparent); transition: background-color .3s; }
+.am-edge-top { top: 0; } .am-edge-bottom { bottom: 0; }
+html.am-hold .am-edge { display: none; }

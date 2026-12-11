@@ -844,7 +844,7 @@ try {
     }
     function setBase(L, c) { L.base = c; if (L === P && showing()) pageColour(c); }
     // the page's colour, under everything and in the browser's own bars (Safari tints them from this)
-    function pageColour(c) { H.style.backgroundColor = d.body.style.backgroundColor = c; var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
+    function pageColour(c) { H.style.backgroundColor = d.body.style.backgroundColor = c; H.style.setProperty('--am-page', c); var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
     ALL.forEach(function (L) { setBase(L, pairs[at][L.k]); paint(L); });
 
     // a new pair starts sweeping in (each layer a beat after the one before, each sweep a little different)
