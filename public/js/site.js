@@ -917,7 +917,8 @@ try {
 } catch (e) { console.error('pagecolours.js', e); }
 
 /* ---- About: question cards ----
-   Hover or keyboard focus turns a card over (CSS). On touch screens a tap turns it and turns the others back. */
+   Hover or keyboard focus turns a card over (CSS). On touch screens a tap turns it and turns the others back;
+   a click or tap anywhere else turns them all back. */
 try {
 (function () {
   var d = document;
@@ -930,6 +931,12 @@ try {
         cards.forEach(function (o) { o.classList.remove('is-flipped'); });
         c.classList.toggle('is-flipped', on);
       });
+    });
+    // a click or tap anywhere that isn't a card turns any turned card back
+    d.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.faq-card')) return;
+      cards.forEach(function (o) { o.classList.remove('is-flipped'); });
+      if (d.activeElement && d.activeElement.classList && d.activeElement.classList.contains('faq-card')) d.activeElement.blur();
     });
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
