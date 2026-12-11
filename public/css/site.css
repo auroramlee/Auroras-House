@@ -202,6 +202,9 @@ not a fade */
   transition: transform .36s cubic-bezier(.66, 0, 1, 1), opacity 0s linear;
   transition-delay: calc(var(--r, 0) * 60ms + var(--c, 0) * 16ms), calc(var(--r, 0) * 60ms + var(--c, 0) * 16ms + .35s);
 }
+/* project pages: the menu drops in whole from off the screen (js: nav, drop), no letter flips */
+.title-row.am-drop { overflow: visible !important; }
+.title-row.am-drop .am-menu-link .am-ch { opacity: 1 !important; transform: none !important; transition: none !important; }
 /* Colours: the page you point at turns red and everything else in the menu stays black (white on
    dark backgrounds),
 including the current page's title. Pointing at the title itself turns it red. */

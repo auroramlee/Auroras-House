@@ -224,6 +224,15 @@ try {
     });
   }
 
+  // (project pages: both corners' drop menus open and shut together; a click anywhere else shuts them)
+  var drops = [];
+  function dropAll(on) { drops.forEach(function (x) { if (on) x.open(); else x.close(); }); }
+  document.addEventListener('click', function (e) {
+    if (!drops.some(function (x) { return x.isOpen(); })) return;
+    if (e.target.closest && e.target.closest('.title-row')) return;
+    dropAll(false);
+  }, true);
+
   // Phones: an open menu would sit on top of the page's own things, so the page is covered with its own
   // colour first (a plain veil) and the pages are listed on that; tap anywhere else to close
   var veilEl = null;
@@ -233,11 +242,11 @@ try {
       veilEl = document.createElement('div'); veilEl.className = 'am-menu-veil'; veilEl.setAttribute('aria-hidden', 'true');
       document.body.appendChild(veilEl);
       veilEl.addEventListener('click', function () {
-        [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-pinned)'), function (r) { r.classList.add('is-closing'); r.classList.remove('is-open'); setTimeout(function () { r.classList.remove('is-closing'); }, 700); });
+        [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-pinned):not(.am-drop)'), function (r) { r.classList.add('is-closing'); r.classList.remove('is-open'); setTimeout(function () { r.classList.remove('is-closing'); }, 700); });
         veil(false);
       });
     }
-    if (!on && document.querySelector('.title-row.is-open:not(.is-pinned)')) return;   // another menu is still open
+    if (!on && document.querySelector('.title-row.is-open:not(.is-pinned):not(.am-drop)')) return;   // another menu is still open
     if (on) veilEl.style.backgroundColor = getComputedStyle(document.documentElement).backgroundColor;
     document.documentElement.classList.toggle('am-menu-on', on);
   }
@@ -284,10 +293,51 @@ try {
     var t = 0, switching = false;
     // the row clips its contents when shut, so keep it open-edged until the pages have tucked away
     var shut = 0;
-    // On Works, About and Contact both corner menus are always open; on project pages a menu
-    // opens when you point at or tap the title
+    // On Works, About and Contact both corner menus are always open; on project pages a click on a
+    // corner title drops them in (see 'drop' below)
     var pinned = shell;
     var openedAt = 0;
+
+    // Project pages: the menu drops. Shut, Works / About / Contact wait above the screen (below it, for the
+    // upside-down bottom corner), where opening the project pushed them. Clicking either corner title
+    // drops them back down in both corners, and as the last one reaches the project's name it pushes the
+    // name down to the bottom of the list. No veil: they sit straight on the page. Clicking anywhere else
+    // pushes them back up off the screen, and the name follows back into its corner.
+    var drop = !shell && title;
+    if (drop) {
+      row.classList.add('am-drop');
+      var u = 0, ut = null, G = null;
+      var geo = function () {
+        menu.style.translate = ''; title.style.translate = '';
+        var links = [].slice.call(menu.children), n = links.length, mt = menu.offsetTop;
+        var ys = links.map(function (a) { return mt + a.offsetTop; }), ty = title.offsetTop;
+        var pitch = n > 1 ? (ys[n - 1] - ys[0]) / (n - 1) : ys[0] - ty;
+        return { n: n, ys: ys, ty: ty, pitch: pitch, open: ty - ys[0], closed: -16 - ys[n - 1] - links[n - 1].offsetHeight };
+      };
+      var apply = function () {
+        if (!G) G = geo();
+        var m = G.closed + (G.open - G.closed) * u, last = G.ys[G.n - 1] + m;
+        var push = Math.max(0, last + G.pitch - G.ty);            // the name stays a line below the last page
+        menu.style.translate = '0 ' + m.toFixed(2) + 'px';
+        title.style.translate = push > 0.01 ? '0 ' + push.toFixed(2) + 'px' : '';
+      };
+      var to = function (target) {
+        if (ut) ut.stop = true;
+        var from = u, ms = reduce ? 1 : 700 * Math.abs(target - from) + 1, t0 = performance.now(), me = ut = { stop: false };
+        var E = window.AM ? AM.ease : function (x) { return x; };
+        (function f(now) {
+          if (me.stop) return;
+          var k = Math.min(1, (now - t0) / ms);
+          u = from + (target - from) * E(k); apply();
+          if (k < 1) requestAnimationFrame(f);
+        })(t0);
+      };
+      apply();
+      addEventListener('resize', function () { G = null; apply(); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { G = null; apply(); });
+      drops.push({ row: row, open: function () { openedAt = performance.now(); row.classList.add('is-open'); to(1); },
+        close: function () { row.classList.remove('is-open'); to(0); }, isOpen: function () { return row.classList.contains('is-open'); } });
+    }
     function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); if (!pinned) veil(true); }
     function close() {
       if (switching || pinned) return; clearTimeout(t);
@@ -296,7 +346,7 @@ try {
         clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 400 + LIST.length * 60 + 160);
       }, 120);
     }
-    if (hover) {
+    if (hover && !drop) {
       row.addEventListener('mouseenter', open);
       row.addEventListener('mouseleave', close);
     }
@@ -308,8 +358,10 @@ try {
       else new MutationObserver(function (_, o) { if (!H.classList.contains('am-hold')) { o.disconnect(); open(); } }).observe(H, { attributes: true, attributeFilter: ['class'] });
     }
     // (pointing at a page starts loading it, so clicking it is instant: js linklayer does that for every link)
-    row.addEventListener('focusin', open);
-    row.addEventListener('focusout', function (e) { if (!row.contains(e.relatedTarget)) close(); });
+    if (!drop) {
+      row.addEventListener('focusin', open);
+      row.addEventListener('focusout', function (e) { if (!row.contains(e.relatedTarget)) close(); });
+    }
 
     // Picking a page: turn the list until it's on top, then go
     // Picking a page: go straight away. The page swipes up and the new one swipes in, and at the same
@@ -343,11 +395,17 @@ try {
       e.preventDefault();
       e.stopPropagation();
       if (pinned) return;
+      if (drop) { dropAll(!drops.some(function (x) { return x.isOpen(); })); return; }
       // (a tap focuses the title, which opens it, then clicks it: don't let that same tap shut it again)
       if (!switching) { if (row.classList.contains('is-open') && performance.now() - openedAt > 400) { clearTimeout(t); row.classList.add('is-closing'); row.classList.remove('is-open'); clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 700); } else open(); }
     }, true);
     row.addEventListener('keydown', function (e) {
       if (pinned) return;
+      if (drop) {
+        if (e.key === 'Escape') dropAll(false);
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); dropAll(!drops.some(function (x) { return x.isOpen(); })); }
+        return;
+      }
       if (e.key === 'Escape' && !switching) { row.classList.remove('is-open'); row.blur(); }
       if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); row.classList.toggle('is-open'); }
     });
@@ -463,7 +521,7 @@ try {
   function init() {
     [].forEach.call(document.querySelectorAll('.title-row'), build);
     // the veil follows the menus, however they're closed
-    if (window.MutationObserver) { var mo = new MutationObserver(function () { veil(!!document.querySelector('.title-row.is-open:not(.is-pinned)')); });   // (menus that always stay open never need it)
+    if (window.MutationObserver) { var mo = new MutationObserver(function () { veil(!!document.querySelector('.title-row.is-open:not(.is-pinned):not(.am-drop)')); });   // (menus that always stay open never need it)
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { mo.observe(r, { attributes: true, attributeFilter: ['class'] }); }); }
     turn();
     window.AMNav = { turn: turn, roll: roll, set: setPage, here: function () { return here; } };
