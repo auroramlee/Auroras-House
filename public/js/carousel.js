@@ -1,7 +1,8 @@
 /* Works carousel (home page; the page itself never scrolls), after Framer's "Focus Carousel Pro".
    - A flat row: the centre picture is large and in colour; the others are smaller, grey, and
      blur and fade the further out they are. It loops endlessly.
-   - Mouse wheel / trackpad, swiping, dragging, clicking a side picture or the arrow keys move it;
+   - Scrolling or swiping sideways, dragging, clicking a side picture or the left/right arrow keys move it
+     (up and down changes page: js/panels.js);
      it always settles on a picture, easing with the site curve. A click sounds as each one passes.
    - Each picture carries its name in the card corners: top-left and, upside down, bottom-right.
    - The toggle switches between Case studies and Archive.
@@ -277,7 +278,8 @@
   addEventListener('wheel', function (e) {
     if (e.ctrlKey || !showing()) return;
     e.preventDefault();
-    var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;     // up and down changes page (js/panels.js)
+    var d = e.deltaX;
     if (e.deltaMode === 1) d *= 32; else if (e.deltaMode === 2) d *= innerHeight;
     if (offTween) offTween.stop = true;
     smooth = true;
@@ -335,8 +337,8 @@
   addEventListener('keydown', function (e) {
     if (!showing()) return;
     if (e.target.closest && e.target.closest('input,textarea,[role=tab]')) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); turnBy(1); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); turnBy(-1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); turnBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); turnBy(-1); }
   });
 
   /* ---- Opening a case study ---- everything moves together, in two steps:

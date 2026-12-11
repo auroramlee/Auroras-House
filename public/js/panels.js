@@ -7,7 +7,7 @@
 
    Ways to change page:
    - pick a page in a corner menu (the panels slide in 0.65s, with the site easing);
-   - swipe (or drag with the mouse) up or down anywhere: the pages follow your finger exactly, round and
+   - swipe (or drag with the mouse, or scroll, or press the up/down arrow keys) up or down anywhere: the pages follow your finger exactly, round and
      round (Works, About, Contact, Works...); let go and they carry on at your speed and settle on a page.
      Catch them while they're moving and they stop under your finger. Sideways stays with the page itself;
    - the browser's back and forward buttons.
@@ -147,7 +147,7 @@
   // finger was going, no bounce past the page
   function springTo(target, v) {
     stop();
-    var me = anim = { stop: false }, K = 210, C = 2 * Math.sqrt(K), last = 0;
+    var me = anim = { stop: false, target: target }, K = 210, C = 2 * Math.sqrt(K), last = 0;
     moving = me;
     (function f(now) {
       if (me.stop) return;
@@ -161,7 +161,7 @@
   // a page picked from the menus (or the back button): the same movement, with the site curve
   function tweenTo(target, ms) {
     stop();
-    var me = anim = { stop: false }, from = X, t0 = performance.now();
+    var me = anim = { stop: false, target: target }, from = X, t0 = performance.now();
     moving = me;
     (function f(now) {
       if (me.stop) return;
@@ -174,10 +174,10 @@
     var to = byPath(path);
     if (!to) return;
     if (!anim) { start = current; X = 0; base = 0; seg = null; }
-    var here = at(Math.round(X));                              // (where it's heading, if it's already moving)
+    var b = anim ? anim.target : Math.round(X), here = at(b);  // (where it's heading, if it's already moving)
     s = (ORDER.indexOf(to) - ORDER.indexOf(here) + ORDER.length) % ORDER.length;
     if (!s && !anim) return;
-    var t = Math.round(X) + (s <= ORDER.length / 2 ? s : s - ORDER.length);   // forwards from below; back from above
+    var t = b + (s <= ORDER.length / 2 ? s : s - ORDER.length);   // forwards from below; back from above
     if (push === false) history.replaceState({ panel: to }, '', panels[to].dataset.path);
     else history.pushState({ panel: to }, '', panels[to].dataset.path);
     d.title = panels[to].dataset.title;
@@ -225,6 +225,58 @@
     if (Math.abs(v) > 0.35 && Math.sign(v) !== Math.sign(t - X) && Math.abs(t - X) > 0.001) t = v > 0 ? Math.ceil(X) : Math.floor(X);   // a flick always goes the way you flicked
     springTo(t, v);
   }
+  // ---- scrolling (mouse wheel, trackpad) and keys: the same as the finger ----
+  // Up and down changes page; sideways is left to the page (the Works pictures, the colours).
+  // A trackpad drags the pages with your fingers, up to one page, then settles; a mouse wheel's click
+  // turns one page. After a page lands, the scroll's own run-on (a trackpad keeps sending it after you
+  // lift off) is ignored, so one movement is one page.
+  // one page on (1) or back (-1) from where the pages are, or are heading (so a quick second one goes on)
+  function turn(f) {
+    var from = anim ? at(anim.target) : current;
+    go(panels[ORDER[(ORDER.indexOf(from) + (f > 0 ? 1 : ORDER.length - 1)) % ORDER.length]].dataset.path);
+  }
+  var wLock = 0, wOn = false, wIdle = 0, wBase = 0, wS = [];
+  function quietAfter(ms) { wLock = performance.now() + ms; }
+  addEventListener('wheel', function (e) {
+    if (e.ctrlKey) return;                                     // (pinch to zoom)
+    var dy = e.deltaY, dx = e.deltaX;
+    if (Math.abs(dx) >= Math.abs(dy)) return;                  // sideways: the page's
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    if (e.deltaMode === 1) dy *= 32; else if (e.deltaMode === 2) dy *= innerHeight;
+    var now = performance.now();
+    if (!wOn && now < wLock) { quietAfter(160); return; }      // the tail of the last one
+    if (id && axis === 'y') return;                            // (a finger or the mouse is already dragging)
+    var notch = !wOn && (e.deltaMode !== 0 || (Math.abs(dy) >= 50 && dy === Math.round(dy)));
+    if (notch) {                                               // a mouse wheel: one click, one page
+      turn(dy > 0 ? 1 : -1); quietAfter(D + 120); return;
+    }
+    if (!wOn) {                                                // a trackpad: pick the pages up
+      wOn = true; wS = [];
+      if (anim) stop(); else { start = current; X = 0; base = 0; seg = null; }
+      wBase = Math.round(X); moving = true;
+    }
+    wS.push([now, dy]); while (wS.length > 1 && now - wS[0][0] > 100) wS.shift();
+    X = Math.max(wBase - 1, Math.min(wBase + 1, X + dy / innerHeight));
+    render(X);
+    clearTimeout(wIdle);
+    wIdle = setTimeout(function () {                           // fingers (and their run-on) stopped: settle
+      wOn = false;
+      var sum = 0; wS.forEach(function (s) { sum += s[1]; });
+      var v = wS.length > 1 ? sum / innerHeight / Math.max(0.016, (wS[wS.length - 1][0] - wS[0][0]) / 1000) : 0;
+      var off = X - wBase, t = Math.abs(off) > 0.2 || Math.abs(v) > 1.2 ? wBase + (off >= 0 ? 1 : -1) : wBase;
+      if (Math.abs(off) < 0.001) t = wBase;
+      springTo(t, 0);
+      quietAfter(500);
+    }, 90);
+  }, { capture: true, passive: false });
+  addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) return;
+    var k = e.key, f = k === 'ArrowDown' || k === 'PageDown' ? 1 : k === 'ArrowUp' || k === 'PageUp' ? -1 : 0;
+    if (!f) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    turn(f);
+  }, { capture: true });
+
   addEventListener('touchstart', down, { capture: true, passive: true });
   addEventListener('touchmove', move, { capture: true, passive: false });
   addEventListener('touchend', up, { capture: true });

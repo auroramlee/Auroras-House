@@ -774,7 +774,7 @@ try {
 } catch (e) { console.error('tzsquare.js', e); }
 
 /* ---- About and Contact: scrolling changes the colours ----
-   These pages never scroll, so scrolling (or swiping sideways on a phone) sweeps in new colour pairs from Sanzo Wada's
+   These pages never scroll, so scrolling or swiping sideways sweeps in new colour pairs from Sanzo Wada's
    "A Dictionary of Colour Combinations": the lighter colour for the page, the stronger one for the
    Contact clock panel or the four About cards, which follow the page a beat behind, left to right.
    - The colour edges move with your scroll, like dragging them; let go and they carry on with the speed
@@ -939,7 +939,7 @@ try {
       kick();
     }
 
-    addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
+    addEventListener('wheel', function (e) { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) push(e.deltaX); }, { passive: true });   // (up and down changes page)
 
     // Phones: a swipe sideways anywhere drags the colours (about half the screen's width ≈ one colour across);
     // up and down changes page (js/panels.js). Letting go works like Works: the colour carries on at your
