@@ -1,5 +1,25 @@
 /* Aurora's House: site behaviour
-   Built from small single-purpose scripts; each runs on its own, so one failing never stops the rest. */
+   Built from small single-purpose scripts; each runs on its own, so one failing never stops the rest.
+
+   Contents (search for the name)
+     Live UK clock ........... the time in the top bar
+     Custom cursor ........... the red dot
+     Page background ......... the page colour follows the section on screen (project pages)
+     Corner titles ........... kept on top, light on dark
+     Project list / Next ..... "next project" and the list of projects (project pages)
+     Top bar layering ........ links above the page, prefetch on hover
+     Smooth scrolling ........ in-page links (project pages)
+     Gallery videos .......... play only when on screen
+     Red curtain loader ...... first visit
+     Shorten / Line up ....... corner titles vs the top bar
+     Grey placeholder ........ while pictures load
+     Corner menu ............. the corner titles' menus, the turn and roll of their lists
+     Flips ................... letters flipping (AMFlip), the peek hover
+     Contact clock ........... the places round the clock panel
+     About and Contact colours  scrolling / swiping changes the colours
+     About cards ............. the question cards
+     Sound ................... the click (AMClick)
+   Works/About/Contact changing panel: js/panels.js. The Works carousel: js/carousel.js. */
 
 /* ---- Live UK clock in the top bar ---- */
 try {

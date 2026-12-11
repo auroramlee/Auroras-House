@@ -82,7 +82,8 @@ so they float still while
 .contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }  /* same spot on About and Contact,
 as in the Figma */
 @keyframes amSwipeOut { to { transform: translateY(-100%); } }
-/* hold and swipe (js: panels): held, the page gives a little to show it's been picked up */
+/* hold and swipe (js: panels): held,
+the page gives a little to show it's been picked up */
 main { transition: scale .25s var(--am-ease); }
 html.am-held:not(.am-panels-moving) main { scale: .985; }   /* (and back to full size once you drag) */
 @media (hover: none) { html.page-panels { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }}
@@ -533,20 +534,23 @@ level with the bottom title */
 /* ---- Base styles that used to be written in by the scripts (same rules, same order) ---------------- */
 /* cursor (js: cursor) */
 @media (hover: hover) and (pointer: fine) { .cursor-wrapper{display:block!important;position:fixed;inset:0;pointer-events:none}.cursor{position:fixed!important;left:0;top:0;margin:0;border-radius:50%;opacity:0;transition:opacity .2s,background-color .2s,width .25s,height .25s!important}.cursor.on{opacity:1}.cursor.cur-red{background-color:#f8fbf8!important}.cursor.cur-hover{width:33px!important;height:33px!important} }
-/* corner titles above everything, light on dark sections (js: titlelayer) */
-.top-bar{z-index:1000!important}.title-row{z-index:9000!important;isolation:isolate}:where(.on-dark),:where(.on-dark) *{color:var(--_colours---grey--100,#f8fbf8)!important;transition:color .3s}
+/* corner titles above everything,
+light on dark sections (js: titlelayer) */
+.top-bar {z-index:1000!important}.title-row {z-index:9000!important;isolation:isolate}:where(.on-dark),
+:where(.on-dark) * {color:var(--_colours---grey--100,#f8fbf8)!important;transition:color .3s}
 /* project list dots and numbers (js: projectdata) */
-.pn-dot{position:relative;padding-left:12px}.pn-dot:before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#e81900}.pn-next:before{background:#778a79}[data-next-project] svg{stroke-width:1.36px}.pn-num{margin-right:.35em;opacity:.5}.next-project-name:before{content:"Next ";opacity:.33}.project-list-wide a,.project-list-cards a{white-space:nowrap}@media(max-width:767px){[data-hide-mobile]{display:none!important}.project-list-cards,.project-list-wide{grid-template-columns:1fr 1fr!important;padding-left:0!important}}
+.pn-dot {position:relative;padding-left:12px}.pn-dot:before {content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#e81900}.pn-next:before {background:#778a79}[data-next-project] svg {stroke-width:1.36px}.pn-num {margin-right:.35em;opacity:.5}.next-project-name:before {content:"Next ";opacity:.33}.project-list-wide a {white-space:nowrap}@media(max-width:767px){[data-hide-mobile] {display:none!important}.project-list-wide {grid-template-columns:1fr 1fr!important;padding-left:0!important}}
 /* in-page links stop short of the top bar (js: smoothscroll) */
-[id]{scroll-margin-top:48px}
-/* project galleries (js: galleryvideo) */
-.video-slot .w-background-video{position:absolute!important;inset:0;width:100%;height:100%!important}@media(min-width:768px){.gallery-cell[data-span=w]{grid-column:1/7!important}.gallery-cell[data-span=c]{grid-column:2/6!important}.gallery-cell[data-span=p]{grid-column:3/5!important}}@media(max-width:767px){.gallery-cell[data-span]{grid-column:1/7!important}}
+[id] {scroll-margin-top:48px}@media(min-width:768px){.gallery-cell[data-span=w] {grid-column:1/7!important}.gallery-cell[data-span=c] {grid-column:2/6!important}.gallery-cell[data-span=p] {grid-column:3/5!important}}@media(max-width:767px){.gallery-cell[data-span] {grid-column:1/7!important}}
 /* grey placeholders while pictures load (js: imageskeleton) */
-@keyframes amPulse{0%,100%{opacity:1}50%{opacity:.45}}.am-sk{isolation:isolate}.am-sk:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--_colours---grey--300,#e5ebe5);animation:amPulse 1.4s ease-in-out infinite}.am-wait{opacity:0!important}.am-in{transition:opacity .6s ease}
+@keyframes amPulse {0%,100%{opacity:1}50%{opacity:.45}}.am-sk {isolation:isolate}.am-sk:before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--_colours---grey--300,#e5ebe5);animation:amPulse 1.4s ease-in-out infinite}.am-wait {opacity:0!important}.am-in {transition:opacity .6s ease}
 /* layering: cursor on top, the top bar above the page with no fill; no cursor on touch screens (js: linklayer) */
-body .cursor-wrapper,body .cursor{z-index:9700!important}body .top-bar{z-index:8900!important;background:none!important}@media(hover:none){.cursor-wrapper{display:none!important}}
+body .cursor-wrapper,
+body .cursor {z-index:9700!important}body .top-bar {z-index:8900!important;background:none!important}@media(hover:none){.cursor-wrapper {display:none!important}}
 
-/* ---- Works, About and Contact: one page, three panels (js: panels) ------------------------------- */
+/* ---- Works,
+About and Contact: one page,
+three panels (js: panels) ------------------------------- */
 .page-panels .panels { position: fixed; inset: 0; overflow: hidden; }
 .page-panels .panel { position: absolute; inset: 0; overflow: hidden; background-color: var(--_colours---grey--100); }
 /* (panels not showing aren't drawn at all, whatever their contents say) */
