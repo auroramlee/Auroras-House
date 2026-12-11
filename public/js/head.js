@@ -107,7 +107,9 @@ try {
   // Remember which page we're leaving, so Works can tell when it's coming back from a project
   addEventListener('pagehide', function () { if (window.self === window.top) ss('am-left', location.pathname); });
   var backFromProject = location.pathname === '/' && ss('am-left') && ss('am-left') === ss('am-open') && !ss('am-menu');
-  // (a page shown as a preview inside another, for hold and swipe, never shows the curtain either)
+  // (a page shown as a preview inside another, for hold and swipe, never shows the curtain either, nor its own
+  // corner menus and top bar: the page it's inside keeps showing those)
+  if (window.self !== window.top) D.classList.add('am-peek');
   if (window.self !== window.top || backFromProject || (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname)))) {
     D.classList.add('am-vt');
     D.classList.remove('am-ld', 'am-hold');

@@ -316,6 +316,41 @@ try {
   // Each corner shows the old stack (old title, then its pages); the stack turns up by the picked
   // page's place, the pages above it rising out of the top and coming back in at the bottom, so the
   // picked page lands exactly where this page's title sits. Then the leftovers flip away.
+  // The same roll, but driven by hand (hold and swipe): the windows are set up in both corners, and
+  // set(p) puts every line p of the way through (0..1); done() takes them away again.
+  function roll(s, dir) {
+    var rows = [];
+    [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
+      var title = row.querySelector(':scope > p, :scope > .title-style'), menu = row.querySelector('.am-menu');
+      if (!title || !menu) return;
+      var stack = [title.textContent.trim()].concat([].map.call(menu.children, function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
+      var n = stack.length, cs = getComputedStyle(title), flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
+      function top(el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; }
+      var lines = [title].concat([].slice.call(menu.children)), anims = [], wins = [];
+      row.classList.add('is-turning');
+      stack.forEach(function (old, j) {
+        var w = document.createElement('span'); w.className = 'am-turn-window'; w.setAttribute('aria-hidden', 'true');
+        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + top(lines[j]) + 'px;height:' + title.offsetHeight + 'px;color:' + cs.color;
+        var out = document.createElement('span'), inn = document.createElement('span');
+        out.className = inn.className = 'title-style am-turn';
+        out.style.lineHeight = inn.style.lineHeight = cs.lineHeight;
+        out.textContent = old; inn.textContent = stack[(j + s) % n];
+        w.appendChild(out); w.appendChild(inn); row.appendChild(w); wins.push(w);
+        // each line starts a little after the one above it, as in the real turn
+        var o = { duration: 1000, easing: 'linear', fill: 'both' }, a = j * 0.08, b = 1 - (n - 1 - j) * 0.08 - (n - 1) * 0.0;
+        var up = dir !== -1;
+        anims.push(out.animate([{ transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(0)', offset: a }, { transform: 'translateY(' + (up ? -100 : 100) + '%)', offset: Math.max(a + 0.01, 1 - (n - 1 - j) * 0.08) }, { transform: 'translateY(' + (up ? -100 : 100) + '%)', offset: 1 }], o));
+        anims.push(inn.animate([{ transform: 'translateY(' + (up ? 100 : -100) + '%)', offset: 0 }, { transform: 'translateY(' + (up ? 100 : -100) + '%)', offset: a }, { transform: 'translateY(0)', offset: Math.max(a + 0.01, 1 - (n - 1 - j) * 0.08) }, { transform: 'translateY(0)', offset: 1 }], o));
+      });
+      anims.forEach(function (x) { x.pause(); x.currentTime = 0; });
+      rows.push({ row: row, anims: anims, wins: wins });
+    });
+    return {
+      set: function (p) { p = Math.max(0, Math.min(1, p)); rows.forEach(function (r) { r.anims.forEach(function (x) { x.currentTime = p * 1000; }); }); },
+      done: function () { rows.forEach(function (r) { r.wins.forEach(function (w) { w.remove(); }); r.row.classList.remove('is-turning'); }); }
+    };
+  }
+
   // Arriving from the menu: the list turns to the page you picked. Each line is a fixed window (a rectangle
   // mask); in each one the old word slides up and out of the top as the next word slides up in from below,
   // the lines a beat apart, so the page you picked ends up on top. It plays in step with the page swipe:
@@ -393,7 +428,7 @@ try {
     if (window.MutationObserver) { var mo = new MutationObserver(function () { veil(!!document.querySelector('.title-row.is-open:not(.is-pinned)')); });   // (menus that always stay open never need it)
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { mo.observe(r, { attributes: true, attributeFilter: ['class'] }); }); }
     turn();
-    window.AMNav = { turn: turn };
+    window.AMNav = { turn: turn, roll: roll };
     document.addEventListener('click', function (e) {
       [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-switching):not(.is-pinned)'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });   // (menus that stay open, stay open)
     });
@@ -451,13 +486,29 @@ try {
     }
     function place(y, anim) {
       var h = innerHeight, tr = anim ? 'transform ' + anim : '';
-      d.body.style.transition = tr; d.body.style.transform = y ? 'translateY(' + y + 'px)' : '';
+      movers().forEach(function (el) { el.style.transition = anim ? 'translate ' + anim : ''; el.style.translate = y ? '0 ' + y + 'px' : ''; });
+      if (!anim) menuRoll(y);
       var fn = frames[next], fp = frames[prev];
       if (fn) { fn.style.transition = tr; fn.style.transform = 'translateY(' + (h + Math.min(0, y)) + 'px)'; }
       if (fp && fp !== fn) { fp.style.transition = tr; fp.style.transform = 'translateY(' + (-h + Math.max(0, y)) + 'px)'; }
     }
-    function clear() { for (var k in frames) frames[k].remove(); frames = {}; }
+    function clear() { for (var k in frames) frames[k].remove(); frames = {}; if (rl) { rl.done(); rl = null; } rdir = 0; }
+    // only the page itself moves: the corner menus, the top bar and the cursor stay put (and above the page
+    // coming in), and the menu rolls with your finger towards the new page
+    var rl = null, rdir = 0;
+    function movers() { return [].filter.call(d.body.children, function (el) { return !el.matches('.title-row, .top-bar, .cursor-wrapper, .am-h, script, style, link'); }); }
+    function menuRoll(y) {
+      var dir = y < 0 ? 1 : y > 0 ? -1 : 0;
+      if (dir !== rdir) { if (rl) rl.done(); rl = dir && window.AMNav ? AMNav.roll(dir > 0 ? 1 : links.length, dir) : null; rdir = dir; }
+      if (rl) rl.set(Math.abs(y) / innerHeight);
+    }
 
+    // the menu roll follows the page to where it ends up
+    function rollTo(p1, ms) {
+      if (!rl) return;
+      var r = rl, p0 = Math.abs(dy) / innerHeight, t0 = performance.now();
+      (function f(now) { var k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); r.set(p0 + (p1 - p0) * e); if (k < 1) requestAnimationFrame(f); })(t0);
+    }
     function pos(e) { var p = e.touches ? e.touches[0] : e; return p && [p.clientX, p.clientY]; }
     function down(e) {
       if (e.button || leaving) return;
@@ -486,11 +537,12 @@ try {
       held = false; id = null; H.classList.remove('am-held');
       blockUntil = performance.now() + 400;                   // the click this release makes doesn't open or turn anything
       var h = innerHeight, go = Math.abs(dy) > h * 0.25 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(dy) && Math.abs(dy) > 20);
-      if (!go) { place(0, '.4s cubic-bezier(.2,.8,.3,1)'); setTimeout(clear, 420); return; }
+      if (!go) { place(0, '.4s cubic-bezier(.2,.8,.3,1)'); rollTo(0, 400); setTimeout(clear, 420); return; }
       // carry on at the finger's speed and land on the page
       leaving = true;
       var ms = Math.max(180, Math.min(420, (h - Math.abs(dy)) / Math.max(1.2, Math.abs(v))));
       place(dy < 0 ? -h : h, ms + 'ms cubic-bezier(.25,.6,.3,1)');
+      rollTo(1, ms);
       var url = dy < 0 ? next : prev;
       setTimeout(function () { location.href = url; }, ms);
     }
