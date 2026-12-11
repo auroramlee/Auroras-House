@@ -370,56 +370,68 @@ try {
       return { off: baseline - ch - 1, h: ch + 2 };
     } catch (_) { return { off: 0, h: title.offsetHeight }; }
   }
-  function cut(w, out, inn, band) {
-    w.style.height = band.h + 'px';
-    out.style.position = inn.style.position = 'absolute';
-    out.style.top = inn.style.top = -band.off + 'px';
+  // The reel: the corner's title and its pages as one continuous column of words (the list written out twice,
+  // so it can go round), seen through one window the height of the menu, cut at the capital letters of the
+  // top and bottom lines. Turning moves the whole column s lines up (or, going back, down) in one piece,
+  // so the words pass each other seamlessly; it ends exactly where the new page's menu sits.
+  function reel(row, s, dir, options) {
+    var title = row.querySelector(':scope > p, :scope > .title-style'), menu = row.querySelector('.am-menu');
+    if (!title || !menu) return null;
+    var stack = [title.textContent.trim()].concat([].map.call(menu.children, function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
+    var n = stack.length, cs = getComputedStyle(title), band = capBand(title, cs);
+    // where each line sits (to the fraction of a pixel; the bottom corner is upside down, so from the other end)
+    var flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
+    function top(el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; }
+    var tops = [title].concat([].slice.call(menu.children)).map(top);
+    var pitch = n > 1 ? (tops[n - 1] - tops[0]) / (n - 1) : title.offsetHeight;
+    var w = document.createElement('span'); w.className = 'am-turn-window'; w.setAttribute('aria-hidden', 'true');
+    w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + (tops[0] + band.off) + 'px;height:' + (tops[n - 1] - tops[0] + band.h) + 'px;color:' + cs.color;
+    var col = document.createElement('span'); col.className = 'am-turn-reel';
+    var words = [];
+    for (var k = 0; k < 2 * n; k++) {
+      var word = document.createElement('span');
+      word.className = 'title-style am-turn';
+      word.textContent = stack[k % n];
+      word.style.lineHeight = cs.lineHeight;
+      word.style.top = (tops[k % n] - tops[0] - band.off + Math.floor(k / n) * n * pitch) + 'px';
+      col.appendChild(word); words.push(word);
+    }
+    w.appendChild(col); row.appendChild(w);
+    row.classList.add('is-turning');
+    // up: the column rises s lines; back: it starts a whole turn up and comes down to the same place.
+    // (Each word lands exactly on its line of the new menu, to the fraction of a pixel, so the hand-over
+    // doesn't move anything; the column still moves as one piece.)
+    var up = dir !== -1, a = up ? 0 : -n * pitch, b = -s * pitch, anims = [];
+    words.forEach(function (word, k) {
+      var y = parseFloat(word.style.top), end = y + b;
+      if (k >= s && k < s + n) end = tops[k - s] - tops[0] - band.off;
+      anims.push(word.animate([{ transform: 'translateY(' + a + 'px)' }, { transform: 'translateY(' + (end - y) + 'px)' }], options));
+    });
+    var anim = { pause: function () { anims.forEach(function (x) { x.pause(); }); }, play: function () { anims.forEach(function (x) { x.play(); }); },
+      set currentTime(v) { anims.forEach(function (x) { x.currentTime = v; }); } };
+    return { w: w, anim: anim, chosen: words[s], row: row };
   }
 
-  // The same roll, but driven by hand (hold and swipe): the windows are set up in both corners, and
-  // set(p) puts every line p of the way through (0..1); done() takes them away again.
+  // The same turn, driven by hand (hold and swipe): set(p) puts it p of the way through (0..1); done()
+  // takes the reels away again.
   function roll(s, dir) {
-    var rows = [];
+    var reels = [];
     [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
-      var title = row.querySelector(':scope > p, :scope > .title-style'), menu = row.querySelector('.am-menu');
-      if (!title || !menu) return;
-      var stack = [title.textContent.trim()].concat([].map.call(menu.children, function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
-      var n = stack.length, cs = getComputedStyle(title), flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
-      function top(el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; }
-      var lines = [title].concat([].slice.call(menu.children)), anims = [], wins = [], band = capBand(title, cs);
-      row.classList.add('is-turning');
-      stack.forEach(function (old, j) {
-        var w = document.createElement('span'); w.className = 'am-turn-window'; w.setAttribute('aria-hidden', 'true');
-        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + (top(lines[j]) + band.off) + 'px;color:' + cs.color;
-        var out = document.createElement('span'), inn = document.createElement('span');
-        out.className = inn.className = 'title-style am-turn';
-        out.style.lineHeight = inn.style.lineHeight = cs.lineHeight;
-        out.textContent = old; inn.textContent = stack[(j + s) % n];
-        w.appendChild(out); w.appendChild(inn); row.appendChild(w); wins.push(w); cut(w, out, inn, band);
-        var D = band.h;
-        // each line starts a little after the one above it, as in the real turn
-        var o = { duration: 1000, easing: 'linear', fill: 'both' }, a = j * 0.08, b = 1 - (n - 1 - j) * 0.08 - (n - 1) * 0.0;
-        var up = dir !== -1;
-        anims.push(out.animate([{ transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(0)', offset: a }, { transform: 'translateY(' + (up ? -D : D) + 'px)', offset: Math.max(a + 0.01, 1 - (n - 1 - j) * 0.08) }, { transform: 'translateY(' + (up ? -D : D) + 'px)', offset: 1 }], o));
-        anims.push(inn.animate([{ transform: 'translateY(' + (up ? D : -D) + 'px)', offset: 0 }, { transform: 'translateY(' + (up ? D : -D) + 'px)', offset: a }, { transform: 'translateY(0)', offset: Math.max(a + 0.01, 1 - (n - 1 - j) * 0.08) }, { transform: 'translateY(0)', offset: 1 }], o));
-      });
-      anims.forEach(function (x) { x.pause(); x.currentTime = 0; });
-      rows.push({ row: row, anims: anims, wins: wins });
+      var r = reel(row, s, dir, { duration: 1000, easing: 'linear', fill: 'both' });
+      if (r) { r.anim.pause(); r.anim.currentTime = 0; reels.push(r); }
     });
     return {
-      set: function (p) { p = Math.max(0, Math.min(1, p)); rows.forEach(function (r) { r.anims.forEach(function (x) { x.currentTime = p * 1000; }); }); },
-      done: function () { rows.forEach(function (r) { r.wins.forEach(function (w) { w.remove(); }); r.row.classList.remove('is-turning'); }); }
+      set: function (p) { p = Math.max(0, Math.min(1, p)); reels.forEach(function (r) { r.anim.currentTime = p * 1000; }); },
+      done: function () { reels.forEach(function (r) { r.w.remove(); r.row.classList.remove('is-turning'); }); }
     };
   }
 
-  // Arriving from the menu: the list turns to the page you picked. Each line is a fixed window (a rectangle
-  // mask); in each one the old word slides up and out of the top as the next word slides up in from below,
-  // the lines a beat apart, so the page you picked ends up on top. It plays in step with the page swipe:
-  // it starts when the swipe starts, lasts as long (0.9s) and uses the same easing.
+  // Arriving from the menu on a project page: the reel turns to the page you picked, in step with the page
+  // swipe (it starts when the swipe starts, lasts as long, 0.9s, and uses the same easing).
   function turn() {
     var data; try { data = JSON.parse(sessionStorage.getItem('am-turn') || 'null'); sessionStorage.removeItem('am-turn'); } catch (_) {}
     if (!data || !data.stack || data.s < 1 || reduce) return;
-    var n = data.stack.length, s = data.s, ease = window.AM ? AM.css : 'ease', D = 900, BEAT = 70;
+    var s = data.s, ease = window.AM ? AM.css : 'ease', D = 900;
     var anims = [], later = [], started = false;
     function after(ms, fn) { if (started) setTimeout(fn, ms); else later.push([ms, fn]); }
     function start() {
@@ -431,55 +443,18 @@ try {
     setTimeout(start, 1500);                                   // (just in case)
 
     [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
-      var title = row.querySelector(':scope > p, :scope > .title-style');
-      if (!title) return;
-      // each window sits exactly where that line of the menu sits (so the spacing always matches the menu's)
-      var menu = row.querySelector('.am-menu'), cs = getComputedStyle(title), band = capBand(title, cs), pitch = title.offsetHeight + Math.round(title.offsetHeight * 0.3);
-      // (to the fraction of a pixel; the bottom corner is turned upside down, so measure it from the other end)
-      var flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
-      function top(el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; }
-      function lineTop(j) {
-        var l = j && menu && menu.children[j - 1];
-        return l ? top(l) : top(title) + j * pitch;
-      }
-      row.classList.add('is-turning');
-      var windows = data.stack.map(function (old, j) {
-        var w = document.createElement('span');
-        w.className = 'am-turn-window';
-        w.setAttribute('aria-hidden', 'true');
-        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + (lineTop(j) + band.off) + 'px;color:' + cs.color;
-        var out = document.createElement('span'), inn = document.createElement('span');
-        out.className = inn.className = 'title-style am-turn';
-        out.style.lineHeight = inn.style.lineHeight = cs.lineHeight;   // exactly the menu's lines, so nothing jumps at the hand-over
-        out.textContent = old;
-        inn.textContent = data.stack[(j + s) % n];
-        if (!j) inn.style.color = 'var(--_colours---red--100)';  // the page you picked comes in red, then settles
-        w.appendChild(out); w.appendChild(inn);
-        row.appendChild(w); cut(w, out, inn, band);
-        var Dh = band.h;
-        var o = { duration: D, delay: j * BEAT, easing: ease, fill: 'both' }, up = data.dir !== -1;   // (going back, the words roll down instead)
-        [out.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + (up ? -Dh : Dh) + 'px)' }], o),
-         inn.animate([{ transform: 'translateY(' + (up ? Dh : -Dh) + 'px)' }, { transform: 'translateY(0)' }], o)].forEach(function (a) { if (!started) a.pause(); anims.push(a); });
-        return { w: w, inn: inn };
-      });
-      after(D + (n - 1) * BEAT, function () {
-        windows[0].inn.style.transition = 'color .25s'; windows[0].inn.style.color = cs.color;
-        // where the menu stays open, the windows now read exactly as the new page's menu: hand over to it
-        if (row.classList.contains('is-pinned')) {
-          setTimeout(function () { windows.forEach(function (x) { x.w.remove(); }); row.classList.remove('is-turning'); }, 250);
-          return;
-        }
-        // elsewhere the other pages flip away letter by letter
-        var longest = 0;
-        windows.slice(1).forEach(function (x) {
-          if (window.AMFlip) AMFlip.split(x.inn);
-          [].forEach.call(x.inn.querySelectorAll('.am-ch'), function (c, i) {
-            c.animate([{ transform: 'perspective(600px) rotateX(0deg)', opacity: 1 }, { transform: 'perspective(600px) rotateX(90deg)', opacity: 0 }],
-              { duration: 280, delay: i * 18, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
-            longest = Math.max(longest, 280 + i * 18);
-          });
-        });
-        setTimeout(function () { windows.forEach(function (x) { x.w.remove(); }); row.classList.remove('is-turning'); }, longest + 30);
+      var r = reel(row, s, data.dir, { duration: D, easing: ease, fill: 'both' });
+      if (!r) return;
+      if (!started) r.anim.pause();
+      anims.push(r.anim);
+      var cs = getComputedStyle(row.querySelector(':scope > p, :scope > .title-style'));
+      r.chosen.style.color = 'var(--_colours---red--100)';       // the page you picked travels in red, then settles
+      after(D, function () {
+        r.chosen.style.transition = 'color .25s'; r.chosen.style.color = cs.color;
+        // where the menu stays open, the reel now reads exactly as the new page's menu: hand over to it
+        if (row.classList.contains('is-pinned')) { setTimeout(function () { r.w.remove(); row.classList.remove('is-turning'); }, 250); return; }
+        // elsewhere the other pages fade away
+        r.w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 250, fill: 'forwards' }).onfinish = function () { r.w.remove(); row.classList.remove('is-turning'); };
       });
     });
   }

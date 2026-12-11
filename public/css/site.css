@@ -60,10 +60,10 @@ so this plays at the same time as the swipe. */
 .title-row.is-turning { overflow: visible !important; }
 .title-row.is-turning > .title-style:not(.am-turn) { visibility: hidden; }
 .title-row.is-turning > .am-menu { visibility: hidden; }
-/* the turn: each line of the menu is a window; words slide up through it (js: nav turn) */
+/* the turn: the menu's words as one column (a reel) seen through one window (js: nav reel) */
+.am-turn-reel { position: absolute; left: 0; top: 0; display: block; }
+.am-turn-reel .am-turn { position: absolute; left: 0; display: block; white-space: nowrap; }
 .am-turn-window { position: absolute; display: block; white-space: nowrap; clip-path: inset(0 -100vw 0 -4px); }  /* clips above and below only */
-.am-turn-window .am-turn { display: block; position: absolute; left: 0; top: 0; line-height: inherit; }
-.am-turn-window .am-turn:first-child { position: relative; }
 .am-turn { position: absolute; margin: 0; white-space: nowrap; pointer-events: none; }
 .title-row.am-instant,
 .title-row.am-instant * { transition: none !important; }
