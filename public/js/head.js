@@ -105,12 +105,9 @@ try {
 
   // Arriving from another page of the site: skip the red curtain loader so the page morphs straight in
   // Remember which page we're leaving, so Works can tell when it's coming back from a project
-  addEventListener('pagehide', function () { if (window.self === window.top) ss('am-left', location.pathname); });
+  addEventListener('pagehide', function () { ss('am-left', location.pathname); });
   var backFromProject = location.pathname === '/' && ss('am-left') && ss('am-left') === ss('am-open') && !ss('am-menu');
-  // (a page shown as a preview inside another, for hold and swipe, never shows the curtain either, nor its own
-  // corner menus and top bar: the page it's inside keeps showing those)
-  if (window.self !== window.top) D.classList.add('am-peek');
-  if (window.self !== window.top || backFromProject || (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname)))) {
+  if (backFromProject || (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname)))) {
     D.classList.add('am-vt');
     D.classList.remove('am-ld', 'am-hold');
   }
@@ -145,7 +142,7 @@ try {
       var swipe = ss('am-swipe'); ss('am-swipe', null);
       if (!e.viewTransition) { D.classList.remove('am-vt'); ss(KEY, null); return; }
       // arrived from the corner menu: the pages swipe instead of cross-fading
-      if (swipe) { D.classList.add('am-swipe'); if (swipe === 'down') D.classList.add('am-swipe-down'); e.viewTransition.finished.finally(function () { D.classList.remove('am-swipe', 'am-swipe-down'); }); }
+      if (swipe) { D.classList.add('am-swipe'); e.viewTransition.finished.finally(function () { D.classList.remove('am-swipe'); }); }
       // (coming back to Works from a project is handled by the carousel: it plays the opening backwards)
       e.viewTransition.finished.finally(function () {
         ss(KEY, null);

@@ -82,20 +82,10 @@ so they float still while
 .contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }  /* same spot on About and Contact,
 as in the Figma */
 @keyframes amSwipeOut { to { transform: translateY(-100%); } }
-/* going back a page (hold and swipe down): the pages swipe down instead */
-html.am-swipe-down::view-transition-old(root) { animation-name: amSwipeOutDown; }
-html.am-swipe-down::view-transition-new(root) { animation-name: amSwipeInDown; }
-@keyframes amSwipeOutDown { to { transform: translateY(100%); } }
-@keyframes amSwipeInDown { from { transform: translateY(-100%); } }
-/* hold and swipe (js: holdswipe): held,
-the page gives a little to show it's been picked up */
-/* the pages next door, waiting off screen to be dragged into view */
-html.am-peek .title-row, html.am-peek .top-bar, html.am-peek .cursor-wrapper, html.am-peek .contact-links { visibility: hidden !important; }
-.contact-links.am-stay { z-index: 900; }   /* (above the page coming in, when it stays put) */
-.am-next-page { position: fixed; left: 0; top: 0; width: 100vw; height: 100%; border: 0; z-index: 850; pointer-events: none; background: transparent; }
+/* hold and swipe (js: panels): held, the page gives a little to show it's been picked up */
 main { transition: scale .25s var(--am-ease); }
-html.am-held main { scale: .985; }
-@media (hover: none) { html:has(.fc, .screen-about, .screen-contact) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }}
+html.am-held:not(.am-panels-moving) main { scale: .985; }   /* (and back to full size once you drag) */
+@media (hover: none) { html.page-panels { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }}
 @keyframes amSwipeIn { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
@@ -158,7 +148,7 @@ from the very first frame */
 /* Text colour says what you can do: anything you can click is black; text you can't click (the name
    and clock, small labels, Instagram until it has a link) is grey. Slightly deeper grey on red. */
 :root { --am-meta: var(--_colours---grey--700); }
-:root:has(.screen-about),
+html[data-panel="about"],
 .project,
 [data-bg-section="hero"] { --am-meta: var(--_colours---grey--800); }
 .top-bar .nav-name,
@@ -498,7 +488,7 @@ mirrored */
   .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; transition: opacity .3s var(--am-ease); }
   .top-bar .nav-name-link,
 .top-bar .nav-name { display: none !important; }
-  html:has(.fc-toggle) .top-bar .nav-info { display: none !important; }
+  html[data-panel="works"] .top-bar .nav-info { display: none !important; }
   .fc-toggle { left: auto; right: var(--_layout---grid-margin); transform: none; top: 14px !important; transition: opacity .3s var(--am-ease); }
   .fc-toggle button { padding: 11px 14px 9px; white-space: nowrap; }
   .fc { --fc-w: min(62vw, calc((100svh - 260px) / 1.25)); }
@@ -555,3 +545,11 @@ level with the bottom title */
 @keyframes amPulse{0%,100%{opacity:1}50%{opacity:.45}}.am-sk{isolation:isolate}.am-sk:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--_colours---grey--300,#e5ebe5);animation:amPulse 1.4s ease-in-out infinite}.am-wait{opacity:0!important}.am-in{transition:opacity .6s ease}
 /* layering: cursor on top, the top bar above the page with no fill; no cursor on touch screens (js: linklayer) */
 body .cursor-wrapper,body .cursor{z-index:9700!important}body .top-bar{z-index:8900!important;background:none!important}@media(hover:none){.cursor-wrapper{display:none!important}}
+
+/* ---- Works, About and Contact: one page, three panels (js: panels) ------------------------------- */
+.page-panels .panels { position: fixed; inset: 0; overflow: hidden; }
+.page-panels .panel { position: absolute; inset: 0; overflow: hidden; background-color: var(--_colours---grey--100); }
+/* (panels not showing aren't drawn at all, whatever their contents say) */
+.page-panels .panel:not(.is-current):not(.is-moving) { visibility: hidden; content-visibility: hidden; }
+/* the email/CV/Instagram list belongs to About and Contact */
+html[data-panel="works"]:not(.am-panels-moving) .contact-links { visibility: hidden; }

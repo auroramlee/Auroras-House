@@ -68,7 +68,7 @@ function load(){secs=[].slice.call(document.querySelectorAll('[data-bg-section]'
 function pick(){if(!secs.length)return;var end=H.scrollHeight-innerHeight-2,el=scrollY<=0?secs[0]:scrollY>=end?secs[secs.length-1]:at(innerHeight/2);
 var c=el&&colour(el);if(c&&c!==cur){cur=c;H.style.backgroundColor=B.style.backgroundColor=c;meta.content=c;}
 }
-function go(){load();
+function go(){if(H.classList.contains('page-panels'))return;load();
 meta=document.querySelector('meta[name="theme-color"]')||document.head.appendChild(Object.assign(document.createElement('meta'),{name:'theme-color'}));
 H.style.transition=B.style.transition='background-color .4s ease';pick();
 addEventListener('scroll',pick,{passive:true});addEventListener('resize',function(){load();cur=null;pick();});
@@ -177,13 +177,31 @@ try {
    come back in at the bottom, until the one you picked is the title; then the page changes. */
 (function () {
   var PAGES = [['Works', '/'], ['About', '/about'], ['Contact', '/contact']];
-  var here = location.pathname.replace(/\/$/, '') || '/';
+  // (Works, About and Contact are panels of one page: the page says which one is showing)
+  var shell = document.documentElement.classList.contains('page-panels');
+  var PANEL = { works: '/', about: '/about', contact: '/contact' };
+  var here = shell ? PANEL[document.documentElement.dataset.panel] || '/' : location.pathname.replace(/\/$/, '') || '/';
   var hover = matchMedia('(hover: hover)').matches;
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var at = -1;
   PAGES.forEach(function (p, i) { if (p[1] === here) at = i; });
   // the pages listed under the title, in order, carrying on round from the current page
   var LIST = at < 0 ? PAGES.slice() : PAGES.slice(at + 1).concat(PAGES.slice(0, at));
+
+  // Changing panel: the corner titles and their lists now read from the new page (the roll has just shown
+  // exactly this, so nothing visibly changes)
+  function setPage(path) {
+    at = -1; PAGES.forEach(function (p, i) { if (p[1] === path) at = i; });
+    here = path; LIST = PAGES.slice(at + 1).concat(PAGES.slice(0, at));
+    [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
+      var title = row.querySelector(':scope > p, :scope > .title-style');
+      if (title) { title.textContent = PAGES[at][0]; title.dataset.full = PAGES[at][0]; title.removeAttribute('data-am-split'); }
+      [].forEach.call(row.querySelectorAll('.am-menu-link'), function (a, i) {
+        a.href = LIST[i][1]; a.textContent = LIST[i][0]; a.setAttribute('aria-label', LIST[i][0]); a.removeAttribute('data-am-split');
+        if (window.AMFlip) AMFlip.split(a);
+      });
+    });
+  }
 
   // Phones: an open menu would sit on top of the page's own things, so the page is covered with its own
   // colour first (a plain veil) and the pages are listed on that; tap anywhere else to close
@@ -222,6 +240,7 @@ try {
     });
     row.appendChild(menu);
     var title = row.querySelector(':scope > p, :scope > .title-style');
+    if (shell && title && at > -1) { title.textContent = PAGES[at][0]; title.dataset.full = PAGES[at][0]; }
 
     // Even spacing: the gap from the title to the first page equals the gap between pages
     var pitch = 0;
@@ -246,7 +265,7 @@ try {
     var shut = 0;
     // On Works, About and Contact both corner menus are always open; on project pages a menu
     // opens when you point at or tap the title
-    var pinned = !!document.querySelector('.fc, .screen-about, .screen-contact');
+    var pinned = shell;
     var openedAt = 0;
     function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); if (!pinned) veil(true); }
     function close() {
@@ -261,7 +280,6 @@ try {
       row.addEventListener('mouseleave', close);
     }
     // (on a first visit the curtain opens and the titles slide into the corners first; then the pages flip in)
-    row._amGo = go;                                   // (the hold-and-swipe gesture uses it)
     if (pinned) {
       row.classList.add('is-pinned');
       var H = document.documentElement;
@@ -276,14 +294,14 @@ try {
     // Picking a page: go straight away. The page swipes up and the new one swipes in, and at the same
     // moment the corner titles swipe up too (old name out, new name in), all in one movement
     // (the swipe itself is a page-to-page View Transition: see site.css, section 1)
-    function go(link, dir) {
+    function go(link) {
       if (switching) return;
       switching = true;
       // hand the turn over to the next page: what the stack looks like now, and which one was picked
       var stack = [title.textContent.trim()].concat([].slice.call(menu.children).map(function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
       try {
-        sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', dir < 0 ? 'down' : '1');
-        sessionStorage.setItem('am-turn', JSON.stringify({ stack: stack, s: stack.indexOf(link.getAttribute('aria-label') || link.textContent.trim()), dir: dir < 0 ? -1 : 1 }));
+        sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1');
+        sessionStorage.setItem('am-turn', JSON.stringify({ stack: stack, s: stack.indexOf(link.getAttribute('aria-label') || link.textContent.trim()) }));
       } catch (_) {}
       // the menu stays open while the next page loads; on the next page it carries straight on into the turn
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
@@ -295,7 +313,9 @@ try {
       if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       e.stopPropagation();
-      go(link);
+      // on the panels page the page doesn't change: the panels slide (js: panels); elsewhere it's a new page
+      if (shell && window.AMPanels) AMPanels.go(link.getAttribute('href'), [].indexOf.call(menu.children, link) + 1);
+      else go(link);
     }, true);
     row.addEventListener('click', function (e) {
       if (e.target.closest('.am-menu-link')) return;
@@ -428,7 +448,7 @@ try {
     if (window.MutationObserver) { var mo = new MutationObserver(function () { veil(!!document.querySelector('.title-row.is-open:not(.is-pinned)')); });   // (menus that always stay open never need it)
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { mo.observe(r, { attributes: true, attributeFilter: ['class'] }); }); }
     turn();
-    window.AMNav = { turn: turn, roll: roll };
+    window.AMNav = { turn: turn, roll: roll, set: setPage, here: function () { return here; } };
     document.addEventListener('click', function (e) {
       [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-switching):not(.is-pinned)'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });   // (menus that stay open, stay open)
     });
@@ -446,143 +466,6 @@ try {
 })();
 } catch (e) { console.error('nav.js', e); }
 
-/* ---- Hold and swipe to change page (Works, About, Contact) ----
-   Press and hold anywhere (the menus included): the phone gives a tap and the page sinks back a touch. Then
-   drag: the whole page moves with your finger and the next page (dragging up) or the one before (down)
-   comes into view behind it, live; they're the real pages, loaded quietly the moment you hold. Let go
-   past a quarter of the screen, or with a flick, and it carries on and you're there; otherwise it slides
-   back. A normal swipe or drag (moving straight away) is left to the page. */
-try {
-(function () {
-  var d = document, H = d.documentElement, HOLD = 380;
-  if (window.self !== window.top) return;              // (not inside the preview of itself)
-  // a tap you can feel: vibrate where phones allow it; on iPhone, a switch being flicked gives one
-  var sw = null;
-  function haptic() {
-    if (navigator.vibrate) { navigator.vibrate(10); return; }
-    try {
-      if (!sw) { sw = d.createElement('label'); sw.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
-        sw.innerHTML = '<input type="checkbox" switch>'; d.body.appendChild(sw); }
-      sw.click();
-    } catch (_) {}
-  }
-  function init() {
-    if (!d.querySelector('.fc, .screen-about, .screen-contact')) return;
-    var row = d.querySelector('.title-row:not(.bottom)'), main = d.querySelector('main');
-    var links = row && row.querySelector('.am-menu') ? [].slice.call(row.querySelector('.am-menu').children) : [];
-    if (!links.length || !main) return;
-    var next = links[0].href, prev = links[links.length - 1].href;
-    var timer = 0, held = false, x0 = 0, y0 = 0, dy = 0, id = null, blockUntil = 0, lt = 0, ly = 0, v = 0, frames = {}, leaving = false;
-
-    // the pages next door, ready behind this one
-    function frame(url, below) {
-      if (frames[url]) return frames[url];
-      var f = d.createElement('iframe');
-      f.src = url; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
-      f.className = 'am-next-page';
-      f.style.transform = 'translateY(' + (below ? 100 : -100) + '%)';
-      H.appendChild(f);
-      return (frames[url] = f);
-    }
-    function place(y, anim) {
-      var h = innerHeight, tr = anim ? 'transform ' + anim : '';
-      var mv = movers(y || dy);
-      all().forEach(function (el) {
-        var on = mv.indexOf(el) > -1;
-        el.style.transition = on && anim ? 'translate ' + anim : '';
-        el.style.translate = on && y ? '0 ' + y + 'px' : '';
-      });
-      if (!anim) menuRoll(y);
-      var fn = frames[next], fp = frames[prev];
-      if (fn) { fn.style.transition = tr; fn.style.transform = 'translateY(' + (h + Math.min(0, y)) + 'px)'; }
-      if (fp && fp !== fn) { fp.style.transition = tr; fp.style.transform = 'translateY(' + (-h + Math.max(0, y)) + 'px)'; }
-    }
-    function clear() { for (var k in frames) frames[k].remove(); frames = {}; if (rl) { rl.done(); rl = null; } rdir = 0; }
-    // only the page itself moves: the corner menus, the top bar and the cursor stay put (and above the page
-    // coming in), and the menu rolls with your finger towards the new page
-    var rl = null, rdir = 0;
-    // (the email/CV/Instagram list sits in the same spot on About and Contact, so going between those two it
-    // stays put as well; going to Works it leaves with the page)
-    var links2 = d.querySelector('.contact-links');
-    function shared(url) { return /\/(about|contact)(\.html)?$/.test(new URL(url, location.href).pathname); }
-    function movers(y) {
-      var keepLinks = links2 && shared(y < 0 ? next : prev);
-      if (links2) links2.classList.toggle('am-stay', !!keepLinks);
-      var out = [];
-      (function walk(list) {
-        [].forEach.call(list, function (el) {
-          if (el.matches('.title-row, .top-bar, .cursor-wrapper, .am-h, script, style, link')) return;
-          if (keepLinks && el === links2) return;
-          if (keepLinks && el.contains(links2)) walk(el.children); else out.push(el);   // (go inside whatever holds it)
-        });
-      })(d.body.children);
-      return out;
-    }
-    function all() { var a = []; (function w(l) { [].forEach.call(l, function (el) { a.push(el); if (links2 && el.contains(links2) && el !== links2) w(el.children); }); })(d.body.children); return a; }
-    function menuRoll(y) {
-      var dir = y < 0 ? 1 : y > 0 ? -1 : 0;
-      if (dir !== rdir) { if (rl) rl.done(); rl = dir && window.AMNav ? AMNav.roll(dir > 0 ? 1 : links.length, dir) : null; rdir = dir; }
-      if (rl) rl.set(Math.abs(y) / innerHeight);
-    }
-
-    // the menu roll follows the page to where it ends up
-    function rollTo(p1, ms) {
-      if (!rl) return;
-      var r = rl, p0 = Math.abs(dy) / innerHeight, t0 = performance.now();
-      (function f(now) { var k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); r.set(p0 + (p1 - p0) * e); if (k < 1) requestAnimationFrame(f); })(t0);
-    }
-    function pos(e) { var p = e.touches ? e.touches[0] : e; return p && [p.clientX, p.clientY]; }
-    function down(e) {
-      if (e.button || leaving) return;
-      var p = pos(e); if (!p) return;
-      x0 = p[0]; y0 = ly = p[1]; dy = 0; v = 0; lt = performance.now(); held = false; id = e.touches ? 'touch' : 'mouse';
-      clearTimeout(timer);
-      timer = setTimeout(function () {                        // held still long enough: picked up
-        held = true; H.classList.add('am-held'); haptic();
-        frame(next, true); frame(prev, false); place(0);
-      }, HOLD);
-    }
-    function move(e) {
-      if (!id) return;
-      var p = pos(e); if (!p) return;
-      if (!held) { if (Math.abs(p[0] - x0) + Math.abs(p[1] - y0) > 8) { clearTimeout(timer); id = null; } return; }   // a normal swipe
-      e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();   // ours now
-      var now = performance.now();
-      v = 0.7 * v + 0.3 * (p[1] - ly) / Math.max(1, now - lt); ly = p[1]; lt = now;
-      dy = p[1] - y0;
-      place(dy);
-    }
-    function up(e) {
-      clearTimeout(timer);
-      if (!held) { id = null; return; }
-      e.stopImmediatePropagation();
-      held = false; id = null; H.classList.remove('am-held');
-      blockUntil = performance.now() + 400;                   // the click this release makes doesn't open or turn anything
-      var h = innerHeight, go = Math.abs(dy) > h * 0.25 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(dy) && Math.abs(dy) > 20);
-      if (!go) { place(0, '.4s cubic-bezier(.2,.8,.3,1)'); rollTo(0, 400); setTimeout(clear, 420); return; }
-      // carry on at the finger's speed and land on the page
-      leaving = true;
-      var ms = Math.max(180, Math.min(420, (h - Math.abs(dy)) / Math.max(1.2, Math.abs(v))));
-      place(dy < 0 ? -h : h, ms + 'ms cubic-bezier(.25,.6,.3,1)');
-      rollTo(1, ms);
-      var url = dy < 0 ? next : prev;
-      setTimeout(function () { location.href = url; }, ms);
-    }
-    addEventListener('touchstart', down, { capture: true, passive: true });
-    addEventListener('touchmove', move, { capture: true, passive: false });
-    addEventListener('touchend', up, { capture: true });
-    addEventListener('touchcancel', up, { capture: true });
-    addEventListener('mousedown', down, { capture: true });
-    addEventListener('mousemove', move, { capture: true });
-    addEventListener('mouseup', up, { capture: true });
-    addEventListener('pointermove', function (e) { if (held) e.stopImmediatePropagation(); }, { capture: true });
-    addEventListener('click', function (e) { if (performance.now() < blockUntil) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true });
-    addEventListener('contextmenu', function (e) { if (held || id) e.preventDefault(); }, { capture: true });   // (no long-press menu)
-    addEventListener('pageshow', function (e) { if (e.persisted) { leaving = false; place(0); clear(); } });   // back button
-  }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
-})();
-} catch (e) { console.error('holdswipe.js', e); }
 
 /* ---- Flips: letters turn over like a split-flap board ----
    The site's motion is the flip: cards flip, and so do letters. Text that should flip is split into
@@ -909,15 +792,14 @@ try {
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function init() {
-    var page, panels, start;
-    if ((page = d.querySelector('.screen-contact'))) {
-      var sq = d.querySelector('[data-tz-square]'); if (!sq) return;
-      panels = [[sq]]; start = ['#fff59e', '#e81900'];
-    } else if ((page = d.querySelector('.screen-about'))) {
-      panels = [].map.call(d.querySelectorAll('.faq-card'), function (c) { return [].slice.call(c.querySelectorAll('.faq-face')); });
-      if (!panels.length) return;
-      start = null;                         // About only uses Sanzo Wada's pairs
-    } else return;
+    var sq = d.querySelector('.screen-contact [data-tz-square]'), cards = d.querySelectorAll('.screen-about .faq-card');
+    if (sq) setup(d.querySelector('.screen-contact'), 'contact', [[sq]], ['#fff59e', '#e81900']);
+    if (cards.length) setup(d.querySelector('.screen-about'), 'about',
+      [].map.call(cards, function (c) { return [].slice.call(c.querySelectorAll('.faq-face')); }), null);   // About: only Wada's pairs
+  }
+  // (About and Contact are panels of one page: each one only takes the scroll while it's the one showing)
+  function setup(page, name, panels, start) {
+    function showing() { return (H.dataset.panel || name) === name && !H.classList.contains('am-panels-moving'); }
     var pairs = (start ? [start] : []).concat(PAIRS), N = pairs.length;
 
     // a layer: the page, or one card / the panel. faces[0] is what you see; a card's back gets the colour
@@ -927,13 +809,7 @@ try {
     var CARDS = panels.map(function (f, i) { return layer(f, 1, 0.06 + i * 0.07); });
     var ALL = [P].concat(CARDS);
 
-    // which pair is showing: random, except that a page shown as a preview (hold and swipe) and the page you
-    // then land on use the same one, so nothing changes as you arrive
-    var key = 'am-pair:' + location.pathname, at;
-    try { at = sessionStorage.getItem(key); } catch (_) {}
-    if (window.self !== window.top) { at = Math.floor(Math.random() * N); try { sessionStorage.setItem(key, at); } catch (_) {} }
-    else if (at !== null && at !== undefined) { at = +at % N; try { sessionStorage.removeItem(key); } catch (_) {} }
-    else at = Math.floor(Math.random() * N);
+    var at = Math.floor(Math.random() * N);   // which pair is showing (a random one each visit)
     var count = 0;                            // how far along from where the visit started
     var acc = 0, lastIn = 0, raf = 0, lastT = 0;
     var streak = 0, lastLand = 0, band = 0, bandV = 0;
@@ -946,7 +822,7 @@ try {
       L.faces[0].style.backgroundImage = img;
       L.faces.forEach(function (f, j) { if (!j || !L.sweeps.length) f.style.backgroundColor = L.base; });
     }
-    function setBase(L, c) { L.base = c; if (L === P) H.style.backgroundColor = d.body.style.backgroundColor = c; }
+    function setBase(L, c) { L.base = c; if (L === P && showing()) H.style.backgroundColor = d.body.style.backgroundColor = c; }
     ALL.forEach(function (L) { setBase(L, pairs[at][L.k]); paint(L); });
 
     // a new pair starts sweeping in (each layer a beat after the one before, each sweep a little different)
@@ -1023,7 +899,7 @@ try {
 
     // scrolling (or a finger) moves things along
     function push(dy, touch) {
-      if (!dy) return;
+      if (!dy || !showing()) return;
       if (!touch) dy = Math.max(-160, Math.min(160, dy));
       var now = performance.now(), dir = dy > 0 ? 1 : -1;
       if (dir < 0 && count <= 0) {                             // nothing before the start: rubber band
@@ -1050,7 +926,7 @@ try {
     // speed, and where it would naturally stop decides what happens.
     var fx = null, fy = null, ft = 0, fv = 0;
     function span() { return Math.max(190, innerHeight * 0.27); }
-    d.addEventListener('touchstart', function (e) { var p = e.touches[0]; fx = p.clientX; fy = p.clientY; ft = performance.now(); fv = 0; }, { passive: true, capture: true });
+    d.addEventListener('touchstart', function (e) { if (!showing()) return; var p = e.touches[0]; fx = p.clientX; fy = p.clientY; ft = performance.now(); fv = 0; }, { passive: true, capture: true });
     d.addEventListener('touchmove', function (e) {
       if (fy === null) return;
       if (e.cancelable) e.preventDefault();
@@ -1061,6 +937,7 @@ try {
       push(dd * SPAN / span(), true);
     }, { passive: false, capture: true });
     d.addEventListener('touchend', function () {
+      if (fy === null) return;
       fx = fy = null; lastIn = 0;
       var sp = performance.now() - ft > 120 ? 0 : fv * 1000 / span();   // screens per second (0 if it had stopped)
       var lead = null;

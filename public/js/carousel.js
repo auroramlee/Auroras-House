@@ -267,8 +267,11 @@
 
   /* ---- Input ---- */
   var wheelTimer = 0;
+  // (Works is a panel of one page with About and Contact: the carousel only listens while it's showing)
+  var H = document.documentElement;
+  function showing() { return !H.classList.contains('page-panels') || (H.dataset.panel === 'works' && !H.classList.contains('am-panels-moving')); }
   addEventListener('wheel', function (e) {
-    if (e.ctrlKey) return;
+    if (e.ctrlKey || !showing()) return;
     e.preventDefault();
     var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (e.deltaMode === 1) d *= 32; else if (e.deltaMode === 2) d *= innerHeight;
@@ -283,7 +286,7 @@
   // a drag can start anywhere on the page (the white around and under the cards too), except on the
   // toggle, the menus and other links outside the cards
   document.addEventListener('pointerdown', function (e) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !showing()) return;
     if (!stage.contains(e.target) && e.target.closest && e.target.closest('a, button, .title-row, .fc-toggle, .top-bar')) return;
     down = true; dragged = false; axis = ''; sx = lx = e.clientX; sy = ly = e.clientY; lt = performance.now(); vel = 0; startOff = offset;
     if (offTween) offTween.stop = true;
@@ -322,6 +325,7 @@
   stage.addEventListener('dragstart', function (e) { e.preventDefault(); });
 
   addEventListener('keydown', function (e) {
+    if (!showing()) return;
     if (e.target.closest && e.target.closest('input,textarea,[role=tab]')) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); turnBy(1); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); turnBy(-1); }
