@@ -89,6 +89,9 @@ html.am-swipe-down::view-transition-new(root) { animation-name: amSwipeInDown; }
 @keyframes amSwipeInDown { from { transform: translateY(-100%); } }
 /* hold and swipe (js: holdswipe): held,
 the page gives a little to show it's been picked up */
+/* the pages next door, waiting off screen to be dragged into view */
+.am-next-page { position: fixed; left: 0; top: 0; width: 100vw; height: 100%; border: 0; z-index: 9800; pointer-events: none; background: transparent; }
+html:has(.am-next-page) body { overflow: visible; }
 main { transition: scale .25s var(--am-ease); }
 html.am-held main { scale: .985; }
 @media (hover: none) { html:has(.fc, .screen-about, .screen-contact) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }}

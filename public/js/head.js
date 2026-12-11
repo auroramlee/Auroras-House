@@ -105,9 +105,10 @@ try {
 
   // Arriving from another page of the site: skip the red curtain loader so the page morphs straight in
   // Remember which page we're leaving, so Works can tell when it's coming back from a project
-  addEventListener('pagehide', function () { ss('am-left', location.pathname); });
+  addEventListener('pagehide', function () { if (window.self === window.top) ss('am-left', location.pathname); });
   var backFromProject = location.pathname === '/' && ss('am-left') && ss('am-left') === ss('am-open') && !ss('am-menu');
-  if (backFromProject || (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname)))) {
+  // (a page shown as a preview inside another, for hold and swipe, never shows the curtain either)
+  if (window.self !== window.top || backFromProject || (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname)))) {
     D.classList.add('am-vt');
     D.classList.remove('am-ld', 'am-hold');
   }

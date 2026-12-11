@@ -412,55 +412,90 @@ try {
 } catch (e) { console.error('nav.js', e); }
 
 /* ---- Hold and swipe to change page (Works, About, Contact) ----
-   Press and hold anywhere on the page (the menus included) until the page gives a little, then swipe: up goes
-   to the next page in the menu, down to the one before. The page follows your finger a little while you
-   drag; let go past the mark and it changes page (the menu rolls and the page swipes the same way),
-   otherwise it settles back. A normal swipe or drag (moving straight away) is left to the page. */
+   Press and hold anywhere (the menus included): the phone gives a tap and the page sinks back a touch. Then
+   drag: the whole page moves with your finger and the next page (dragging up) or the one before (down)
+   comes into view behind it, live; they're the real pages, loaded quietly the moment you hold. Let go
+   past a quarter of the screen, or with a flick, and it carries on and you're there; otherwise it slides
+   back. A normal swipe or drag (moving straight away) is left to the page. */
 try {
 (function () {
-  var d = document, H = d.documentElement, HOLD = 380, MARK = 70;
+  var d = document, H = d.documentElement, HOLD = 380;
+  if (window.self !== window.top) return;              // (not inside the preview of itself)
+  // a tap you can feel: vibrate where phones allow it; on iPhone, a switch being flicked gives one
+  var sw = null;
+  function haptic() {
+    if (navigator.vibrate) { navigator.vibrate(10); return; }
+    try {
+      if (!sw) { sw = d.createElement('label'); sw.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
+        sw.innerHTML = '<input type="checkbox" switch>'; d.body.appendChild(sw); }
+      sw.click();
+    } catch (_) {}
+  }
   function init() {
     if (!d.querySelector('.fc, .screen-about, .screen-contact')) return;
     var row = d.querySelector('.title-row:not(.bottom)'), main = d.querySelector('main');
-    if (!row || !main) return;
-    var timer = 0, held = false, x0 = 0, y0 = 0, dy = 0, id = null, blockUntil = 0;
+    var links = row && row.querySelector('.am-menu') ? [].slice.call(row.querySelector('.am-menu').children) : [];
+    if (!links.length || !main) return;
+    var next = links[0].href, prev = links[links.length - 1].href;
+    var timer = 0, held = false, x0 = 0, y0 = 0, dy = 0, id = null, blockUntil = 0, lt = 0, ly = 0, v = 0, frames = {}, leaving = false;
+
+    // the pages next door, ready behind this one
+    function frame(url, below) {
+      if (frames[url]) return frames[url];
+      var f = d.createElement('iframe');
+      f.src = url; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+      f.className = 'am-next-page';
+      f.style.transform = 'translateY(' + (below ? 100 : -100) + '%)';
+      H.appendChild(f);
+      return (frames[url] = f);
+    }
+    function place(y, anim) {
+      var h = innerHeight, tr = anim ? 'transform ' + anim : '';
+      d.body.style.transition = tr; d.body.style.transform = y ? 'translateY(' + y + 'px)' : '';
+      var fn = frames[next], fp = frames[prev];
+      if (fn) { fn.style.transition = tr; fn.style.transform = 'translateY(' + (h + Math.min(0, y)) + 'px)'; }
+      if (fp && fp !== fn) { fp.style.transition = tr; fp.style.transform = 'translateY(' + (-h + Math.max(0, y)) + 'px)'; }
+    }
+    function clear() { for (var k in frames) frames[k].remove(); frames = {}; }
+
     function pos(e) { var p = e.touches ? e.touches[0] : e; return p && [p.clientX, p.clientY]; }
     function down(e) {
-      if (e.button) return;
+      if (e.button || leaving) return;
       var p = pos(e); if (!p) return;
-      x0 = p[0]; y0 = p[1]; dy = 0; held = false; id = e.touches ? 'touch' : 'mouse';
+      x0 = p[0]; y0 = ly = p[1]; dy = 0; v = 0; lt = performance.now(); held = false; id = e.touches ? 'touch' : 'mouse';
       clearTimeout(timer);
       timer = setTimeout(function () {                        // held still long enough: picked up
-        held = true; H.classList.add('am-held');
-        if (navigator.vibrate) navigator.vibrate(8);
+        held = true; H.classList.add('am-held'); haptic();
+        frame(next, true); frame(prev, false); place(0);
       }, HOLD);
     }
     function move(e) {
       if (!id) return;
       var p = pos(e); if (!p) return;
       if (!held) { if (Math.abs(p[0] - x0) + Math.abs(p[1] - y0) > 8) { clearTimeout(timer); id = null; } return; }   // a normal swipe
-      // ours now: the page's own swipes and drags don't get this
-      e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();   // ours now
+      var now = performance.now();
+      v = 0.7 * v + 0.3 * (p[1] - ly) / Math.max(1, now - lt); ly = p[1]; lt = now;
       dy = p[1] - y0;
-      main.style.translate = '0 ' + (Math.sign(dy) * Math.pow(Math.abs(dy), 0.8)).toFixed(1) + 'px';
+      place(dy);
     }
     function up(e) {
       clearTimeout(timer);
       if (!held) { id = null; return; }
       e.stopImmediatePropagation();
       held = false; id = null; H.classList.remove('am-held');
-      var menu = row.querySelector('.am-menu'), links = menu ? menu.children : [];
-      if (Math.abs(dy) >= MARK && links.length && row._amGo) {
-        // swipe up: the next page (first in the menu); swipe down: the one before (last in the menu)
-        row._amGo(dy < 0 ? links[0] : links[links.length - 1], dy < 0 ? 1 : -1);
-      }
-      main.style.transition = 'translate .45s cubic-bezier(.2,.8,.3,1)'; main.style.translate = '';
-      setTimeout(function () { main.style.transition = ''; }, 460);
-      blockUntil = performance.now() + 400;                 // the click this release makes doesn't open or turn anything
+      blockUntil = performance.now() + 400;                   // the click this release makes doesn't open or turn anything
+      var h = innerHeight, go = Math.abs(dy) > h * 0.25 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(dy) && Math.abs(dy) > 20);
+      if (!go) { place(0, '.4s cubic-bezier(.2,.8,.3,1)'); setTimeout(clear, 420); return; }
+      // carry on at the finger's speed and land on the page
+      leaving = true;
+      var ms = Math.max(180, Math.min(420, (h - Math.abs(dy)) / Math.max(1.2, Math.abs(v))));
+      place(dy < 0 ? -h : h, ms + 'ms cubic-bezier(.25,.6,.3,1)');
+      var url = dy < 0 ? next : prev;
+      setTimeout(function () { location.href = url; }, ms);
     }
-    var opt = { capture: true, passive: false };
     addEventListener('touchstart', down, { capture: true, passive: true });
-    addEventListener('touchmove', move, opt);
+    addEventListener('touchmove', move, { capture: true, passive: false });
     addEventListener('touchend', up, { capture: true });
     addEventListener('touchcancel', up, { capture: true });
     addEventListener('mousedown', down, { capture: true });
@@ -469,6 +504,7 @@ try {
     addEventListener('pointermove', function (e) { if (held) e.stopImmediatePropagation(); }, { capture: true });
     addEventListener('click', function (e) { if (performance.now() < blockUntil) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true });
     addEventListener('contextmenu', function (e) { if (held || id) e.preventDefault(); }, { capture: true });   // (no long-press menu)
+    addEventListener('pageshow', function (e) { if (e.persisted) { leaving = false; place(0); clear(); } });   // back button
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
@@ -817,7 +853,13 @@ try {
     var CARDS = panels.map(function (f, i) { return layer(f, 1, 0.06 + i * 0.07); });
     var ALL = [P].concat(CARDS);
 
-    var at = Math.floor(Math.random() * N);   // which pair is showing
+    // which pair is showing: random, except that a page shown as a preview (hold and swipe) and the page you
+    // then land on use the same one, so nothing changes as you arrive
+    var key = 'am-pair:' + location.pathname, at;
+    try { at = sessionStorage.getItem(key); } catch (_) {}
+    if (window.self !== window.top) { at = Math.floor(Math.random() * N); try { sessionStorage.setItem(key, at); } catch (_) {} }
+    else if (at !== null && at !== undefined) { at = +at % N; try { sessionStorage.removeItem(key); } catch (_) {} }
+    else at = Math.floor(Math.random() * N);
     var count = 0;                            // how far along from where the visit started
     var acc = 0, lastIn = 0, raf = 0, lastT = 0;
     var streak = 0, lastLand = 0, band = 0, bandV = 0;
