@@ -563,3 +563,6 @@ html[data-panel="works"]:not(.am-panels-moving) .contact-links { visibility: hid
 .am-edge { position: fixed; left: 0; right: 0; height: 6px; z-index: 8000; pointer-events: none; background-color: var(--am-page, transparent); transition: background-color .3s; }
 .am-edge-top { top: 0; } .am-edge-bottom { bottom: 0; }
 html.am-hold .am-edge { display: none; }
+/* the top bar (name and clock) has nothing to click, so taps go through it to what's underneath
+   (on Works the toggle sits in the same corner) */
+.top-bar { pointer-events: none; }

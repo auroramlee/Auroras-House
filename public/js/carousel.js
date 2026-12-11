@@ -42,7 +42,9 @@
     pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
     tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
   }
-  tabs.forEach(function (x) { x.addEventListener('mouseenter', function () { placePill(x); }); });
+  // (pointing only where there's a real pointer: on a phone a first tap would count as pointing, and an iPhone
+  // then holds back the tap itself)
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) tabs.forEach(function (x) { x.addEventListener('mouseenter', function () { placePill(x); }); });
   var toggleBar = root.querySelector('.fc-toggle');
   if (toggleBar) toggleBar.addEventListener('mouseleave', function () { placePill(); });
 

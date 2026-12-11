@@ -7,8 +7,8 @@
 
    Ways to change page:
    - pick a page in a corner menu (the panels slide in 0.9s, with the site easing);
-   - hold anywhere until you feel a tap, then drag up (next page) or down (the one before): the panels
-     follow your finger; let go past a quarter of the screen, or with a flick, and it carries on;
+   - hold anywhere until you feel a tap, then move your thumb: up turns on to the next page, down back, a
+     page for every short movement, round and round like a dial; let go and it settles on the nearest;
    - the browser's back and forward buttons.
 
    Uses: AMNav.roll / set / here (js/site.js: nav), AM.ease (js/head.js). */
@@ -128,14 +128,41 @@
       sw.click();
     } catch (_) {}
   }
-  var timer = 0, held = false, id = null, x0 = 0, y0 = 0, dy = 0, ly = 0, lt = 0, v = 0, blockUntil = 0, drag = null;
+  // While held, the thumb turns the pages like a dial: every STEP px is a whole page, and you can keep going
+  // round all three. The pages follow your thumb (smoothed a touch); each page you pass gives a tap.
+  // Let go and it settles on the nearest page (a flick carries it on to the next).
+  var STEP = 90;
+  var timer = 0, held = false, id = null, x0 = 0, y0 = 0, ly = 0, lt = 0, v = 0, blockUntil = 0;
+  var X = 0, shown = 0, seg = null, base = 0, raf = 0, start = '';
+  function at(k) { return ORDER[((ORDER.indexOf(start) + k) % ORDER.length + ORDER.length) % ORDER.length]; }
+  // show position x (in pages from where you started: 1.5 = half way from the next page to the one after)
+  function render(x) {
+    var b = Math.floor(x), f = x - b;
+    if (!seg || b !== base) {
+      if (seg) { seg.end(false); haptic(); }
+      base = b;
+      var page = at(b);
+      if (page !== current) { if (window.AMNav) AMNav.set(panels[page].dataset.path); show(page); }
+      seg = Change(at(b + 1), 1, 1);                       // from this page towards the next one
+    }
+    seg.set(f);
+  }
+  function loop() {
+    shown += (X - shown) * 0.35;
+    if (Math.abs(X - shown) < 0.001) shown = X;
+    render(shown);
+    raf = shown === X ? 0 : requestAnimationFrame(loop);
+  }
   function pos(e) { var p = e.touches ? e.touches[0] : e; return p && [p.clientX, p.clientY]; }
   function down(e) {
     if (e.button || moving) return;
     var p = pos(e); if (!p) return;
-    x0 = p[0]; y0 = ly = p[1]; dy = 0; v = 0; lt = performance.now(); held = false; id = e.touches ? 'touch' : 'mouse';
+    x0 = p[0]; y0 = ly = p[1]; v = 0; lt = performance.now(); held = false; id = e.touches ? 'touch' : 'mouse';
     clearTimeout(timer);
-    timer = setTimeout(function () { held = true; H.classList.add('am-held'); haptic(); }, HOLD);
+    timer = setTimeout(function () {                         // held still long enough: picked up
+      held = true; H.classList.add('am-held'); haptic();
+      start = current; X = shown = 0; base = 0; seg = null;
+    }, HOLD);
   }
   function move(e) {
     if (!id) return;
@@ -143,15 +170,10 @@
     if (!held) { if (Math.abs(p[0] - x0) + Math.abs(p[1] - y0) > 8) { clearTimeout(timer); id = null; } return; }   // a normal swipe: the page's
     e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();                                              // ours now
     var now = performance.now();
-    v = 0.7 * v + 0.3 * (p[1] - ly) / Math.max(1, now - lt); ly = p[1]; lt = now;
-    dy = p[1] - y0;
-    var dir = dy < 0 ? 1 : -1;
-    if (drag && drag.dir !== dir) { drag.set(0); drag.end(false); drag = null; }
-    if (!drag && dy) {
-      var to = ORDER[(ORDER.indexOf(current) + (dir > 0 ? 1 : ORDER.length - 1)) % ORDER.length];
-      drag = Change(to, dir, dir > 0 ? 1 : ORDER.length - 1);
-    }
-    if (drag) drag.set(Math.min(1, Math.abs(dy) / innerHeight));
+    v = 0.7 * v + 0.3 * (ly - p[1]) / STEP / Math.max(1, now - lt) * 1000;   // pages per second (+ = thumb up)
+    ly = p[1]; lt = now;
+    X = (y0 - p[1]) / STEP;                                  // thumb up: on to the next page (from below)
+    if (!raf) raf = requestAnimationFrame(loop);
   }
   function up(e) {
     clearTimeout(timer);
@@ -159,16 +181,21 @@
     e.stopImmediatePropagation();
     held = false; id = null; H.classList.remove('am-held');
     blockUntil = performance.now() + 400;                    // the click this release makes doesn't open or turn anything
-    if (!drag) return;
-    var c = drag, h = innerHeight, p = Math.abs(dy) / h; drag = null; moving = c;
-    var arrive = p > 0.25 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(dy) && p > 0.03);
-    if (arrive) {
-      history.pushState({ panel: c.to }, '', panels[c.to].dataset.path);
-      d.title = panels[c.to].dataset.title;
-    }
-    // carry on at the finger's speed (or settle back)
-    var ms = arrive ? Math.max(180, Math.min(450, (1 - p) * h / Math.max(1.2, Math.abs(v)))) : 380;
-    run(c, p, arrive ? 1 : 0, ms);
+    cancelAnimationFrame(raf); raf = 0;
+    if (!seg) return;
+    // settle on the nearest page (a flick carries on to the next one)
+    var target = Math.round(shown + Math.max(-0.6, Math.min(0.6, v * 0.12)));
+    var from = shown, t0 = performance.now(), ms = 320 + 120 * Math.min(1, Math.abs(target - from));
+    moving = true;
+    (function f(now) {
+      var k = Math.min(1, (now - t0) / ms), e2 = 1 - Math.pow(1 - k, 3);
+      shown = from + (target - from) * e2; render(shown);
+      if (k < 1) { requestAnimationFrame(f); return; }
+      seg.end(false); seg = null; moving = null;
+      var page = at(target);
+      if (page !== current) { if (window.AMNav) AMNav.set(panels[page].dataset.path); show(page); }
+      if (page !== start) { history.pushState({ panel: page }, '', panels[page].dataset.path); d.title = panels[page].dataset.title; }
+    })(t0);
   }
   addEventListener('touchstart', down, { capture: true, passive: true });
   addEventListener('touchmove', move, { capture: true, passive: false });
