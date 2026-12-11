@@ -842,8 +842,13 @@ try {
   ];
   var STEP = 110;              // scroll (px) between one colour and the next
   var SPAN = 520;              // scroll (px) that drags a colour all the way across
-  var FOLLOW = 40, SPRING = 95, DAMP = 18;     // following the scroll; the spring after you let go (snappy, no wobble)
-  var PUSH = { k: 260, z: 1, max: 9 };         // how the cards lean with the colours (critically damped: no bounce)
+  // Following the scroll; then, once you let go, a spring aimed a little past the edge (OVER), so a colour
+  // reaches it still moving and stops dead there, landing, instead of creeping the last few per cent in
+  var FOLLOW = 40, SPRING = 95, DAMP = 18, OVER = 0.15;
+  // The cards: they lean with the colours passing through them, steadily (no wobble while leaning); when the
+  // last colour lands they're slammed the way it was going, as hard as it hit, and spring back with a little
+  // give (one overshoot past their place, then still)
+  var PUSH = { k: 260, z: 1, max: 9 }, GIVE = { k: 224, z: 0.5 };
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function init() {
@@ -908,19 +913,19 @@ try {
           var nx = s.x + (s.tx - s.x) * (1 - Math.exp(-dt * FOLLOW));
           s.v = dt ? (nx - s.x) / dt : 0; s.x = nx;
         } else {                                               // let go: momentum, and a spring to its goal
-          s.v += (SPRING * s.k * (s.goal - s.x) - DAMP * s.v) * dt;
+          s.v += (SPRING * s.k * ((s.goal ? 1 + OVER : -OVER) - s.x) - DAMP * s.v) * dt;
           s.x += s.v * dt; s.tx = s.x;
         }
         s.peak = Math.max(s.peak, Math.abs(s.v));
-        if (!s.goal) { if (s.x > 0.003 || Math.abs(s.v) > 0.3) keep.push(s); return; }   // slid back out: gone
-        if (s.x >= 0.998) { setBase(L, s.c); keep = []; land(L, s, now); landed = s; return; }   // covers all under it
+        if (!s.goal) { if (s.x > 0) keep.push(s); return; }    // slid back out: gone
+        if (s.x >= 1) { s.hit = Math.abs(s.v); setBase(L, s.c); keep = []; land(L, s, now); landed = s; return; }   // landed: covers all under it
         keep.push(s);
       });
       L.sweeps = keep;
       paint(L);
       // the last colour through a card lands: it slams the card further the way it was going (harder the
       // faster it came), and the card then springs back to its place, once
-      if (landed && L !== P && !keep.length) L.pv -= landed.dir * (260 + 220 * Math.min(1, landed.peak / 3));
+      if (landed && L !== P && !keep.length) L.pv -= landed.dir * (180 + 260 * Math.min(1, landed.hit / 2));
     }
 
     // the cards: leaning with the colours moving through them, and stretched by the rubber band
@@ -936,7 +941,8 @@ try {
         else if (Math.abs(drive * 4) > Math.abs(C.lean || 0)) C.lean = drive * 4;
         var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
         for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) {   // small steps, so it's the same at any frame rate
-          C.pv += (PUSH.k * (target - C.p) - 2 * PUSH.z * Math.sqrt(PUSH.k) * C.pv) * h;
+          var S = C.sweeps.length ? PUSH : GIVE;              // (leaning: steady; after the slam: with give)
+          C.pv += (S.k * (target - C.p) - 2 * S.z * Math.sqrt(S.k) * C.pv) * h;
           C.p = Math.max(-30, Math.min(30, C.p + C.pv * h));
         }
         if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
