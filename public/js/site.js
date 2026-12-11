@@ -356,9 +356,20 @@ try {
         var win = document.createElement('span'); win.className = 'am-spin'; win.setAttribute('aria-hidden', 'true');
         win.style.height = (G.ty + n * pitch + title.offsetHeight + 2) + 'px';
         var col = document.createElement('span'); col.className = 'am-spin-col';
+        // Every word's place in the column, to the fraction of a pixel. The first ones start exactly where the
+        // open menu shows them; the last ones land exactly where the next page draws its title and menu (the
+        // same lines as this page's title and menu, unmoved), so the hand-over to that page doesn't shift a thing.
+        menu.style.translate = ''; title.style.translate = '';
+        var flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
+        var local = function (el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; };
+        var lines = [title].concat([].slice.call(menu.children)).map(local);   // title, then each page, at rest
+        var tl = local(title), tx = title.getBoundingClientRect(), lx = flip ? rr.right - tx.right : tx.left - rr.left;
+        apply();
+        var startAt = function (i) { return i < n ? lines[i + 1] - lines[1] + lines[0] : lines[n] - lines[1] + lines[0] + pitch; };
         seq.forEach(function (w, i) {
           var el = document.createElement('span'); el.className = 'title-style am-turn'; el.textContent = w;
-          el.style.left = title.offsetLeft + 'px'; el.style.top = (G.ty + i * pitch) + 'px';
+          var top = i <= n ? startAt(i) : (i >= target ? lines[i - target] + target * pitch : tl + i * pitch);
+          el.style.left = lx + 'px'; el.style.top = top + 'px';
           col.appendChild(el);
         });
         win.appendChild(col); row.appendChild(win);
