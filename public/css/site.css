@@ -63,6 +63,15 @@ html.am-swipe::view-transition-new(root) { animation: amSwipeIn .9s var(--am-eas
 .contact-links a { text-decoration: none; }
 .contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }  /* same spot on About and Contact, as in the Figma */
 @keyframes amSwipeOut { to { transform: translateY(-100%); } }
+/* going back a page (hold and swipe down): the pages swipe down instead */
+html.am-swipe-down::view-transition-old(root) { animation-name: amSwipeOutDown; }
+html.am-swipe-down::view-transition-new(root) { animation-name: amSwipeInDown; }
+@keyframes amSwipeOutDown { to { transform: translateY(100%); } }
+@keyframes amSwipeInDown { from { transform: translateY(-100%); } }
+/* hold and swipe (js: holdswipe): held, the page gives a little to show it's been picked up */
+main { transition: scale .25s var(--am-ease); }
+html.am-held main { scale: .985; }
+@media (hover: none) { html:has(.fc, .screen-about, .screen-contact) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 @keyframes amSwipeIn { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }

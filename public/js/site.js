@@ -268,6 +268,7 @@ try {
       row.addEventListener('mouseleave', close);
     }
     // (on a first visit the curtain opens and the titles slide into the corners first; then the pages flip in)
+    row._amGo = go;                                   // (the hold-and-swipe gesture uses it)
     if (pinned) {
       row.classList.add('is-pinned');
       var H = document.documentElement;
@@ -287,14 +288,14 @@ try {
     // Picking a page: go straight away. The page swipes up and the new one swipes in, and at the same
     // moment the corner titles swipe up too (old name out, new name in), all in one movement
     // (the swipe itself is a page-to-page View Transition: see site.css, section 1)
-    function go(link) {
+    function go(link, dir) {
       if (switching) return;
       switching = true;
       // hand the turn over to the next page: what the stack looks like now, and which one was picked
       var stack = [title.textContent.trim()].concat([].slice.call(menu.children).map(function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
       try {
-        sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1');
-        sessionStorage.setItem('am-turn', JSON.stringify({ stack: stack, s: stack.indexOf(link.getAttribute('aria-label') || link.textContent.trim()) }));
+        sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', dir < 0 ? 'down' : '1');
+        sessionStorage.setItem('am-turn', JSON.stringify({ stack: stack, s: stack.indexOf(link.getAttribute('aria-label') || link.textContent.trim()), dir: dir < 0 ? -1 : 1 }));
       } catch (_) {}
       // the menu stays open while the next page loads; on the next page it carries straight on into the turn
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
@@ -371,9 +372,9 @@ try {
         if (!j) inn.style.color = 'var(--_colours---red--100)';  // the page you picked comes in red, then settles
         w.appendChild(out); w.appendChild(inn);
         row.appendChild(w);
-        var o = { duration: D, delay: j * BEAT, easing: ease, fill: 'both' };
-        [out.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-100%)' }], o),
-         inn.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], o)].forEach(function (a) { if (!started) a.pause(); anims.push(a); });
+        var o = { duration: D, delay: j * BEAT, easing: ease, fill: 'both' }, up = data.dir !== -1;   // (going back, the words roll down instead)
+        [out.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + (up ? -100 : 100) + '%)' }], o),
+         inn.animate([{ transform: 'translateY(' + (up ? 100 : -100) + '%)' }, { transform: 'translateY(0)' }], o)].forEach(function (a) { if (!started) a.pause(); anims.push(a); });
         return { w: w, inn: inn };
       });
       after(D + (n - 1) * BEAT, function () {
@@ -421,6 +422,69 @@ try {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 } catch (e) { console.error('nav.js', e); }
+
+/* ---- Hold and swipe to change page (Works, About, Contact) ----
+   Press and hold anywhere on the page (the menus included) until the page gives a little, then swipe: up goes
+   to the next page in the menu, down to the one before. The page follows your finger a little while you
+   drag; let go past the mark and it changes page (the menu rolls and the page swipes the same way),
+   otherwise it settles back. A normal swipe or drag (moving straight away) is left to the page. */
+try {
+(function () {
+  var d = document, H = d.documentElement, HOLD = 380, MARK = 70;
+  function init() {
+    if (!d.querySelector('.fc, .screen-about, .screen-contact')) return;
+    var row = d.querySelector('.title-row:not(.bottom)'), main = d.querySelector('main');
+    if (!row || !main) return;
+    var timer = 0, held = false, x0 = 0, y0 = 0, dy = 0, id = null, blockUntil = 0;
+    function pos(e) { var p = e.touches ? e.touches[0] : e; return p && [p.clientX, p.clientY]; }
+    function down(e) {
+      if (e.button) return;
+      var p = pos(e); if (!p) return;
+      x0 = p[0]; y0 = p[1]; dy = 0; held = false; id = e.touches ? 'touch' : 'mouse';
+      clearTimeout(timer);
+      timer = setTimeout(function () {                        // held still long enough: picked up
+        held = true; H.classList.add('am-held');
+        if (navigator.vibrate) navigator.vibrate(8);
+      }, HOLD);
+    }
+    function move(e) {
+      if (!id) return;
+      var p = pos(e); if (!p) return;
+      if (!held) { if (Math.abs(p[0] - x0) + Math.abs(p[1] - y0) > 8) { clearTimeout(timer); id = null; } return; }   // a normal swipe
+      // ours now: the page's own swipes and drags don't get this
+      e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+      dy = p[1] - y0;
+      main.style.translate = '0 ' + (Math.sign(dy) * Math.pow(Math.abs(dy), 0.8)).toFixed(1) + 'px';
+    }
+    function up(e) {
+      clearTimeout(timer);
+      if (!held) { id = null; return; }
+      e.stopImmediatePropagation();
+      held = false; id = null; H.classList.remove('am-held');
+      var menu = row.querySelector('.am-menu'), links = menu ? menu.children : [];
+      if (Math.abs(dy) >= MARK && links.length && row._amGo) {
+        // swipe up: the next page (first in the menu); swipe down: the one before (last in the menu)
+        row._amGo(dy < 0 ? links[0] : links[links.length - 1], dy < 0 ? 1 : -1);
+      }
+      main.style.transition = 'translate .45s cubic-bezier(.2,.8,.3,1)'; main.style.translate = '';
+      setTimeout(function () { main.style.transition = ''; }, 460);
+      blockUntil = performance.now() + 400;                 // the click this release makes doesn't open or turn anything
+    }
+    var opt = { capture: true, passive: false };
+    addEventListener('touchstart', down, { capture: true, passive: true });
+    addEventListener('touchmove', move, opt);
+    addEventListener('touchend', up, { capture: true });
+    addEventListener('touchcancel', up, { capture: true });
+    addEventListener('mousedown', down, { capture: true });
+    addEventListener('mousemove', move, { capture: true });
+    addEventListener('mouseup', up, { capture: true });
+    addEventListener('pointermove', function (e) { if (held) e.stopImmediatePropagation(); }, { capture: true });
+    addEventListener('click', function (e) { if (performance.now() < blockUntil) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true });
+    addEventListener('contextmenu', function (e) { if (held || id) e.preventDefault(); }, { capture: true });   // (no long-press menu)
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+})();
+} catch (e) { console.error('holdswipe.js', e); }
 
 /* ---- Flips: letters turn over like a split-flap board ----
    The site's motion is the flip: cards flip, and so do letters. Text that should flip is split into
