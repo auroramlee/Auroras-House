@@ -241,7 +241,7 @@ try {
     document.documentElement.classList.toggle('am-menu-on', on);
   }
   function build(row) {
-    if (row.querySelector('.am-menu')) return;
+    if (row.querySelector('.am-menu') || !row.querySelector(':scope > p, :scope > .title-style')) return;   // (project pages have no top title)
     row.removeAttribute('data-scroll-to');
     row.removeAttribute('role');
     row.setAttribute('aria-label', 'Menu');
