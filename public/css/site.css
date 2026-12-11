@@ -1,13 +1,24 @@
-/* Aurora's House: site styles on top of the Webflow base (base.css).
-   Colours always come from the colour variables. Sections:
-   1. Motion   2. Top bar   3. Corner menu   4. Works carousel (home)   5. Contact + working hours */
+/* Aurora's House: site styles, on top of the Webflow base (base.css).
+   Colours always come from the colour variables.
 
-/* 1. Motion: one curve everywhere (outgoing velocity 66%, incoming 99%) ------------------------ */
+   1. Foundations       the curve, margins, text colours, cursor, layering
+   2. Page changes      View Transitions between pages
+   3. Letters           flips and the "peek" hover colour
+   4. Top bar
+   5. Corner menus      always open (Works/About/Contact), the roll, the drop and spin (projects)
+   6. Panels            Works, About and Contact as one page
+   7. Works carousel
+   8. About and Contact
+   9. Project pages
+   10. Phones */
+
+/* 1. Foundations ----------------------------------------------------------------------------------- */
 :root {
-  --am-ease: cubic-bezier(.66, 0, .01, 1);
-  --_layout---grid-margin: 12px;   /* tight margins: everything sits close to the screen edge */
-  --hero-x: 0px;   /* project main image: full screen (side margin) */
-  --hero-y: 0px;   /* (top/bottom margin) */
+  --am-ease: cubic-bezier(.66, 0, .01, 1);   /* the one curve: outgoing velocity 66%, incoming 99% */
+  --_layout---grid-margin: 12px;            /* tight margins: everything sits close to the screen edge */
+  --hero-x: 0px;                            /* project main image: full screen (side, and top/bottom, margin) */
+  --hero-y: 0px;
+  --am-meta: var(--_colours---grey--700);   /* text you can't click */
 }
 *,
 *::before,
@@ -15,99 +26,91 @@
   transition-timing-function: var(--am-ease) !important;
   animation-timing-function: var(--am-ease) !important;
 }
-/* Page-to-page morphs (browsers with cross-document View Transitions) */
+
+/* Text colour says what you can do: anything you can click is black; text you can't click (the name and
+   clock, small labels, Instagram until it has a link) is grey; slightly deeper grey on red. */
+html[data-panel="about"],
+.project,
+[data-bg-section="hero"] { --am-meta: var(--_colours---grey--800); }
+a,
+button,
+.title-row > .title-style,
+.am-menu-link { color: var(--_colours---grey--900); }
+p.label-style { color: var(--am-meta) !important; }
+/* light text on dark sections (js: corner titles) */
+:where(.on-dark),
+:where(.on-dark) * { color: var(--_colours---grey--100, #f8fbf8) !important; transition: color .3s; }
+
+/* The cursor: only ever the site's own dot on a mouse or trackpad, from the first moment, above everything
+   (the loading curtain included); none on touch screens (js: cursor) */
+@media (hover: hover) and (pointer: fine) {
+  html, html * { cursor: none !important; }
+  .cursor-wrapper { display: block !important; position: fixed; inset: 0; }
+  .cursor { position: fixed !important; left: 0; top: 0; margin: 0; border-radius: 50%; opacity: 0;
+    transition: opacity .2s, background-color .2s, width .25s, height .25s !important; }
+  .cursor.on { opacity: 1; }
+  .cursor.cur-red { background-color: #f8fbf8 !important; }
+  .cursor.cur-hover { width: 33px !important; height: 33px !important; }
+}
+@media (hover: none) { .cursor-wrapper { display: none !important; } }
+.cursor-wrapper { pointer-events: none; }
+body .cursor-wrapper,
+body .cursor { z-index: 9700 !important; }
+/* the corner titles above the page; the top bar above the page with no fill behind it */
+.title-row { z-index: 9000 !important; isolation: isolate; }
+body .top-bar { z-index: 8900 !important; background: none !important; }
+
+/* 2. Page changes (browsers with cross-document View Transitions; js: head.js) ------------------------- */
 @view-transition { navigation: auto; }
 .hero-image { view-transition-name: am-hero; }
 .top-bar { view-transition-name: am-top-bar; }
 .title-row { view-transition-name: am-title-top; }
 .title-row.bottom { view-transition-name: am-title-bottom; }
+.cursor-wrapper { view-transition-name: am-cursor; }
+.contact-links { view-transition-name: am-contact-links; }
 ::view-transition-group(*),
 ::view-transition-old(*),
-::view-transition-new(*) {
-  animation-duration: .65s;
-  animation-timing-function: var(--am-ease);
-}
+::view-transition-new(*) { animation-duration: .65s; animation-timing-function: var(--am-ease); }
 ::view-transition-group(am-hero) { animation-duration: 1.1s; }
 ::view-transition-old(root),
-::view-transition-new(root) { animation-duration: .35s; } /* the page behind barely changes */
-/* corner titles: no cross-fade or stretching; the new page's title simply takes over in place */
+::view-transition-new(root) { animation-duration: .35s; }   /* the page behind barely changes */
+::view-transition-old(am-hero),
+::view-transition-new(am-hero) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
+/* the corner titles and the cursor stay put: the new page's simply take over in place */
 ::view-transition-group(am-title-top),
 ::view-transition-group(am-title-bottom),
 ::view-transition-new(am-title-top),
-::view-transition-new(am-title-bottom) { animation: none; }
-::view-transition-old(am-title-top),
-::view-transition-old(am-title-bottom) { display: none; }
-/* the cursor stays put while the pages swipe (js: cursor puts it back in the same spot on the next page) */
-.cursor-wrapper { view-transition-name: am-cursor; }
+::view-transition-new(am-title-bottom),
 ::view-transition-group(am-cursor),
 ::view-transition-new(am-cursor) { animation: none; }
+::view-transition-old(am-title-top),
+::view-transition-old(am-title-bottom),
 ::view-transition-old(am-cursor) { display: none; }
-::view-transition-old(am-hero),
-::view-transition-new(am-hero) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
-/* Changing page from the corner menu: the page swipes up and away and the new one swipes in from
-   below,
-while the corner titles and the top bar stay put (js: motion, nav) */
-/* (the two pages slide as solid sheets: the browser's usual blend would add them together where they
-   overlap, washing the text out for a moment) */
+/* from a project's menu: the page swipes up and away and the next swipes in from below, as solid sheets
+   (the browser's usual blend would add them together where they overlap, washing the text out) */
 html.am-swipe::view-transition-image-pair(root) { isolation: auto; }
 html.am-swipe::view-transition-old(root),
 html.am-swipe::view-transition-new(root) { mix-blend-mode: normal; }
 html.am-swipe::view-transition-old(root) { animation: amSwipeOut .65s var(--am-ease) both; }
 html.am-swipe::view-transition-new(root) { animation: amSwipeIn .65s var(--am-ease) both; }
-/* ...while,
-on the new page,
-the corner menu finishes turning like a vertical carousel (js: nav):
-   the page you were on rises out of the top and comes round to the bottom,
-the page you picked
-   arrives as the title,
-and the rest flip away. The new page's title rows are live in the transition,
-so this plays at the same time as the swipe. */
-.title-row.is-turning { overflow: visible !important; }
-.title-row.is-turning > .title-style:not(.am-turn) { visibility: hidden; }
-.title-row.is-turning > .am-menu { visibility: hidden; }
-/* the turn: the menu's words as one column (a reel) seen through one window (js: nav reel) */
-.am-turn-reel { position: absolute; left: 0; top: 0; display: block; }
-.am-turn-reel .am-turn { position: absolute; left: 0; display: block; white-space: nowrap; }
-.am-turn-window { position: absolute; display: block; white-space: nowrap; clip-path: inset(0 -100vw 0 -4px); }  /* clips above and below only */
-.am-turn { position: absolute; margin: 0; white-space: nowrap; pointer-events: none; }
-.title-row.am-instant,
-.title-row.am-instant * { transition: none !important; }
-/* the email,
-CV and Instagram sit in the same place on About and Contact,
-so they float still while
-   the pages swipe past underneath */
-.contact-links { view-transition-name: am-contact-links; }
-.contact-links {
-  position: fixed; z-index: 800;
-  left: var(--_layout---grid-margin);
-  bottom: clamp(80px, 11vh, 112px);
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-}
-.contact-links a { text-decoration: none; }
-.contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }  /* same spot on About and Contact,
-as in the Figma */
+@keyframes amSwipeOut { to { transform: translateY(-100%); } }
+@keyframes amSwipeIn { from { transform: translateY(100%); } }
 /* coming back from a project: the project page stays on top, as the window that closes (js: carousel) */
 html.am-closing::view-transition-old(root) { animation: none; z-index: 1; }
 html.am-closing::view-transition-new(root) { animation: none; }
-@keyframes amSwipeOut { to { transform: translateY(-100%); } }
-@media (hover: none) { html.page-panels { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }}
-@keyframes amSwipeIn { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
-::view-transition-old(*),
-::view-transition-new(*) { animation: none !important; }}
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
 
-/* Cursor: only ever the site's own dot on mouse/trackpad,
-from the first moment (the system
-   arrow used to show through while the page loaded),
-and the dot sits above everything,
-the loading curtain included */
-@media (hover: hover) and (pointer: fine) { html, html * { cursor: none !important; } }
-.cursor-wrapper { z-index: 9700 !important; }  /* (also set in js: cursor) */
-
-/* The one hover, "peek" (js: flip): the colour slides across the word from the side the pointer came
-   in and out the side it leaves; red,
-or white on red backgrounds */
+/* 3. Letters (js: flips) ------------------------------------------------------------------------------ */
+/* Each letter turns on its own; the word keeps its spacing. (The 3D depth is in each letter's own
+   transform, not a perspective on the word: that stops Chrome repainting the letters.) */
+.am-w { display: inline-block; white-space: nowrap; }
+.am-ch { display: inline-block; transform-origin: 50% 55%; white-space: pre; }
+/* the one hover, "peek": the colour slides across the word from the side the pointer came in, and out the
+   side it leaves; red, or white on red backgrounds. Split words show their slice of one moving gradient. */
 .am-peek { -webkit-text-fill-color: transparent; }
 .am-peek:not(.am-split),
 .am-peek.am-split .am-ch {
@@ -117,134 +120,92 @@ or white on red backgrounds */
   background-repeat: no-repeat;
 }
 .am-peek:not(.am-split) { background-size: 300% 100%; background-position: 100% 0; }
-/* split words (menu pages, the toggle): each letter shows its own slice of the one moving gradient */
 .am-peek.am-split .am-ch { background-size: calc(var(--pkw) * 3) 100%; background-position: calc(var(--pkw) * -2 - var(--x, 0px)) 0; }
 .lh-red,
 .lh-red * { color: var(--_colours---red--100) !important; }
 .lh-white,
 .lh-white * { color: var(--_colours---grey--100) !important; }
-/* letters always take their word's colour,
-so a word changes colour as one */
 .am-w,
-.am-ch { color: inherit !important; }
-/* Flipping letters (js: flip). Each letter turns on its own; the word keeps its normal spacing. */
-.am-w { display: inline-block; white-space: nowrap; }
-/* (the 3D depth is in each letter's own transform, not a perspective on the word: a 3D context there
-   stops Chrome repainting the letters, which broke the hover colour on the menu pages) */
-.am-ch { display: inline-block; transform-origin: 50% 55%; white-space: pre; }
+.am-ch { color: inherit !important; }   /* letters take their word's colour, so a word changes as one */
 
-/* 2. Top bar: name and clock,
-top right,
-not clickable ---------------------------------------- */
-.top-bar .nav-info {
-  grid-column: 1 / -1 !important;
-  display: flex !important;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 40px;
-}
+/* 4. Top bar: name and clock, top right; nothing to click, so taps go through to what's underneath ---- */
+.top-bar { pointer-events: none; }
+.top-bar .nav-info { grid-column: 1 / -1 !important; display: flex !important; justify-content: flex-end; align-items: center; gap: 40px; }
 .top-bar .nav-info > * { flex: 0 0 auto !important; width: auto !important; max-width: none !important; }
 .top-bar .nav-name-link,
 .top-bar .nav-time { pointer-events: none; cursor: default; }
-/* no fill or fade behind the top bar,
-from the very first frame */
-.top-bar { background: none !important; }
-
-/* Text colour says what you can do: anything you can click is black; text you can't click (the name
-   and clock, small labels, Instagram until it has a link) is grey. Slightly deeper grey on red. */
-:root { --am-meta: var(--_colours---grey--700); }
-html[data-panel="about"],
-.project,
-[data-bg-section="hero"] { --am-meta: var(--_colours---grey--800); }
 .top-bar .nav-name,
-.top-bar .nav-time,
-p.label-style { color: var(--am-meta) !important; }
-a,
-button,
-.title-row > .title-style,
-.am-menu-link { color: var(--_colours---grey--900); }
+.top-bar .nav-time { color: var(--am-meta) !important; }
 
-/* 3. Corner menu: hover/tap a corner title and the other pages flip in below it (js: nav) ------ */
+/* 5. Corner menus (js: corner menus) ------------------------------------------------------------------- */
 .title-row { cursor: pointer; outline: none; }
-.title-row.is-open,
-.title-row.is-closing { overflow: visible !important; }
-.am-menu {
-  position: absolute;
-  top: 100%;
-  left: var(--_layout---grid-margin);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding-bottom: 16px;
-  pointer-events: none;
-}
-.am-menu-link {
-  display: block;
-  text-decoration: none;
-  white-space: nowrap;
-}
-/* each page flips in letter by letter, one page after the other; closing,
-they flip away from the bottom up */
+.title-row.is-open { overflow: visible !important; }
+.am-menu { position: absolute; top: 100%; left: var(--_layout---grid-margin); display: flex; flex-direction: column;
+  align-items: flex-start; padding-bottom: 16px; pointer-events: none; }
+.title-row.is-open .am-menu { pointer-events: auto; }
+.am-menu-link { display: block; text-decoration: none; white-space: nowrap; }
+/* always open (Works, About, Contact): on arrival the pages flip in letter by letter, one after another */
 .am-menu-link .am-ch {
   opacity: 0;
   transform: perspective(600px) rotateX(-90deg);
   transition: transform .42s var(--am-ease), opacity .2s var(--am-ease);
   transition-delay: calc(var(--r, 0) * 50ms + (var(--n, 1) - var(--c, 0)) * 12ms);
 }
-.title-row.is-open .am-menu { pointer-events: auto; }
-.title-row.is-open .am-menu-link .am-ch {
-  opacity: 1;
-  transform: none;
-  transition-delay: calc(var(--i, 0) * 70ms + var(--c, 0) * 18ms);
-}
-/* closing: the letters keep turning the same way and flip away over the top, one after another,
-   lowest page first; each one only vanishes once it's edge-on,
-so you see the flip,
-not a fade */
-.title-row.is-closing .am-menu-link .am-ch {
-  opacity: 0;
-  transform: perspective(600px) rotateX(90deg);
-  transition: transform .36s cubic-bezier(.66, 0, 1, 1), opacity 0s linear;
-  transition-delay: calc(var(--r, 0) * 60ms + var(--c, 0) * 16ms), calc(var(--r, 0) * 60ms + var(--c, 0) * 16ms + .35s);
-}
-/* project pages: the menu drops in whole from off the screen (js: nav, drop), no letter flips */
+.title-row.is-open .am-menu-link .am-ch { opacity: 1; transform: none; transition-delay: calc(var(--i, 0) * 70ms + var(--c, 0) * 18ms); }
+.title-row.am-instant,
+.title-row.am-instant * { transition: none !important; }
+/* the roll, changing panel: the title and pages as one column seen through one window, cut at the capital
+   letters above and below */
+.title-row.is-turning { overflow: visible !important; }
+.title-row.is-turning > .title-style:not(.am-turn),
+.title-row.is-turning > .am-menu { visibility: hidden; }
+.am-turn-window { position: absolute; display: block; white-space: nowrap; clip-path: inset(0 -100vw 0 -4px); }
+.am-turn-reel { position: absolute; left: 0; top: 0; display: block; }
+.am-turn-reel .am-turn { left: 0; display: block; }
+.am-turn { position: absolute; margin: 0; white-space: nowrap; pointer-events: none; }
+/* project pages: the menu drops in whole from off the screen; picking a page spins the list to it */
 .title-row.am-drop { overflow: visible !important; }
 .title-row.am-drop .am-menu-link .am-ch { opacity: 1 !important; transform: none !important; transition: none !important; }
-/* picking a page there: the list turns as one column through a window that ends under the last line */
 .title-row.is-spinning > .title-style,
 .title-row.is-spinning > .am-menu { visibility: hidden; }
 .am-spin { position: absolute; left: 0; top: 0; width: 100vw; clip-path: inset(-100vh -100vw 0 -100vw); pointer-events: none; }
 .am-spin-col { position: absolute; left: 0; top: 0; }
-.am-spin .am-turn { position: absolute; white-space: nowrap; margin: 0; }
-/* Colours: the page you point at turns red and everything else in the menu stays black (white on
-   dark backgrounds),
-including the current page's title. Pointing at the title itself turns it red. */
+/* colours: the page you point at turns red, everything else in the menu stays black (white on dark),
+   the title included; pointing at the title itself turns it red. (:not(#_) only lifts a rule above the
+   black ones.) */
 .title-row.lh-red:not(.on-dark) .am-menu-link,
 .title-row.lh-white:not(.on-dark) .am-menu-link,
 .title-row:not(.on-dark):has(.am-menu-link:hover) > .title-style { color: var(--_colours---grey--900) !important; }
 .title-row.on-dark .am-menu-link,
 .title-row.on-dark:has(.am-menu-link:hover) > .title-style { color: var(--_colours---grey--100) !important; }
-/* (:not(#_) only lifts this above the black rules, so the page you point at always wins) */
 .title-row .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---red--100) !important; }
-.title-row.lh-white .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---grey--100) !important; }  /* on red pages */
+.title-row.lh-white .am-menu-link:is(:hover, :focus-visible):not(#_) { color: var(--_colours---grey--100) !important; }
 
-/* 4. Works carousel: the home page is one screen; scrolling moves the pictures (js: carousel) --- */
+/* 6. Panels: Works, About and Contact as one page (js: panels) --------------------------------------- */
+.page-panels .panels { position: fixed; inset: 0; overflow: hidden; }
+.page-panels .panel { position: absolute; inset: 0; overflow: hidden; }
+/* only Works needs a colour of its own (About and Contact carry theirs); otherwise the panels and the old
+   wrapper stay clear, so Safari tints its bars from the page colour (js keeps that in step) */
+.page-panels .panel[data-panel="works"] { background-color: var(--_colours---grey--100); }
+.page-panels .home-wrapper { background-color: transparent; }
+/* panels not showing aren't drawn at all */
+.page-panels .panel:not(.is-current):not(.is-moving) { visibility: hidden; content-visibility: hidden; }
+@media (hover: none) { html.page-panels { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+/* the email, CV and Instagram sit in the same place on About and Contact, so they stay still while those
+   pages pass underneath (as in the Figma) */
+.contact-links { position: fixed; z-index: 800; left: 64.6vw; top: 71.2svh; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.contact-links a { text-decoration: none; }
+html[data-panel="works"]:not(.am-panels-moving) .contact-links { visibility: hidden; }
+
+/* 7. Works carousel (js: carousel) --------------------------------------------------------------------- */
 html.page-works,
 html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .page-works .page-wrapper,
 .page-works .home-wrapper { overflow: clip; }
-.works-page {
-  height: 100vh;
-  height: 100svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0;
-  box-sizing: border-box;
-}
+.works-page { height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 0; box-sizing: border-box; }
 .works-page .top-three-cards { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
 .fc {
-  --fc-w: min(30vw, 420px, calc((100svh - 300px) / 1.25)); /* centre picture fits height and width */
+  --fc-w: min(30vw, 420px, calc((100svh - 300px) / 1.25));   /* the centre picture fits the height and width */
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
@@ -257,132 +218,62 @@ html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none
   user-select: none;
   -webkit-user-select: none;
 }
-/* toggle: Case studies / Archive; the dark pill slides to the chosen one */
-.fc-toggle {
-  position: fixed;
-  top: 16px;              /* text sits on the same baseline as the name, top right (js: carousel) */
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9100;
-  display: inline-flex;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--_colours---grey--200);
-}
+/* the toggle, Case studies / Archive: the dark pill slides to the chosen one; its words sit on the same
+   baseline as the name in the top bar (js) */
+.fc-toggle { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 9100; display: inline-flex;
+  padding: 4px; border-radius: 999px; background: var(--_colours---grey--200); }
 html.am-hold .fc-toggle,
 html.am-ld .fc-toggle { z-index: 8900; }
-
-.fc-toggle-pill {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 0;
-  border-radius: 999px;
-  background: var(--_colours---grey--900);
-  transition: transform .5s var(--am-ease), width .5s var(--am-ease);
-}
+.fc-toggle-pill { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 999px; background: var(--_colours---grey--900);
+  transition: transform .5s var(--am-ease), width .5s var(--am-ease); }
 .fc-toggle button {
   position: relative;
   appearance: none;
   border: 0;
   background: none;
-  padding: 13px 24px 11px;    /* roomy buttons, tight margins; a touch lower so capitals sit optically centred */
+  padding: 13px 24px 11px;   /* a touch lower, so the capitals sit optically centred */
   border-radius: 999px;
-  /* same type as the name and clock in the top bar */
-  font: 600 11px/130% "PP Mori", sans-serif;
+  font: 600 11px/130% "PP Mori", sans-serif;   /* the same type as the name and clock */
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--_colours---grey--900);
   cursor: pointer;
+  transition: color .3s var(--am-ease) .1s;
 }
-.fc-toggle button { transition: color .3s var(--am-ease) .1s; }
-.fc-toggle button.on-pill:not(#_) { color: var(--_colours---grey--100); }  /* white on the pill,
-wherever the pill is */
-/* the row of pictures */
+.fc-toggle button.on-pill:not(#_) { color: var(--_colours---grey--100); }
+/* the row of pictures (while the cards flip, nothing is cut off above or below) */
 .fc-stage { position: relative; width: 100%; height: calc(var(--fc-w) * 1.25 + 72px); overflow: clip; cursor: grab; }
-/* while the cards flip,
-nothing is cut off at the top or bottom (the sides still are) */
 .fc.is-flipping .fc-stage { overflow-x: clip; overflow-y: visible; }
-.fc.is-flipping .fc-slide { will-change: transform; }
-.fc-wait { visibility: hidden; }
-/* the little loader: a square flipping over,
-shown only if the next pictures take a moment */
-.fc-loading {
-  position: fixed; left: 50%; top: 50%; z-index: 9050;
-  width: 10px; height: 10px; margin: -5px 0 0 -5px;
-  background: var(--_colours---grey--900);
-  opacity: 0; pointer-events: none;
-  transition: opacity .2s var(--am-ease);
-}
-.fc.is-loading .fc-loading { opacity: 1; animation: fcLoad .7s cubic-bezier(.66,0,.34,1) infinite; }
-@keyframes fcLoad { from { transform: perspective(200px) rotateY(0deg); } to { transform: perspective(200px) rotateY(180deg); } }
 .fc.is-dragging .fc-stage { cursor: grabbing; }
 .fc.is-dragging .fc-slide { pointer-events: none; }
+.fc-wait { visibility: hidden; }
 .fc-set { position: absolute; inset: 0; }
-.fc-slide {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--fc-w);
-  display: flex;
-  flex-direction: column;
-  will-change: transform, filter, opacity;
-  text-decoration: none;
-  outline: none;
-}
-.fc-media {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-  background: var(--_colours---grey--200) center / cover no-repeat;
-}
+.fc-slide { position: absolute; top: 50%; left: 50%; width: var(--fc-w); display: flex; flex-direction: column;
+  will-change: transform; text-decoration: none; outline: none; }
+.fc-slide.is-soon { cursor: default; }
+.fc-media { position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; isolation: isolate; clip-path: inset(0);
+  background: var(--_colours---grey--200) center / cover no-repeat; }
+/* a hair larger than the frame: some videos carry a dark pixel row at their edges, and a moving, scaled
+   card can show a sliver at its edge; both get trimmed off */
 .fc-media video,
-.fc-media img {
-  display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none;
-  /* a hair larger than the frame: some exported videos carry a dark pixel row at their edges, and a
-     moving, scaled card can show a sliver at its rounded-off edge; both get trimmed off */
-  transform: scale(1.025);
-  backface-visibility: hidden;
-}
-.fc-media { isolation: isolate; clip-path: inset(0); }
+.fc-media img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; transform: scale(1.025); backface-visibility: hidden; }
 .fc-slide.is-blank .fc-media { background-color: var(--_colours---grey--300); }
 .fc-slide.is-blank:nth-child(3n + 2) .fc-media { background-color: var(--_colours---grey--400); }
-.fc-slide.is-soon { cursor: default; }
-/* names: the card corners (top-left, and upside down bottom-right),
-as on the original cards */
+/* the names, above the picture and upside down below it, close to it */
 .fc-slide .card-corner,
-.fc-slide .card-corner-bottom { flex: none; height: auto; padding-bottom: 6px; }  /* names sit close to the picture */
+.fc-slide .card-corner-bottom { flex: none; height: auto; padding-bottom: 6px; }
 .fc-slide .card-corner .title-style,
 .fc-slide .card-corner-bottom .title-style { line-height: 1; }
 .fc-slide .title-style { white-space: nowrap; }
-
-/* Project pages open on their main image, framed by the corner titles; the intro follows */
-.project-hero {
-  width: 100%;
-  align-self: stretch;
-  flex: none;
-  height: 100vh;
-  height: 100svh;
-  padding: var(--hero-y) var(--hero-x);
-  box-sizing: border-box;
-  display: flex;
-  background-color: var(--_colours---grey--100);
-}
-.project-hero > .hero-image {
-  flex: 1 1 auto;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  margin: 0;
-  aspect-ratio: auto !important;
-  object-fit: cover;
-}
-.project-hero > .hero-video { position: relative; overflow: hidden; }
+/* the little loader, a square flipping over: only if the next pictures take a moment */
+.fc-loading { position: fixed; left: 50%; top: 50%; z-index: 9050; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+  background: var(--_colours---grey--900); opacity: 0; pointer-events: none; transition: opacity .2s var(--am-ease); }
+.fc.is-loading .fc-loading { opacity: 1; animation: fcLoad .7s cubic-bezier(.66, 0, .34, 1) infinite; }
+@keyframes fcLoad { from { transform: perspective(200px) rotateY(0deg); } to { transform: perspective(200px) rotateY(180deg); } }
+/* where a project's main image sits, full screen (js measures it to open a project) */
 .am-hero-probe { position: fixed; inset: var(--hero-y) var(--hero-x); visibility: hidden; pointer-events: none; }
 
-/* 5. About and Contact: each is one screen,
-no scrolling ------------------------------------- */
+/* 8. About and Contact: each one screen, no scrolling ----------------------------------------------- */
 @media (min-width: 768px) {
   html.page-screen, html.page-screen body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 }
@@ -390,8 +281,7 @@ no scrolling ------------------------------------- */
   box-sizing: border-box;
   width: 100%;
   height: 100svh;
-  /* clear of the corner titles and the top bar */
-  padding: clamp(88px, 13vh, 132px) var(--_layout---grid-margin) clamp(80px, 11vh, 112px);
+  padding: clamp(88px, 13vh, 132px) var(--_layout---grid-margin) clamp(80px, 11vh, 112px);   /* clear of the corner titles and top bar */
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -399,147 +289,128 @@ no scrolling ------------------------------------- */
   background-color: var(--_colours---red--100);
   overflow: hidden;
 }
-.screen-contact { background-color: var(--_colours---yellow--200); }
-.screen-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  column-gap: var(--_layout---grid-gutter);
-  align-items: start;
-}
+.screen-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: var(--_layout---grid-gutter); align-items: start; }
 .screen-foot { align-items: end; }
-.screen-copy {
-  grid-column: 2 / 4;
-  margin: 0;
-  max-width: 34em;
-  color: var(--_colours---grey--900);
-  font-family: PP Mori, sans-serif;
-  font-size: clamp(16px, min(1.6vw, 2.4vh), 22px);
-  line-height: 1.3;
-  letter-spacing: -.02em;
-}
-/* Contact: the email big at the top,
-the working hours below */
-.screen-contact { justify-content: flex-start; }
-/* Contact (from the Figma redesign at 1440 x 900): the clock is a wide panel over columns 2–5,
-the
-   paragraph sits under it in columns 2–3,
-and the email/CV/Instagram list sits beside the paragraph */
-/* the clock panel lines up with the question cards on About: same top,
-same height */
-.screen-contact-grid { padding-top: clamp(0px, 6vh, 96px); grid-template-rows: 46vh auto; align-items: start;
-  row-gap: calc(71.2svh - clamp(88px, 13vh, 132px) - clamp(0px, 6vh, 96px) - 46vh); }
-/* email and Instagram as body copy at the top, the paragraph at the bottom; the clock on the right */
-.contact-text { grid-column: 2 / 4; grid-row: 2; }
-.tz-wrap { grid-column: 2 / 6; grid-row: 1; height: 100%; min-height: 0; }
+.screen-copy { grid-column: 2 / 4; margin: 0; max-width: 34em; color: var(--_colours---grey--900); font-family: PP Mori, sans-serif;
+  font-size: clamp(16px, min(1.6vw, 2.4vh), 22px); line-height: 1.3; letter-spacing: -.02em; }
 
-/* The time: a square clock face. Each place sits on the edge of the square where its local time
-   points (midnight at the top, going round clockwise over 24 hours),
-turned to follow the edge:
-   the time on the outside,
-the place on the inside (js: tzsquare) */
-.tz-square {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  background: var(--_colours---red--100);
-  container-type: inline-size;
-}
-.tz-label {
-  position: absolute; left: 0; top: 0;
-  display: flex; flex-direction: column; align-items: flex-start;
-  color: var(--_colours---grey--900);
-  font-family: PP Mori, sans-serif;
-  text-transform: uppercase;
-  white-space: nowrap;
-  line-height: 1;
-  transform-origin: 0 0;
-  opacity: 0;
-}
-/* the label that follows the cursor round the panel (js: tzsquare) */
-.tz-square .tz-cursor { opacity: 0; pointer-events: none; z-index: 2; transition: opacity .2s var(--am-ease) !important; }
-.tz-square .tz-cursor.is-on { opacity: 1; }
-.tz-square.is-ready .tz-label:not(.tz-cursor) { opacity: 1; transition: left .55s var(--am-ease), top .55s var(--am-ease), transform .55s var(--am-ease), opacity .3s; }
-/* the same type as the name and clock in the top bar (and the same grey: you can't click them) */
-.tz-time,
-.tz-city { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--am-meta); }
-/* on the red panel the places are dark,
-like the text on the red About cards */
-.tz-square .tz-time,
-.tz-square .tz-city { color: var(--_colours---grey--900); }
-
-@media (max-width: 767px) {
-  .screen { height: auto; min-height: 100svh; padding-top: 96px; padding-bottom: 96px; }
-  .screen-grid { grid-template-columns: 1fr; row-gap: 16px; }}
-
-/* About: questions as cards that turn over on hover,
-focus or tap (js: faq) */
+/* About: questions as cards that turn over on hover, focus or tap; the cards fill columns 2–6, in four */
 .screen-about { background-color: #fc3721; }
-/* the cards fill columns 2–6 of the page grid,
-split into four */
 .faq-cards { list-style: none; padding: 0; flex: 1; max-height: 46vh; min-height: 0;
   margin: clamp(0px, 6vh, 96px) 0 0 calc((100% - 5 * var(--_layout---grid-gutter)) / 6 + var(--_layout---grid-gutter));
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--_layout---grid-gutter); }
 .faq-card { perspective: 1600px; outline: none; }
-.faq-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .6s var(--am-ease); }
 /* the turn is a spring: it starts at once and settles with a slight give (browsers without linear() keep the curve) */
+.faq-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .6s var(--am-ease); }
 .faq-card .faq-inner { transition: transform .75s linear(0, 0.045, 0.153, 0.292, 0.438, 0.576, 0.698, 0.8, 0.88, 0.941, 0.983, 1.012, 1.028, 1.036, 1.038, 1.036, 1.032, 1.027, 1.021, 1.016, 1.011, 1.007, 1.004, 1.002, 1.001, 0.999, 1) !important; }
-/* (pointing turns a card only where there's a real pointer: on a phone, touching or swiping across a card
-   counts as hovering it, so there only a tap turns it) */
+/* (pointing turns a card only with a real pointer: on a phone a touch counts as hovering, so a tap does it) */
 .faq-card:is(:focus-visible, .is-flipped) .faq-inner { transform: rotateY(180deg); }
-@media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-inner { transform: rotateY(180deg); }}
+@media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-inner { transform: rotateY(180deg); } }
 .faq-face { position: absolute; inset: 0; margin: 0; box-sizing: border-box; padding: clamp(16px, 2.2vw, 36px);
   background-color: var(--_colours---red--100); color: var(--_colours---grey--900); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .faq-front { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
-.faq-back { transform: rotateY(180deg); font-family: PP Mori, sans-serif; font-size: clamp(15px, min(1.3vw, 2vh), 19px); line-height: 1.3; letter-spacing: -.01em; }
+/* the back only exists while the card is turned (or turning) over: some browsers flatten the 3D for a
+   moment (iPhone Safari during a page swipe) and would otherwise show the backs, mirrored */
+.faq-back { transform: rotateY(180deg); font-family: PP Mori, sans-serif; font-size: clamp(15px, min(1.3vw, 2vh), 19px); line-height: 1.3;
+  letter-spacing: -.01em; visibility: hidden; transition: visibility 0s linear .45s; }
 .faq-card:focus-visible .faq-face { outline: 1px solid currentColor; outline-offset: -8px; }
-/* the back of a card only exists while it's turned (or turning) over: some browsers flatten the 3D for a
-   moment (iPhone Safari during the page swipe) and would otherwise show the backs,
-mirrored */
-.faq-back { visibility: hidden; transition: visibility 0s linear .45s; }
 .faq-card:is(:focus-visible, .is-flipped) .faq-back { visibility: visible; transition-delay: 0s; }
-@media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-back { visibility: visible; transition-delay: 0s; }}
-@media (prefers-reduced-motion: reduce) { .faq-inner { transition: none; }}
+@media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-back { visibility: visible; transition-delay: 0s; } }
+@media (prefers-reduced-motion: reduce) { .faq-inner { transition: none; } }
 
-/* ---- Phones -------------------------------------------------------------------------------------- */
-.am-menu-veil { display: none; }
+/* Contact (the Figma at 1440 x 900): the clock is a wide panel over columns 2–5, lined up with About's
+   cards (same top, same height); the paragraph sits under it in columns 2–3 */
+.screen-contact { background-color: var(--_colours---yellow--200); justify-content: flex-start; }
+.screen-contact-grid { padding-top: clamp(0px, 6vh, 96px); grid-template-rows: 46vh auto; align-items: start;
+  row-gap: calc(71.2svh - clamp(88px, 13vh, 132px) - clamp(0px, 6vh, 96px) - 46vh); }
+.contact-text { grid-column: 2 / 4; grid-row: 2; }
+.tz-wrap { grid-column: 2 / 6; grid-row: 1; height: 100%; min-height: 0; }
+/* the clock: each place sits on the panel's edge where its local time points (midnight at the top, round
+   clockwise over 24 hours), turned to follow the edge, the time outside, the place inside (js: clock panel) */
+.tz-square { position: relative; width: 100%; height: 100%; background: var(--_colours---red--100); container-type: inline-size; }
+.tz-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: flex-start; color: var(--_colours---grey--900);
+  font-family: PP Mori, sans-serif; text-transform: uppercase; white-space: nowrap; line-height: 1; transform-origin: 0 0; opacity: 0; }
+.tz-square.is-ready .tz-label:not(.tz-cursor) { opacity: 1; transition: left .55s var(--am-ease), top .55s var(--am-ease), transform .55s var(--am-ease), opacity .3s; }
+/* the label that follows the cursor round the panel */
+.tz-square .tz-cursor { opacity: 0; pointer-events: none; z-index: 2; transition: opacity .2s var(--am-ease) !important; }
+.tz-square .tz-cursor.is-on { opacity: 1; }
+/* the same type as the name and clock in the top bar; dark on the red panel */
+.tz-time,
+.tz-city { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--am-meta); }
+.tz-square .tz-time,
+.tz-square .tz-city { color: var(--_colours---grey--900); }
+
+/* 9. Project pages ----------------------------------------------------------------------------------- */
+/* they open on their main image, framed by the corner titles; the intro follows */
+.project-hero { width: 100%; align-self: stretch; flex: none; height: 100vh; height: 100svh; padding: var(--hero-y) var(--hero-x);
+  box-sizing: border-box; display: flex; background-color: var(--_colours---grey--100); }
+.project-hero > .hero-image { flex: 1 1 auto; width: 100%; height: 100%; max-width: none; margin: 0; aspect-ratio: auto !important; object-fit: cover; }
+.project-hero > .hero-video { position: relative; overflow: hidden; }
+/* gallery: how wide a cell is (data-span: w wide, c centre, p portrait); on desktop, in a row of exactly two
+   cells each slot is at least 4:5 tall, shorter media keeping its ratio at the top */
+@media (min-width: 768px) {
+  .gallery-cell[data-span=w] { grid-column: 1 / 7 !important; }
+  .gallery-cell[data-span=c] { grid-column: 2 / 6 !important; }
+  .gallery-cell[data-span=p] { grid-column: 3 / 5 !important; }
+}
+@media (min-width: 992px) {
+  .gallery-row:has(> :nth-child(2):last-child)::before { content: ""; grid-area: 1 / 1 / 2 / 4; aspect-ratio: 4 / 5; pointer-events: none; }
+  .gallery-row:has(> :nth-child(2):last-child) > :first-child { grid-area: 1 / 1 / 2 / 4; }
+  .gallery-row:has(> :nth-child(2):last-child) > :last-child { grid-area: 1 / 4 / 2 / 7; }
+}
+/* grey placeholders while pictures load (js: grey placeholder) */
+.am-sk { isolation: isolate; }
+.am-sk::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--_colours---grey--300, #e5ebe5);
+  animation: amPulse 1.4s ease-in-out infinite; }
+@keyframes amPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.am-wait { opacity: 0 !important; }
+.am-in { transition: opacity .6s ease; }
+/* the footer keeps its last gap below its content (8px) */
+.footer::after { content: ""; }
+/* in-page links stop short of the top bar (js: smooth scrolling) */
+[id] { scroll-margin-top: 48px; }
+/* the list of projects and "next project" (js: project list) */
+.pn-dot { position: relative; padding-left: 12px; }
+.pn-dot::before { content: ""; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #e81900; }
+.pn-next::before { background: #778a79; }
+[data-next-project] svg { stroke-width: 1.36px; }
+.pn-num { margin-right: .35em; opacity: .5; }
+.next-project-name::before { content: "Next "; opacity: .33; }
+.project-list-wide a { white-space: nowrap; }
+/* projects not public yet: shown by name but not clickable (remove a line when one launches) */
+a[href$="-coming-soon"],
+a[href="/nokia"] { pointer-events: none; cursor: default; }
+
+/* 10. Phones ----------------------------------------------------------------------------------------- */
 @media (max-width: 767px) {
   /* top bar: no name (no room beside the corner title); on Works the toggle takes the right-hand corner */
-  .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; transition: opacity .3s var(--am-ease); }
+  .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; }
   .top-bar .nav-name-link,
-.top-bar .nav-name { display: none !important; }
+  .top-bar .nav-name { display: none !important; }
   html[data-panel="works"] .top-bar .nav-info { display: none !important; }
-  .fc-toggle { left: auto; right: var(--_layout---grid-margin); transform: none; top: 14px !important; transition: opacity .3s var(--am-ease); }
+  .fc-toggle { left: auto; right: var(--_layout---grid-margin); transform: none; top: 14px !important; }
   .fc-toggle button { padding: 11px 14px 9px; white-space: nowrap; }
   .fc { --fc-w: min(62vw, calc((100svh - 260px) / 1.25)); }
-
-  /* an open menu sits on a veil in the page's colour,
-so the pages listed don't sit over anything (js: nav) */
-  .am-menu-veil { display: block; position: fixed; inset: 0; z-index: 4900; opacity: 0; pointer-events: none; transition: opacity .35s var(--am-ease); }
-  html.am-menu-on .am-menu-veil { opacity: 1; pointer-events: auto; }
-  html.am-menu-on .fc-toggle,
-html.am-menu-on .top-bar .nav-info { opacity: 0; pointer-events: none; }
-
-  /* Works,
-About and Contact are one screen with nothing to scroll: a swipe anywhere is for the page's own
-     motion (the cards on Works, the colours on About and Contact) */
-  html:has(.fc),
-html:has(.screen-about),
-html:has(.screen-contact) { touch-action: none; }
-  html:has(.screen-about),
-html:has(.screen-contact),
-html:has(.screen-about) body,
-html:has(.screen-contact) body { overflow: hidden; overscroll-behavior: none; height: 100%; }
-
-  /* About and Contact, top to bottom: the cards or the clock panel take the space that's left, then the
-     paragraph; the email/CV/Instagram list sits in the bottom-left corner,
-level with the bottom title */
-  /* (between the two corner menus, which stay open: the top one above, the bottom one below on the right) */
-  .screen-about,
-.screen-contact { height: 100svh; min-height: 0; padding: 112px var(--_layout---grid-margin) 116px; justify-content: flex-start; gap: 16px; }
   /* the pages in the corner menus sit closer together */
   .am-menu-link { margin-top: -6px; }
+
+  /* Works, About and Contact: one screen with nothing to scroll; a swipe is for the page's own motion */
+  html:has(.fc),
+  html:has(.screen-about),
+  html:has(.screen-contact) { touch-action: none; }
+  html:has(.screen-about),
+  html:has(.screen-contact),
+  html:has(.screen-about) body,
+  html:has(.screen-contact) body { overflow: hidden; overscroll-behavior: none; height: 100%; }
+
+  /* About and Contact, top to bottom, between the corner menus: the cards or the clock panel take the space
+     that's left, then the paragraph; the email/CV/Instagram list sits bottom left, level with the bottom title */
+  .screen { height: auto; min-height: 100svh; padding-top: 96px; padding-bottom: 96px; }
+  .screen-grid { grid-template-columns: 1fr; row-gap: 16px; }
+  .screen-about,
+  .screen-contact { height: 100svh; min-height: 0; padding: 112px var(--_layout---grid-margin) 116px; justify-content: flex-start; gap: 16px; }
   .screen-about .screen-copy,
-.screen-contact .screen-copy { font-size: clamp(14px, 4vw, 16px); line-height: 1.3; max-width: none; }
+  .screen-contact .screen-copy { font-size: clamp(14px, 4vw, 16px); line-height: 1.3; max-width: none; }
   .screen-about .faq-cards { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: var(--_layout---grid-gutter); }
   .screen-about .faq-face { padding: 14px; }
   .screen-about .faq-back { font-size: 13px; }
@@ -548,38 +419,10 @@ level with the bottom title */
   .screen-contact .tz-wrap { flex: 1 1 auto; min-height: 0; height: auto; width: 100%; }
   .screen-contact .tz-square { height: 100%; }
   .screen-contact .contact-text { flex: none; }
-  .contact-links { position: fixed; left: var(--_layout---grid-margin); right: auto; top: auto; bottom: 16px; padding: 0; }}
-/* ---- Base styles that used to be written in by the scripts (same rules, same order) ---------------- */
-/* cursor (js: cursor) */
-@media (hover: hover) and (pointer: fine) { .cursor-wrapper{display:block!important;position:fixed;inset:0;pointer-events:none}.cursor{position:fixed!important;left:0;top:0;margin:0;border-radius:50%;opacity:0;transition:opacity .2s,background-color .2s,width .25s,height .25s!important}.cursor.on{opacity:1}.cursor.cur-red{background-color:#f8fbf8!important}.cursor.cur-hover{width:33px!important;height:33px!important} }
-/* corner titles above everything,
-light on dark sections (js: titlelayer) */
-.top-bar {z-index:1000!important}.title-row {z-index:9000!important;isolation:isolate}:where(.on-dark),
-:where(.on-dark) * {color:var(--_colours---grey--100,#f8fbf8)!important;transition:color .3s}
-/* project list dots and numbers (js: projectdata) */
-.pn-dot {position:relative;padding-left:12px}.pn-dot:before {content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#e81900}.pn-next:before {background:#778a79}[data-next-project] svg {stroke-width:1.36px}.pn-num {margin-right:.35em;opacity:.5}.next-project-name:before {content:"Next ";opacity:.33}.project-list-wide a {white-space:nowrap}@media(max-width:767px){[data-hide-mobile] {display:none!important}.project-list-wide {grid-template-columns:1fr 1fr!important;padding-left:0!important}}
-/* in-page links stop short of the top bar (js: smoothscroll) */
-[id] {scroll-margin-top:48px}@media(min-width:768px){.gallery-cell[data-span=w] {grid-column:1/7!important}.gallery-cell[data-span=c] {grid-column:2/6!important}.gallery-cell[data-span=p] {grid-column:3/5!important}}@media(max-width:767px){.gallery-cell[data-span] {grid-column:1/7!important}}
-/* grey placeholders while pictures load (js: imageskeleton) */
-@keyframes amPulse {0%,100%{opacity:1}50%{opacity:.45}}.am-sk {isolation:isolate}.am-sk:before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--_colours---grey--300,#e5ebe5);animation:amPulse 1.4s ease-in-out infinite}.am-wait {opacity:0!important}.am-in {transition:opacity .6s ease}
-/* layering: cursor on top, the top bar above the page with no fill; no cursor on touch screens (js: linklayer) */
-body .cursor-wrapper,
-body .cursor {z-index:9700!important}body .top-bar {z-index:8900!important;background:none!important}@media(hover:none){.cursor-wrapper {display:none!important}}
+  .contact-links { position: fixed; left: var(--_layout---grid-margin); right: auto; top: auto; bottom: 16px; padding: 0; }
 
-/* ---- Works,
-About and Contact: one page,
-three panels (js: panels) ------------------------------- */
-.page-panels .panels { position: fixed; inset: 0; overflow: hidden; }
-.page-panels .panel { position: absolute; inset: 0; overflow: hidden; }
-/* (only Works needs a colour of its own; About's and Contact's pages carry theirs. Keeping the panels clear
-   otherwise lets Safari tint its bars from the page colour, js keeps that in step) */
-.page-panels .panel[data-panel="works"] { background-color: var(--_colours---grey--100); }
-/* (panels not showing aren't drawn at all, whatever their contents say) */
-.page-panels .panel:not(.is-current):not(.is-moving) { visibility: hidden; content-visibility: hidden; }
-/* the email/CV/Instagram list belongs to About and Contact */
-html[data-panel="works"]:not(.am-panels-moving) .contact-links { visibility: hidden; }/* Safari (iOS 26) tints its top and bottom bars from the colour behind the page's edges: on the panels page that's
-   the page colour itself (js keeps it in step), so the old wrapper behind everything is see-through here */
-.page-panels .home-wrapper { background-color: transparent; }
-/* the top bar (name and clock) has nothing to click, so taps go through it to what's underneath
-   (on Works the toggle sits in the same corner) */
-.top-bar { pointer-events: none; }
+  /* projects */
+  .gallery-cell[data-span] { grid-column: 1 / 7 !important; }
+  [data-hide-mobile] { display: none !important; }
+  .project-list-wide { grid-template-columns: 1fr 1fr !important; padding-left: 0 !important; }
+}

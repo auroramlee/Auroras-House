@@ -1,13 +1,14 @@
-/* Works carousel (home page; the page itself never scrolls), after Framer's "Focus Carousel Pro".
-   - A flat row: the centre picture is large and in colour; the others are smaller, grey, and
-     blur and fade the further out they are. It loops endlessly.
+/* Works carousel (the Works panel), after Framer's "Focus Carousel Pro".
+   - A flat row that loops: the centre picture is large, the others smaller, all fully there until they
+     slide off the screen.
    - Scrolling or swiping sideways, dragging, clicking a side picture or the left/right arrow keys move it
-     (up and down changes page: js/panels.js);
-     it always settles on a picture, easing with the site curve. A click sounds as each one passes.
-   - Each picture carries its name in the card corners: top-left and, upside down, bottom-right.
-   - The toggle switches between Case studies and Archive.
-   - Opening a case study: the others slide apart, the names travel to the corners, the project's
-     main image opens inside the card and grows into the project page's opening image. */
+     (up and down changes page: js/panels.js). Your finger moves it exactly; everything else is a spring
+     that keeps its speed if interrupted, settling on a picture. A click sounds as each one locks in.
+   - Each picture carries its name above it and, upside down, below it.
+   - The toggle switches between Case studies and Archive: the cards flip over, from the middle outwards.
+   - Opening a case study: the names close the picture to the middle, slide across to the corner titles,
+     then part to the corners as the project's main image opens to the full screen (flyProject). Coming
+     back plays it in reverse, with the project page itself as the window that closes. */
 (function () {
   var root = document.querySelector('[data-fc]');
   if (!root) return;
@@ -18,7 +19,7 @@
   var AM = window.AM;
 
   var set, slides, n;
-  var pos = 0, offset = 0, raf = 0, prevPos = 0, clickedAt = 0, active = -1, lastShown = 0, booted = false, W = 400;
+  var pos = 0, offset = 0, raf = 0, prevPos = 0, clickedAt = 0, active = -1, booted = false, W = 400;
   var down = false, dragged = false, offTween = null, readyT = 0;
 
   function mod(i) { return ((i % n) + n) % n; }
@@ -127,7 +128,6 @@
     if (cur !== active) {
       active = cur;
       slides.forEach(function (s, i) { s.classList.toggle('is-active', i === cur); });
-      lastShown = cur;
       clearTimeout(readyT);
       readyT = setTimeout(function () { if (slides[active] && slides[active].tagName === 'A') ready(slides[active].getAttribute('href')); }, 400);
     }
@@ -168,11 +168,8 @@
   function fling(v) { springTo(Math.round(offset + v * 0.3), v, 90); }   // v: cards per second
 
   /* ---- Case studies / Archive ---- */
-  // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
-  // and the other set's cards are on their backs
-  var flipping = false;
   // keyframes for a quarter turn
-  function quarter(tf, base, from, to) {
+  function quarter(tf, from, to) {
     return [{ transform: tf + ' perspective(2400px) rotateY(' + from + 'deg)' },
             { transform: tf + ' perspective(2400px) rotateY(' + to + 'deg)' }];
   }
@@ -212,11 +209,9 @@
     }, 1500);
   });
 
-  // Switching between Case studies and Archive: the cards flip over, from the middle outwards,
-  // and the other set's cards are on their backs
+  // Switching between Case studies and Archive: the cards flip over, from the middle outwards, the other
+  // set's cards on their backs; speeding into the turn and out of it, so no time is spent edge-on.
   var flipping = false;
-  // Switching between Case studies and Archive: the cards flip over, from the middle outwards.
-  // Speeding into the turn and out of it, so no time is spent with the cards edge-on.
   function show(name) {
     if (flipping || (set && set.getAttribute('data-fc-set') === name)) return;
     flipping = true;
@@ -241,7 +236,7 @@
     var oldSet = set, out = seen().map(function (s) { return [s, dist(s)]; });
     // lay out the other set straight away, but keep the current one showing on top of it
     useSet(name);
-    offset = pos = prevPos = clickedAt = 0; active = -1; lastShown = 0;
+    offset = pos = prevPos = clickedAt = 0; active = -1;
     measure(); layout();
     oldSet.hidden = false;
     var inn = seen().map(function (s) { return [s, dist(s)]; });
@@ -251,14 +246,14 @@
     out.forEach(function (p) {
       var s = p[0], d = reduce ? 0 : p[1] * STEP;
       // once it's edge-on its job is done
-      s.animate(quarter(s.style.transform, s.style.filter || 'none', 0, 90, false), { duration: F, delay: d, easing: IN, fill: 'forwards' })
+      s.animate(quarter(s.style.transform, 0, 90), { duration: F, delay: d, easing: IN, fill: 'forwards' })
         .onfinish = function () { s.classList.add('fc-wait'); };
     });
     inn.forEach(function (p) {
       var s = p[0], d = (reduce ? 0 : p[1] * STEP) + F;
       // waiting edge-on for its turn, a card stays out of sight
       s.classList.add('fc-wait'); setTimeout(function () { s.classList.remove('fc-wait'); }, d);
-      var an = s.animate(quarter(s.style.transform, s.style.filter || 'none', -90, 0, true), { duration: F * 1.4, delay: d, easing: OUT, fill: 'backwards' });
+      var an = s.animate(quarter(s.style.transform, -90, 0), { duration: F * 1.4, delay: d, easing: OUT, fill: 'backwards' });
       an.onfinish = function () { if (--left === 0) finish(); };
     });
     if (!inn.length) setTimeout(finish, F * 2);
@@ -569,18 +564,6 @@
   addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(); layout(); }, 100); });
   addEventListener('load', function () { measure(); layout(); setTimeout(measure, 1250); setTimeout(measure, 3050); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { setTimeout(measure, 80); });
-
-  // Used by motion.js when coming back from a project: show it in the centre straight away
-  window.AMCarousel = {
-    indexOf: function (path) {
-      if (set.getAttribute('data-fc-set') !== 'case') useSet('case');
-      for (var i = 0; i < n; i++) if (slides[i].getAttribute('href') === path) return i;
-      return -1;
-    },
-    jump: function (i) { measure(); offset = pos = prevPos = clickedAt = i; active = -1; layout(); },
-    media: function (i) { return slides[i] && slides[i].querySelector('.fc-media'); },
-    back: function (path) { return comeBack(path); }
-  };
 
   useSet('case');
   measure();

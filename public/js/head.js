@@ -6,85 +6,25 @@ try {
 (function(){var d=document,D=d.documentElement,Y='#e81900',c=d.createElement('style');D.classList.add('am-ld','am-hold');var m=d.createElement('meta');m.name='theme-color';m.content='#e81900';d.head.appendChild(m);c.textContent='html.am-hold,.am-hold body{background-color:#e81900!important}html.am-ld body:before{content:"";position:fixed;inset:0;z-index:8950;background:'+Y+'}html.am-ld .title-row{visibility:hidden}.am-h{position:fixed;left:0;right:0;height:calc(50vh + 1px);z-index:8950;background:'+Y+';pointer-events:none}.am-h.t{top:0}.am-h.b{bottom:0}';d.head.appendChild(c);setTimeout(function(){D.classList.remove('am-ld')},8e3);})();
 } catch (e) { console.error('logocore-1.9.0.js', e); }
 
-/* ---- Motion system: one easing curve, tweens, FLIP, page-to-page morphs ---- */
+/* ---- Motion: one easing curve, and page-to-page morphs ---- */
 try {
-/* Aurora's House motion system.
-   One curve for every movement: outgoing velocity 66%, incoming 99% (After Effects influence),
-   i.e. cubic-bezier(.66, 0, .01, 1). Exposes window.AM for the other scripts:
-     AM.ease(t)              eased progress 0..1
-     AM.tween(ms, fn, done)  rAF tween using the curve
-     AM.scrollTo(y, ms)      eased window scroll
-     AM.flip(els, change)    FLIP: measure, change the DOM, then morph from old to new boxes
-   Also runs page-to-page morphs with cross-document View Transitions where the browser supports
-   them: the card you click grows into the project's hero image, and back again. */
+/* One curve for the site's movements: outgoing velocity 66%, incoming 99% (After Effects influence),
+   i.e. cubic-bezier(.66, 0, .01, 1). Exposes window.AM: AM.ease(t) (eased progress 0..1), AM.css (the
+   curve for CSS and Web Animations), AM.vt (cross-document View Transitions work here), AM.reduce.
+   Also runs page-to-page morphs with those View Transitions: the card you click grows into the project's
+   main image, the menus' swipe, and coming back. */
 (function () {
   var D = document.documentElement;
-  var X1 = .66, Y1 = 0, X2 = .01, Y2 = 1;
+  var X1 = .66, X2 = .01;
   function bz(a, b, t) { var u = 1 - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; }
   function ease(t) {
     if (t <= 0) return 0; if (t >= 1) return 1;
     var lo = 0, hi = 1, u = t;
     for (var i = 0; i < 24; i++) { u = (lo + hi) / 2; if (bz(X1, X2, u) < t) lo = u; else hi = u; }
-    return bz(Y1, Y2, u);
+    return bz(0, 1, u);
   }
   var CSS = 'cubic-bezier(.66, 0, .01, 1)';
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  function tween(ms, fn, done) {
-    var t0 = performance.now(), id = { stop: false };
-    if (reduce) ms = 1;
-    (function f(n) {
-      if (id.stop) return;
-      var p = Math.min(1, (n - t0) / ms);
-      fn(ease(p), p);
-      if (p < 1) requestAnimationFrame(f); else if (done) done();
-    })(t0);
-    return id;
-  }
-
-  var scrollT = null;
-  function scrollTo(y, ms) {
-    if (scrollT) scrollT.stop = true;
-    var s = window.scrollY, d = y - s;
-    if (Math.abs(d) < 1) return;
-    D.style.scrollBehavior = 'auto';
-    scrollT = tween(ms || Math.min(1600, Math.max(700, Math.abs(d) * .6)), function (e) { window.scrollTo(0, s + d * e); });
-    var cancel = function () { if (scrollT) scrollT.stop = true; off(); };
-    function off() { removeEventListener('wheel', cancel); removeEventListener('touchstart', cancel); }
-    addEventListener('wheel', cancel, { passive: true, once: true });
-    addEventListener('touchstart', cancel, { passive: true, once: true });
-  }
-
-  // FLIP: First (measure), Last (after change), Invert, Play
-  function flip(els, change, ms) {
-    els = [].slice.call(els).filter(Boolean);
-    var first = els.map(function (el) { return el.getBoundingClientRect(); });
-    change();
-    if (reduce || !Element.prototype.animate) return;
-    els.forEach(function (el, i) {
-      var a = first[i], b = el.getBoundingClientRect();
-      if (!b.width || !b.height) return;
-      var dx = a.left - b.left, dy = a.top - b.top, sx = a.width / b.width, sy = a.height / b.height;
-      if (Math.abs(dx) < .5 && Math.abs(dy) < .5 && Math.abs(sx - 1) < .01 && Math.abs(sy - 1) < .01) return;
-      el.animate([
-        { transformOrigin: '0 0', transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')' },
-        { transformOrigin: '0 0', transform: 'none' }
-      ], { duration: ms || 500, easing: CSS });
-    });
-  }
-
-  // Swap text by morphing: old slides out, new slides in, in the direction of travel
-  function morphText(el, text, dir) {
-    if (!el || el.textContent === text) return;
-    if (reduce || !el.animate) { el.textContent = text; return; }
-    var y = (dir < 0 ? -1 : 1) * 0.6;
-    el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(' + (-y) + 'em)', opacity: 0 }],
-      { duration: 260, easing: CSS }).onfinish = function () {
-      el.textContent = text;
-      el.animate([{ transform: 'translateY(' + y + 'em)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-        { duration: 320, easing: CSS });
-    };
-  }
 
   // ---- Page-to-page morphs (cross-document View Transitions) ----
   var vt = false;
@@ -165,6 +105,6 @@ try {
     });
   }
 
-  window.AM = { ease: ease, css: CSS, tween: tween, scrollTo: scrollTo, flip: flip, morphText: morphText, vt: vt, reduce: reduce };
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce };
 })();
 } catch (e) { console.error('motion.js', e); }

@@ -13,7 +13,7 @@
      Red curtain loader ...... first visit
      Shorten / Line up ....... corner titles vs the top bar
      Grey placeholder ........ while pictures load
-     Corner menu ............. the corner titles' menus, the turn and roll of their lists
+     Corner menus ............ always open on Works/About/Contact (roll); drop and spin on projects
      Flips ................... letters flipping (AMFlip), the peek hover
      Contact clock ........... the places round the clock panel; pointing in: the place it's that time
      About and Contact colours  scrolling / swiping sideways changes the colours
@@ -92,9 +92,7 @@ var c=el&&colour(el);if(c&&c!==cur){cur=c;H.style.backgroundColor=B.style.backgr
 function go(){if(H.classList.contains('page-panels'))return;load();
 meta=document.querySelector('meta[name="theme-color"]')||document.head.appendChild(Object.assign(document.createElement('meta'),{name:'theme-color'}));
 H.style.transition=B.style.transition='background-color .4s ease';pick();
-addEventListener('scroll',pick,{passive:true});addEventListener('resize',function(){load();cur=null;pick();});
-document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-scroll-to]');if(!t)return;e.preventDefault();var v=t.getAttribute('data-scroll-to');
-scrollTo({top:v==='top'?0:v==='bottom'?H.scrollHeight:(document.querySelector(v)||{}).offsetTop||0,behavior:'smooth'});});}
+addEventListener('scroll',pick,{passive:true});addEventListener('resize',function(){load();cur=null;pick();});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
 })();
 } catch (e) { console.error('sectionbackground-1.1.0.js', e); }
@@ -138,8 +136,7 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
 /* ---- Smooth scrolling to #sections ---- */
 try {
 (function(){var H=document.documentElement,raf=0;
-function X(u){return 3*(1-u)*(1-u)*u*.85+3*(1-u)*u*u*.15+u*u*u}function Y(u){return 3*(1-u)*u*u+u*u*u}
-function ez(t){if(window.AM)return AM.ease(t);var lo=0,hi=1,u=t;for(var i=0;i<22;i++){u=(lo+hi)/2;if(X(u)<t)lo=u;else hi=u}return Y(u)}
+function ez(t){return AM.ease(t)}
 function stop(){if(raf){cancelAnimationFrame(raf);raf=0}}
 function to(y){stop();var s=scrollY,d=y-s;if(Math.abs(d)<2)return;var dur=Math.min(2400,Math.max(1000,Math.abs(d)*.7)),t0=performance.now();H.style.scrollBehavior='auto';
 (function f(n){var t=Math.min(1,(n-t0)/dur);scrollTo(0,s+d*ez(t));raf=t<1?requestAnimationFrame(f):0})(t0);}
@@ -191,34 +188,42 @@ function go(){[].forEach.call(d.querySelectorAll('.gallery-cell img,.mini-card-i
 d.readyState=='loading'?d.addEventListener('DOMContentLoaded',go):go()})();
 } catch (e) { console.error('imageskeleton-1.1.0.js', e); }
 
-/* ---- Corner menu (hover a corner title) ---- */
+/* ---- Corner menus ----
+   The page title sits in the top-left corner and, upside down, in the bottom-right. Each has a menu of the
+   pages, always in the order Works, About, Contact, carrying on round from the page you're on.
+   - Works, About, Contact (one page of three panels: js/panels.js): the menus are always open. Changing
+     panel rolls them like a reel (roll), in step with the panels.
+   - Project pages: a click on either title drops both menus in from off the screen, pushing the project's
+     name to the bottom of the list (drop); a click anywhere else sends them back up. Picking a page spins
+     the list to it (spin), then the page changes with its menu already in place. */
 try {
-/* Corner navigation: hover (or tap) the page title in the top-left or bottom-right corner and the
-   pages drop out underneath it, always in the order Works, About, Contact (continuing round from the
-   page you're on). The bottom menu is upside down, like its title.
-   Picking a page turns the list like a vertical carousel: the pages above it rise out of the top and
-   come back in at the bottom, until the one you picked is the title; then the page changes. */
 (function () {
+  var d = document, H = d.documentElement;
   var PAGES = [['Works', '/'], ['About', '/about'], ['Contact', '/contact']];
-  // (Works, About and Contact are panels of one page: the page says which one is showing)
-  var shell = document.documentElement.classList.contains('page-panels');
   var PANEL = { works: '/', about: '/about', contact: '/contact' };
-  var here = shell ? PANEL[document.documentElement.dataset.panel] || '/' : location.pathname.replace(/\/$/, '') || '/';
-  var hover = matchMedia('(hover: hover)').matches;
+  var shell = H.classList.contains('page-panels');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var at = -1;
-  PAGES.forEach(function (p, i) { if (p[1] === here) at = i; });
-  // the pages listed under the title, in order, carrying on round from the current page
-  var LIST = at < 0 ? PAGES.slice() : PAGES.slice(at + 1).concat(PAGES.slice(0, at));
-
-  // Changing panel: the corner titles and their lists now read from the new page (the roll has just shown
-  // exactly this, so nothing visibly changes)
-  function setPage(path) {
+  var E = function (t) { return window.AM ? AM.ease(t) : t; };
+  var at, LIST;
+  // the page showing, and the pages listed under its title (carrying on round from it)
+  function setHere(path) {
     at = -1; PAGES.forEach(function (p, i) { if (p[1] === path) at = i; });
-    here = path; LIST = PAGES.slice(at + 1).concat(PAGES.slice(0, at));
-    [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
-      var title = row.querySelector(':scope > p, :scope > .title-style');
-      if (title) { title.textContent = PAGES[at][0]; title.dataset.full = PAGES[at][0]; title.removeAttribute('data-am-split'); }
+    LIST = at < 0 ? PAGES.slice() : PAGES.slice(at + 1).concat(PAGES.slice(0, at));
+  }
+  setHere(shell ? PANEL[H.dataset.panel] || '/' : null);
+  function titleOf(row) { return row.querySelector(':scope > p, :scope > .title-style'); }
+  // where an element sits down its corner, to the fraction of a pixel (the bottom corner is upside down)
+  function lineOf(row) {
+    var flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
+    return function (el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; };
+  }
+
+  // Changing panel: the titles and lists now read from the new page (the roll has just shown exactly this)
+  function setPage(path) {
+    setHere(path);
+    [].forEach.call(d.querySelectorAll('.title-row'), function (row) {
+      var title = titleOf(row);
+      if (title) { title.textContent = title.dataset.full = PAGES[at][0]; title.removeAttribute('data-am-split'); }
       [].forEach.call(row.querySelectorAll('.am-menu-link'), function (a, i) {
         a.href = LIST[i][1]; a.textContent = LIST[i][0]; a.setAttribute('aria-label', LIST[i][0]); a.removeAttribute('data-am-split');
         if (window.AMFlip) AMFlip.split(a);
@@ -226,392 +231,241 @@ try {
     });
   }
 
-  // (project pages: both corners' drop menus open and shut together; a click anywhere else shuts them)
-  var drops = [], fetched = false;
-  // (opening a project's menu fetches the three pages ahead, so picking one is quick)
-  function prefetchPages() {
+  // ---- the menus ----
+  var drops = [];
+  function anyOpen() { return drops.some(function (x) { return x.isOpen(); }); }
+  function dropAll(on) { if (on) prefetch(); drops.forEach(function (x) { x.to(on ? 1 : 0); }); }
+  var fetched = false;
+  function prefetch() {                                        // (opening a menu fetches the pages ahead)
     if (fetched) return; fetched = true;
-    PAGES.forEach(function (p) { var l = document.createElement('link'); l.rel = 'prefetch'; l.href = p[1]; document.head.appendChild(l); });
+    PAGES.forEach(function (p) { var l = d.createElement('link'); l.rel = 'prefetch'; l.href = p[1]; d.head.appendChild(l); });
   }
-  function dropAll(on) { drops.forEach(function (x) { if (on) x.open(); else x.close(); }); }
-  document.addEventListener('click', function (e) {
-    if (!drops.some(function (x) { return x.isOpen(); })) return;
-    if (e.target.closest && e.target.closest('.title-row')) return;
-    dropAll(false);
-  }, true);
 
-  // Phones: an open menu would sit on top of the page's own things, so the page is covered with its own
-  // colour first (a plain veil) and the pages are listed on that; tap anywhere else to close
-  var veilEl = null;
-  function veil(on) {
-    if (!matchMedia('(max-width: 767px)').matches) return;
-    if (!veilEl) {
-      veilEl = document.createElement('div'); veilEl.className = 'am-menu-veil'; veilEl.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(veilEl);
-      veilEl.addEventListener('click', function () {
-        [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-pinned):not(.am-drop)'), function (r) { r.classList.add('is-closing'); r.classList.remove('is-open'); setTimeout(function () { r.classList.remove('is-closing'); }, 700); });
-        veil(false);
-      });
-    }
-    if (!on && document.querySelector('.title-row.is-open:not(.is-pinned):not(.am-drop)')) return;   // another menu is still open
-    if (on) veilEl.style.backgroundColor = getComputedStyle(document.documentElement).backgroundColor;
-    document.documentElement.classList.toggle('am-menu-on', on);
-  }
   function build(row) {
-    if (row.querySelector('.am-menu') || !row.querySelector(':scope > p, :scope > .title-style')) return;   // (project pages have no top title)
-    row.removeAttribute('data-scroll-to');
-    row.removeAttribute('role');
-    row.setAttribute('aria-label', 'Menu');
-    row.tabIndex = 0;
-    var menu = document.createElement('nav');
-    menu.className = 'am-menu';
-    menu.setAttribute('aria-label', 'Pages');
+    var title = titleOf(row);
+    if (!title || row.querySelector('.am-menu')) return;
+    row.setAttribute('aria-label', 'Menu'); row.tabIndex = 0;
+    var menu = d.createElement('nav');
+    menu.className = 'am-menu'; menu.setAttribute('aria-label', 'Pages');
     LIST.forEach(function (p, i) {
-      var a = document.createElement('a');
-      a.href = p[1];
-      a.className = 'am-menu-link title-style';
-      a.textContent = p[0];
-      a.style.setProperty('--i', i);
-      a.style.setProperty('--r', LIST.length - 1 - i);
+      var a = d.createElement('a');
+      a.href = p[1]; a.className = 'am-menu-link title-style'; a.textContent = p[0];
+      a.style.setProperty('--i', i); a.style.setProperty('--r', LIST.length - 1 - i);
       menu.appendChild(a);
     });
     row.appendChild(menu);
-    var title = row.querySelector(':scope > p, :scope > .title-style');
-    if (shell && title && at > -1) { title.textContent = PAGES[at][0]; title.dataset.full = PAGES[at][0]; }
+    if (shell && at > -1) title.textContent = title.dataset.full = PAGES[at][0];
 
-    // Even spacing: the gap from the title to the first page equals the gap between pages
-    var pitch = 0;
+    // even spacing: the gap from the title to the first page equals the gap between pages
     function place() {
-      if (!title) return;
       var gap = Math.round(title.offsetHeight * 0.3);
-      pitch = title.offsetHeight + gap;
-      // the menu starts right under the title and pads the gap, so the pointer never "leaves"
-      // on the way down from the title to a page (that gap used to make it close and reopen)
       menu.style.top = (title.offsetTop + title.offsetHeight) + 'px';
-      menu.style.paddingTop = gap + 'px';
+      menu.style.paddingTop = menu.style.gap = gap + 'px';
       menu.style.left = (title.offsetLeft - 24) + 'px';
       menu.style.paddingLeft = menu.style.paddingRight = '24px';
-      menu.style.gap = gap + 'px';
     }
     place();
     addEventListener('resize', place);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(place);
 
-    var t = 0, switching = false;
-    // the row clips its contents when shut, so keep it open-edged until the pages have tucked away
-    var shut = 0;
-    // On Works, About and Contact both corner menus are always open; on project pages a click on a
-    // corner title drops them in (see 'drop' below)
-    var pinned = shell;
-    var openedAt = 0;
-
-    // Project pages: the menu drops. Shut, Works / About / Contact wait above the screen (below it, for the
-    // upside-down bottom corner), where opening the project pushed them. Clicking either corner title
-    // drops them back down in both corners, and as the last one reaches the project's name it pushes the
-    // name down to the bottom of the list. No veil: they sit straight on the page. Clicking anywhere else
-    // pushes them back up off the screen, and the name follows back into its corner.
-    var drop = !shell && title;
-    if (drop) {
-      row.classList.add('am-drop');
-      var u = 0, ut = null, G = null;
-      var geo = function () {
-        menu.style.translate = ''; title.style.translate = '';
-        var links = [].slice.call(menu.children), n = links.length, mt = menu.offsetTop;
-        var ys = links.map(function (a) { return mt + a.offsetTop; }), ty = title.offsetTop;
-        var pitch = n > 1 ? (ys[n - 1] - ys[0]) / (n - 1) : ys[0] - ty;
-        return { n: n, ys: ys, ty: ty, pitch: pitch, open: ty - ys[0], closed: -16 - ys[n - 1] - links[n - 1].offsetHeight };
-      };
-      var apply = function () {
-        if (!G) G = geo();
-        var m = G.closed + (G.open - G.closed) * u, last = G.ys[G.n - 1] + m;
-        var push = Math.max(0, last + G.pitch - G.ty);            // the name stays a line below the last page
-        menu.style.translate = '0 ' + m.toFixed(2) + 'px';
-        title.style.translate = push > 0.01 ? '0 ' + push.toFixed(2) + 'px' : '';
-      };
-      var to = function (target) {
-        if (ut) ut.stop = true;
-        var from = u, ms = reduce ? 1 : 700 * Math.abs(target - from) + 1, t0 = performance.now(), me = ut = { stop: false };
-        var E = window.AM ? AM.ease : function (x) { return x; };
-        (function f(now) {
-          if (me.stop) return;
-          var k = Math.min(1, (now - t0) / ms);
-          u = from + (target - from) * E(k); apply();
-          if (k < 1) requestAnimationFrame(f);
-        })(t0);
-      };
-      apply();
-      addEventListener('resize', function () { G = null; apply(); });
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { G = null; apply(); });
-      // Picking a page from it: the list spins like a carousel, in one flung movement. It rolls up, the
-      // project's name passing over the top and off the screen, and keeps rolling round the pages, springing
-      // into place with the one you picked on top, with the pages after it below: exactly that page's own menu. Then the page
-      // changes (see go()), its menu already in place.
-      var spin = function (label, done) {
-        if (ut) ut.stop = true; u = 1; G = null; apply();
-        var n = G.n, pitch = G.pitch, names = LIST.map(function (p) { return p[0]; });
-        var seq = names.concat([title.textContent.trim()]), k = names.indexOf(label);
-        if (k < 0 || reduce) { done(); return; }
-        var target = n + 1 + k;
-        for (var i = 0; seq.length < target + n; i++) seq.push(names[i % n]);
-        var win = document.createElement('span'); win.className = 'am-spin'; win.setAttribute('aria-hidden', 'true');
-        win.style.height = (G.ty + n * pitch + title.offsetHeight + 2) + 'px';
-        var col = document.createElement('span'); col.className = 'am-spin-col';
-        // Every word's place in the column, to the fraction of a pixel. The first ones start exactly where the
-        // open menu shows them; the last ones land exactly where the next page draws its title and menu (the
-        // same lines as this page's title and menu, unmoved), so the hand-over to that page doesn't shift a thing.
-        menu.style.translate = ''; title.style.translate = '';
-        var flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
-        var local = function (el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; };
-        var lines = [title].concat([].slice.call(menu.children)).map(local);   // title, then each page, at rest
-        var tl = local(title), tx = title.getBoundingClientRect(), lx = flip ? rr.right - tx.right : tx.left - rr.left;
-        apply();
-        var startAt = function (i) { return i < n ? lines[i + 1] - lines[1] + lines[0] : lines[n] - lines[1] + lines[0] + pitch; };
-        seq.forEach(function (w, i) {
-          var el = document.createElement('span'); el.className = 'title-style am-turn'; el.textContent = w;
-          var top = i <= n ? startAt(i) : (i >= target ? lines[i - target] + target * pitch : tl + i * pitch);
-          el.style.left = lx + 'px'; el.style.top = top + 'px';
-          col.appendChild(el);
-        });
-        win.appendChild(col); row.appendChild(win);
-        row.classList.add('is-spinning');
-        // The spin: a little wind-up (the list dips a touch), then it's flung round by a spring, fast from
-        // the start, overshooting its place a little and settling back, ticking as each page passes the top.
-        // Once the project's name has gone over the top, the window closes up from four lines to three.
-        var y = 0, v = 0, K = 120, C = 2 * 0.66 * Math.sqrt(K), WIND = 110, DIP = 0.2, t0 = performance.now(), last = 0, ticks = 0, passed = 0;
-        var bottomPad = 0;
-        (function f(now) {
-          var ms = now - t0, dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
-          if (ms < WIND) y = -DIP * Math.sin(ms / WIND * Math.PI / 2);
-          else for (var s2 = 4, h = dt / s2; s2--;) { v += (K * (target - y) - C * v) * h; y += v * h; }
-          col.style.translate = '0 ' + (-y * pitch).toFixed(2) + 'px';
-          var c = Math.max(0, Math.min(1, (y - n) / Math.max(1, target - n)));
-          win.style.clipPath = 'inset(' + Math.max(0, G.ty - 3).toFixed(2) + 'px -100vw ' + (c * pitch).toFixed(2) + 'px -100vw)';   // (cut at the top line too, like a carousel's window)
-          var p2 = Math.floor(y + 0.5);                       // a tick as each page reaches the top line
-          if (p2 > passed && p2 <= target) { passed = p2; ticks++; if (window.AMClick && row === drops[0].row) AMClick(0.28 + 0.1 * Math.min(1, Math.abs(v) / 12), 1 + ticks * 0.035); }
-          if (ms > WIND && Math.abs(target - y) < 0.004 && Math.abs(v) < 0.05) { col.style.translate = '0 ' + (-target * pitch).toFixed(2) + 'px'; done(); return; }
-          requestAnimationFrame(f);
-        })(t0);
-      };
-      drops.push({ row: row, spin: spin, open: function () { openedAt = performance.now(); prefetchPages(); row.classList.add('is-open'); to(1); },
-        close: function () { row.classList.remove('is-open'); to(0); }, isOpen: function () { return row.classList.contains('is-open'); } });
-    }
-    function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); if (!pinned) veil(true); }
-    function close() {
-      if (switching || pinned) return; clearTimeout(t);
-      t = setTimeout(function () {
-        row.classList.add('is-closing'); row.classList.remove('is-open'); veil(false);
-        clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 400 + LIST.length * 60 + 160);
-      }, 120);
-    }
-    if (hover && !drop) {
-      row.addEventListener('mouseenter', open);
-      row.addEventListener('mouseleave', close);
-    }
-    // (on a first visit the curtain opens and the titles slide into the corners first; then the pages flip in)
-    if (pinned) {
-      row.classList.add('is-pinned');
-      var spun = false; try { spun = sessionStorage.getItem('am-spun'); } catch (_) {}
-      if (spun) { row.classList.add('am-instant'); setTimeout(function () { row.classList.remove('am-instant'); try { sessionStorage.removeItem('am-spun'); } catch (_) {} }, 1200); }
-      var H = document.documentElement;
-      if (!H.classList.contains('am-hold')) open();
-      else new MutationObserver(function (_, o) { if (!H.classList.contains('am-hold')) { o.disconnect(); open(); } }).observe(H, { attributes: true, attributeFilter: ['class'] });
-    }
-    // (pointing at a page starts loading it, so clicking it is instant: js linklayer does that for every link)
-    if (!drop) {
-      row.addEventListener('focusin', open);
-      row.addEventListener('focusout', function (e) { if (!row.contains(e.relatedTarget)) close(); });
-    }
-
-    // Picking a page: turn the list until it's on top, then go
-    // Picking a page: go straight away. The page swipes up and the new one swipes in, and at the same
-    // moment the corner titles swipe up too (old name out, new name in), all in one movement
-    // (the swipe itself is a page-to-page View Transition: see site.css, section 1)
-    function go(link) {
-      if (switching) return;
-      switching = true;
-      // project pages: the lists turn to the page you picked first, then the page changes with them in place
-      if (drop) {
-        var label = link.getAttribute('aria-label') || link.textContent.trim(), left = drops.length;
-        try { sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1'); sessionStorage.setItem('am-spun', '1'); sessionStorage.removeItem('am-turn'); } catch (_) {}
-        [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
-        // (the page starts loading now, behind the spin, so it's ready the moment the spin lands)
-        if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
-          var sr = document.createElement('script'); sr.type = 'speculationrules';
-          sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: [link.href], eagerness: 'immediate' }] });
-          document.head.appendChild(sr);
-        }
-        drops.forEach(function (x) { x.spin(label, function () { if (--left === 0) location.href = link.href; }); });
-        return;
-      }
-      // hand the turn over to the next page: what the stack looks like now, and which one was picked
-      var stack = [title.textContent.trim()].concat([].slice.call(menu.children).map(function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
-      try {
-        sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1');
-        sessionStorage.setItem('am-turn', JSON.stringify({ stack: stack, s: stack.indexOf(link.getAttribute('aria-label') || link.textContent.trim()) }));
-      } catch (_) {}
-      // the menu stays open while the next page loads; on the next page it carries straight on into the turn
-      [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
-      location.href = link.href;
-    }
-    addEventListener('pageshow', function (e) { if (e.persisted) { switching = false; row.classList.remove('is-spinning'); [].forEach.call(row.querySelectorAll('.am-spin'), function (w) { w.remove(); }); } });
     menu.addEventListener('click', function (e) {
       var link = e.target.closest('.am-menu-link');
       if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      // on the panels page the page doesn't change: the panels slide (js: panels); elsewhere it's a new page
-      if (shell && window.AMPanels) AMPanels.go(link.getAttribute('href'), [].indexOf.call(menu.children, link) + 1);
+      e.preventDefault(); e.stopPropagation();
+      if (shell) { if (window.AMPanels) AMPanels.go(link.getAttribute('href')); }
       else go(link);
     }, true);
+
+    if (shell) {
+      // Always open. (On a first visit the curtain opens and the titles slide in first; then the pages flip
+      // in. Arriving from a project's spin they're simply there already.)
+      row.classList.add('is-pinned');
+      row.addEventListener('click', function (e) { if (!e.target.closest('.am-menu-link')) { e.preventDefault(); e.stopPropagation(); } }, true);
+      var spun = null; try { spun = sessionStorage.getItem('am-spun'); sessionStorage.removeItem('am-spun'); } catch (_) {}
+      if (spun) { row.classList.add('am-instant'); setTimeout(function () { row.classList.remove('am-instant'); }, 1200); }
+      var open = function () { place(); row.classList.add('is-open'); };
+      if (!H.classList.contains('am-hold')) open();
+      else new MutationObserver(function (_, o) { if (!H.classList.contains('am-hold')) { o.disconnect(); open(); } }).observe(H, { attributes: true, attributeFilter: ['class'] });
+      return;
+    }
+
+    // Project pages: the drop. Shut, the pages wait off the screen, where opening the project pushed them;
+    // open, they sit in the title's place and the name is pushed down to the line below the last of them.
+    // u: 0 shut .. 1 open; the name is pushed by the last page, so it moves only once that reaches it.
+    row.classList.add('am-drop');
+    var u = 0, tw = null, G = null;
+    function geo() {
+      menu.style.translate = title.style.translate = '';
+      var links = [].slice.call(menu.children), n = links.length, mt = menu.offsetTop;
+      var ys = links.map(function (a) { return mt + a.offsetTop; }), ty = title.offsetTop;
+      return { n: n, ys: ys, ty: ty, pitch: n > 1 ? (ys[n - 1] - ys[0]) / (n - 1) : ys[0] - ty,
+        open: ty - ys[0], shut: -16 - ys[n - 1] - links[n - 1].offsetHeight };
+    }
+    function apply() {
+      if (!G) G = geo();
+      var m = G.shut + (G.open - G.shut) * u, push = Math.max(0, G.ys[G.n - 1] + m + G.pitch - G.ty);
+      menu.style.translate = '0 ' + m.toFixed(2) + 'px';
+      title.style.translate = push > 0.01 ? '0 ' + push.toFixed(2) + 'px' : '';
+    }
+    function to(target) {
+      row.classList.toggle('is-open', target === 1);
+      if (tw) tw.stop = true;
+      var from = u, ms = reduce ? 1 : 700 * Math.abs(target - from) + 1, t0 = performance.now(), me = tw = { stop: false };
+      (function f(now) {
+        if (me.stop) return;
+        var k = Math.min(1, (now - t0) / ms);
+        u = from + (target - from) * E(k); apply();
+        if (k < 1) requestAnimationFrame(f);
+      })(t0);
+    }
+    apply();
+    addEventListener('resize', function () { G = null; apply(); });
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { G = null; apply(); });
+    addEventListener('pageshow', function (e) {                // back to this page: the list put away again
+      if (!e.persisted) return;
+      row.classList.remove('is-spinning', 'is-open');
+      [].forEach.call(row.querySelectorAll('.am-spin'), function (w) { w.remove(); });
+      if (tw) tw.stop = true; u = 0; G = null; apply();
+    });
+
+    // The spin: the list as one column of words, seen through a window that ends under the last line. It
+    // winds up (dips a touch), then a spring flings it round, fast from the start, overshooting a little and
+    // settling: the project's name rises over the top and off, the pages roll round, and it lands with the
+    // page you picked on top and the pages after it below: exactly that page's own menu, to the fraction of a
+    // pixel. A tick sounds as each page reaches the top; once the name has gone, the window closes up from
+    // four lines to three.
+    function spin(label, done) {
+      if (tw) tw.stop = true;
+      u = 1; G = null; apply();
+      var n = G.n, pitch = G.pitch, names = LIST.map(function (p) { return p[0]; }), k = names.indexOf(label);
+      if (k < 0 || reduce) { done(); return; }
+      var target = n + 1 + k, seq = names.concat([title.textContent.trim()]);
+      for (var i = 0; seq.length < target + n; i++) seq.push(names[i % n]);
+      // every word's place: the first ones where the open list shows them, the last ones exactly on the
+      // lines of this page's title and menu at rest (where the next page draws its own)
+      menu.style.translate = title.style.translate = '';
+      var line = lineOf(row), lines = [title].concat([].slice.call(menu.children)).map(line);
+      var rr = row.getBoundingClientRect(), tr = title.getBoundingClientRect();
+      var left = row.classList.contains('bottom') ? rr.right - tr.right : tr.left - rr.left;
+      apply();
+      var win = d.createElement('span'), col = d.createElement('span');
+      win.className = 'am-spin'; win.setAttribute('aria-hidden', 'true'); col.className = 'am-spin-col';
+      win.style.height = (G.ty + n * pitch + title.offsetHeight + 2) + 'px';
+      seq.forEach(function (w, i) {
+        var el = d.createElement('span'), top;
+        if (i < n) top = lines[i + 1] - lines[1] + lines[0];
+        else if (i === n) top = lines[n] - lines[1] + lines[0] + pitch;
+        else if (i >= target) top = lines[i - target] + target * pitch;
+        else top = lines[0] + i * pitch;
+        el.className = 'title-style am-turn'; el.textContent = w;
+        el.style.left = left + 'px'; el.style.top = top + 'px';
+        col.appendChild(el);
+      });
+      win.appendChild(col); row.appendChild(win);
+      row.classList.add('is-spinning');
+      var y = 0, v = 0, K = 120, C = 2 * 0.66 * Math.sqrt(K), WIND = 110, DIP = 0.2, t0 = performance.now(), last = 0, ticks = 0, passed = 0;
+      var loud = row === drops[0].row;                         // (one tick for both corners)
+      (function f(now) {
+        var ms = now - t0, dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
+        if (ms < WIND) y = -DIP * Math.sin(ms / WIND * Math.PI / 2);
+        else for (var s = 4, h = dt / s; s--;) { v += (K * (target - y) - C * v) * h; y += v * h; }
+        var shut = Math.max(0, Math.min(1, (y - n) / (target - n)));
+        col.style.translate = '0 ' + (-y * pitch).toFixed(2) + 'px';
+        win.style.clipPath = 'inset(' + Math.max(0, G.ty - 3).toFixed(2) + 'px -100vw ' + (shut * pitch).toFixed(2) + 'px -100vw)';
+        var top = Math.floor(y + 0.5);
+        if (top > passed && top <= target) { passed = top; ticks++; if (loud && window.AMClick) AMClick(0.28 + 0.1 * Math.min(1, Math.abs(v) / 12), 1 + ticks * 0.035); }
+        if (ms > WIND && Math.abs(target - y) < 0.004 && Math.abs(v) < 0.05) { col.style.translate = '0 ' + (-target * pitch).toFixed(2) + 'px'; done(); return; }
+        requestAnimationFrame(f);
+      })(t0);
+    }
+    drops.push({ row: row, to: to, spin: spin, isOpen: function () { return row.classList.contains('is-open'); } });
+
     row.addEventListener('click', function (e) {
       if (e.target.closest('.am-menu-link')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (pinned) return;
-      if (drop) { dropAll(!drops.some(function (x) { return x.isOpen(); })); return; }
-      // (a tap focuses the title, which opens it, then clicks it: don't let that same tap shut it again)
-      if (!switching) { if (row.classList.contains('is-open') && performance.now() - openedAt > 400) { clearTimeout(t); row.classList.add('is-closing'); row.classList.remove('is-open'); clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 700); } else open(); }
+      e.preventDefault(); e.stopPropagation();
+      dropAll(!anyOpen());
     }, true);
     row.addEventListener('keydown', function (e) {
-      if (pinned) return;
-      if (drop) {
-        if (e.key === 'Escape') dropAll(false);
-        if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); dropAll(!drops.some(function (x) { return x.isOpen(); })); }
-        return;
-      }
-      if (e.key === 'Escape' && !switching) { row.classList.remove('is-open'); row.blur(); }
-      if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); row.classList.toggle('is-open'); }
+      if (e.key === 'Escape') dropAll(false);
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); dropAll(!anyOpen()); }
     });
   }
 
-  // Arriving from the corner menu: play the menu's turn on this page's corners, in time with the swipe.
-  // Each corner shows the old stack (old title, then its pages); the stack turns up by the picked
-  // page's place, the pages above it rising out of the top and coming back in at the bottom, so the
-  // picked page lands exactly where this page's title sits. Then the leftovers flip away.
-  // Where the capital letters sit in a title's line: the windows the words slide through are cut to exactly
+  // Picking a page on a project page: both lists spin to it (the page loading behind the spin), then the
+  // page changes; it swipes in with its menus already in place (js/head.js: am-swipe)
+  var switching = false;
+  addEventListener('pageshow', function (e) { if (e.persisted) switching = false; });
+  function go(link) {
+    if (switching) return;
+    switching = true;
+    var label = link.getAttribute('aria-label') || link.textContent.trim(), left = drops.length;
+    try { sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1'); sessionStorage.setItem('am-spun', '1'); } catch (_) {}
+    [].forEach.call(d.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
+    if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+      var sr = d.createElement('script'); sr.type = 'speculationrules';
+      sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: [link.href], eagerness: 'immediate' }] });
+      d.head.appendChild(sr);
+    }
+    drops.forEach(function (x) { x.spin(label, function () { if (--left === 0) location.href = link.href; }); });
+  }
+  // a click anywhere else puts a project's menus away
+  d.addEventListener('click', function (e) { if (anyOpen() && !(e.target.closest && e.target.closest('.title-row'))) dropAll(false); }, true);
+
+  // ---- the roll (changing panel) ----
+  // Where the capital letters sit in a title's line: the window the words pass through is cut to exactly
   // that band, so the word leaving and the word arriving touch as they pass, with no gap between them
   var capCv = null;
   function capBand(title, cs) {
     try {
-      capCv = capCv || document.createElement('canvas').getContext('2d');
+      capCv = capCv || d.createElement('canvas').getContext('2d');
       capCv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
       var m = capCv.measureText('H'), a = m.fontBoundingBoxAscent, dsc = m.fontBoundingBoxDescent, ch = m.actualBoundingBoxAscent;
       var lh = parseFloat(cs.lineHeight) || title.offsetHeight, padTop = parseFloat(cs.paddingTop) || 0;
       if (!a || !ch) throw 0;
-      var baseline = padTop + (lh - (a + dsc)) / 2 + a;
-      return { off: baseline - ch - 1, h: ch + 2 };
+      return { off: padTop + (lh - (a + dsc)) / 2 + a - ch - 1, h: ch + 2 };
     } catch (_) { return { off: 0, h: title.offsetHeight }; }
   }
-  // The reel: the corner's title and its pages as one continuous column of words (the list written out twice,
-  // so it can go round), seen through one window the height of the menu, cut at the capital letters of the
-  // top and bottom lines. Turning moves the whole column s lines up (or, going back, down) in one piece,
-  // so the words pass each other seamlessly; it ends exactly where the new page's menu sits.
-  function reel(row, s, dir, options) {
-    var title = row.querySelector(':scope > p, :scope > .title-style'), menu = row.querySelector('.am-menu');
+  // The reel: a corner's title and pages as one column of words (written out twice, so it can go round),
+  // seen through one window the height of the menu. It moves s lines up (going back: down) in one piece,
+  // each word ending exactly on its line of the new menu.
+  function reel(row, s, dir) {
+    var title = titleOf(row), menu = row.querySelector('.am-menu');
     if (!title || !menu) return null;
     var stack = [title.textContent.trim()].concat([].map.call(menu.children, function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
     var n = stack.length, cs = getComputedStyle(title), band = capBand(title, cs);
-    // where each line sits (to the fraction of a pixel; the bottom corner is upside down, so from the other end)
-    var flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
-    function top(el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; }
-    var tops = [title].concat([].slice.call(menu.children)).map(top);
+    var tops = [title].concat([].slice.call(menu.children)).map(lineOf(row));
     var pitch = n > 1 ? (tops[n - 1] - tops[0]) / (n - 1) : title.offsetHeight;
-    var w = document.createElement('span'); w.className = 'am-turn-window'; w.setAttribute('aria-hidden', 'true');
+    var w = d.createElement('span'), col = d.createElement('span'), anims = [];
+    w.className = 'am-turn-window'; w.setAttribute('aria-hidden', 'true'); col.className = 'am-turn-reel';
     w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + (tops[0] + band.off) + 'px;height:' + (tops[n - 1] - tops[0] + band.h) + 'px;color:' + cs.color;
-    var col = document.createElement('span'); col.className = 'am-turn-reel';
-    var words = [];
+    var a = dir !== -1 ? 0 : -n * pitch;
     for (var k = 0; k < 2 * n; k++) {
-      var word = document.createElement('span');
-      word.className = 'title-style am-turn';
-      word.textContent = stack[k % n];
-      word.style.lineHeight = cs.lineHeight;
-      word.style.top = (tops[k % n] - tops[0] - band.off + Math.floor(k / n) * n * pitch) + 'px';
-      col.appendChild(word); words.push(word);
+      var word = d.createElement('span'), y = tops[k % n] - tops[0] - band.off + Math.floor(k / n) * n * pitch;
+      var end = k >= s && k < s + n ? tops[k - s] - tops[0] - band.off : y - s * pitch;
+      word.className = 'title-style am-turn'; word.textContent = stack[k % n];
+      word.style.lineHeight = cs.lineHeight; word.style.top = y + 'px';
+      col.appendChild(word);
+      anims.push(word.animate([{ transform: 'translateY(' + a + 'px)' }, { transform: 'translateY(' + (end - y) + 'px)' }], { duration: 1000, easing: 'linear', fill: 'both' }));
     }
     w.appendChild(col); row.appendChild(w);
     row.classList.add('is-turning');
-    // up: the column rises s lines; back: it starts a whole turn up and comes down to the same place.
-    // (Each word lands exactly on its line of the new menu, to the fraction of a pixel, so the hand-over
-    // doesn't move anything; the column still moves as one piece.)
-    var up = dir !== -1, a = up ? 0 : -n * pitch, b = -s * pitch, anims = [];
-    words.forEach(function (word, k) {
-      var y = parseFloat(word.style.top), end = y + b;
-      if (k >= s && k < s + n) end = tops[k - s] - tops[0] - band.off;
-      anims.push(word.animate([{ transform: 'translateY(' + a + 'px)' }, { transform: 'translateY(' + (end - y) + 'px)' }], options));
-    });
-    var anim = { pause: function () { anims.forEach(function (x) { x.pause(); }); }, play: function () { anims.forEach(function (x) { x.play(); }); },
-      set currentTime(v) { anims.forEach(function (x) { x.currentTime = v; }); } };
-    return { w: w, anim: anim, chosen: words[s], row: row };
+    anims.forEach(function (x) { x.pause(); x.currentTime = 0; });
+    return { set: function (p) { anims.forEach(function (x) { x.currentTime = p * 1000; }); }, done: function () { w.remove(); row.classList.remove('is-turning'); } };
   }
-
-  // The same turn, driven by hand (swiping up or down): set(p) puts it p of the way through (0..1); done()
-  // takes the reels away again.
+  // the reels of both corners, driven by the panels: set(p) puts them p of the way (0..1); done() clears up
   function roll(s, dir) {
-    var reels = [];
-    [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
-      var r = reel(row, s, dir, { duration: 1000, easing: 'linear', fill: 'both' });
-      if (r) { r.anim.pause(); r.anim.currentTime = 0; reels.push(r); }
-    });
+    var reels = [].map.call(d.querySelectorAll('.title-row'), function (row) { return reel(row, s, dir); }).filter(Boolean);
     return {
-      set: function (p) { p = Math.max(0, Math.min(1, p)); reels.forEach(function (r) { r.anim.currentTime = p * 1000; }); },
-      done: function () { reels.forEach(function (r) { r.w.remove(); r.row.classList.remove('is-turning'); }); }
+      set: function (p) { p = Math.max(0, Math.min(1, p)); reels.forEach(function (r) { r.set(p); }); },
+      done: function () { reels.forEach(function (r) { r.done(); }); }
     };
   }
 
-  // Arriving from the menu on a project page: the reel turns to the page you picked, in step with the page
-  // swipe (it starts when the swipe starts, lasts as long, 0.65s, and uses the same easing).
-  function turn() {
-    var data; try { data = JSON.parse(sessionStorage.getItem('am-turn') || 'null'); sessionStorage.removeItem('am-turn'); } catch (_) {}
-    if (!data || !data.stack || data.s < 1 || reduce) return;
-    var s = data.s, ease = window.AM ? AM.css : 'ease', D = 650;
-    var anims = [], later = [], started = false;
-    function after(ms, fn) { if (started) setTimeout(fn, ms); else later.push([ms, fn]); }
-    function start() {
-      if (started) return; started = true;
-      anims.forEach(function (a) { a.play(); });
-      later.forEach(function (w) { setTimeout(w[1], w[0]); });
-    }
-    if (window.AMReveal) AMReveal.then(start, start); else setTimeout(start, 0);
-    setTimeout(start, 1500);                                   // (just in case)
-
-    [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
-      var r = reel(row, s, data.dir, { duration: D, easing: ease, fill: 'both' });
-      if (!r) return;
-      if (!started) r.anim.pause();
-      anims.push(r.anim);
-      var cs = getComputedStyle(row.querySelector(':scope > p, :scope > .title-style'));
-      r.chosen.style.color = 'var(--_colours---red--100)';       // the page you picked travels in red, then settles
-      after(D, function () {
-        r.chosen.style.transition = 'color .25s'; r.chosen.style.color = cs.color;
-        // where the menu stays open, the reel now reads exactly as the new page's menu: hand over to it
-        if (row.classList.contains('is-pinned')) { setTimeout(function () { r.w.remove(); row.classList.remove('is-turning'); }, 250); return; }
-        // elsewhere the other pages fade away
-        r.w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 250, fill: 'forwards' }).onfinish = function () { r.w.remove(); row.classList.remove('is-turning'); };
-      });
-    });
-  }
-
   function init() {
-    [].forEach.call(document.querySelectorAll('.title-row'), build);
-    // the veil follows the menus, however they're closed
-    if (window.MutationObserver) { var mo = new MutationObserver(function () { veil(!!document.querySelector('.title-row.is-open:not(.is-pinned):not(.am-drop)')); });   // (menus that always stay open never need it)
-      [].forEach.call(document.querySelectorAll('.title-row'), function (r) { mo.observe(r, { attributes: true, attributeFilter: ['class'] }); }); }
-    turn();
-    window.AMNav = { turn: turn, roll: roll, set: setPage, here: function () { return here; } };
-    document.addEventListener('click', function (e) {
-      [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-switching):not(.is-pinned)'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });   // (menus that stay open, stay open)
-    });
-    addEventListener('pageshow', function (e) {
-      if (!e.persisted) return; // back button: put the menus back as they were
-      [].forEach.call(document.querySelectorAll('.title-row'), function (r) {
-        r.classList.remove('is-switching', 'am-instant');
-        if (!r.classList.contains('is-pinned')) r.classList.remove('is-open');
-        [].forEach.call(r.querySelectorAll('.is-chosen'), function (l) { l.classList.remove('is-chosen', 'is-settled'); });
-        r.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
-      });
-    });
+    [].forEach.call(d.querySelectorAll('.title-row'), build);
+    window.AMNav = { roll: roll, set: setPage };
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
 } catch (e) { console.error('nav.js', e); }
 
