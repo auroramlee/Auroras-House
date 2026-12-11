@@ -905,11 +905,35 @@ try {
       if (window.AMClick) AMClick((0.35 + 0.65 * Math.min(1, s.peak / 4)) * (L === P ? 0.55 : 0.3), 1 + Math.min(streak - 1, 14) * 0.045);
     }
 
+    // Once you let go, the four cards' colours move together: one spring (a "group" per colour) carries
+    // each from wherever it has got to, so they all reach the edge, and land, in the same moment
+    var groups = {};
+    function group(s) {
+      var g = groups[s.id];
+      if (!g) g = groups[s.id] = { p: 0, pv: Math.max(0, s.v * (s.goal ? 1 : -1)) / Math.max(0.15, s.goal ? 1 - s.x : s.x), goal: s.goal };
+      return g;
+    }
+    function stepGroups(now, dt) {
+      if (now - lastIn < 90) { groups = {}; return; }          // scrolling again: they follow you again
+      for (var id in groups) {
+        var g = groups[id];
+        if (g.p >= 1) { if (g.done) delete groups[id]; else g.done = true; continue; }   // (landed last frame: done)
+        g.pv += (SPRING * (1 + OVER - g.p) - DAMP * g.pv) * dt; g.p += g.pv * dt;
+      }
+    }
+
     function step(L, now, dt) {
       var held = now - lastIn < 90, keep = [], landed = null;
       L.sweeps.forEach(function (s) {
-        if (now < s.t0) { keep.push(s); return; }
-        if (held || s.tx - s.x > 0.005) {                      // following your scroll
+        if (held) s.x0 = null;
+        if (L !== P && !held && (s.x0 != null || now >= s.t0 || groups[s.id])) {   // a card, let go: with the others
+          var g = group(s);
+          if (s.x0 == null) s.x0 = s.x;
+          var nx = s.x0 + ((g.goal ? 1 : 0) - s.x0) * Math.min(g.p, 1 + OVER);
+          s.v = dt ? (nx - s.x) / dt : 0; s.x = nx; s.tx = s.x;
+          if (g.p >= 1) s.x = g.goal ? 1 : 0;                  // (all of them, this very frame)
+        } else if (now < s.t0) { keep.push(s); return; }
+        else if (held || s.tx - s.x > 0.005) {                 // following your scroll
           var nx = s.x + (s.tx - s.x) * (1 - Math.exp(-dt * FOLLOW));
           s.v = dt ? (nx - s.x) / dt : 0; s.x = nx;
         } else {                                               // let go: momentum, and a spring to its goal
@@ -953,6 +977,7 @@ try {
 
     function frame(now) {
       var dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
+      stepGroups(now, dt);
       ALL.forEach(function (L) { step(L, now, dt); });
       move(dt, now);
       var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv; });
