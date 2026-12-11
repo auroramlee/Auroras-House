@@ -205,6 +205,12 @@ not a fade */
 /* project pages: the menu drops in whole from off the screen (js: nav, drop), no letter flips */
 .title-row.am-drop { overflow: visible !important; }
 .title-row.am-drop .am-menu-link .am-ch { opacity: 1 !important; transform: none !important; transition: none !important; }
+/* picking a page there: the list turns as one column through a window that ends under the last line */
+.title-row.is-spinning > .title-style,
+.title-row.is-spinning > .am-menu { visibility: hidden; }
+.am-spin { position: absolute; left: 0; top: 0; width: 100vw; clip-path: inset(-100vh -100vw 0 -100vw); pointer-events: none; }
+.am-spin-col { position: absolute; left: 0; top: 0; }
+.am-spin .am-turn { position: absolute; white-space: nowrap; margin: 0; }
 /* Colours: the page you point at turns red and everything else in the menu stays black (white on
    dark backgrounds),
 including the current page's title. Pointing at the title itself turns it red. */

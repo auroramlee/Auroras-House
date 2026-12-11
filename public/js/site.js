@@ -104,7 +104,9 @@ try {
 (function(){var d=document;
 var R=[].slice.call(d.querySelectorAll('.title-row'));R.forEach(function(r){d.body.appendChild(r)});
 var SK='.top-bar,.title-row,.cursor-wrapper';
-function bg(el){var b=el.getBoundingClientRect(),L=d.elementsFromPoint(Math.min(innerWidth-2,Math.max(1,b.left+b.width/2)),Math.min(innerHeight-2,Math.max(1,b.top+b.height/2)));for(var i=0;i<L.length;i++){var e=L[i];if(e.closest(SK))continue;for(;e&&e!==d.documentElement;e=e.parentElement){var m=getComputedStyle(e).backgroundColor.match(/[\d.]+/g);if(m&&!(m.length>3&&+m[3]===0))return m}}return getComputedStyle(d.documentElement).backgroundColor.match(/[\d.]+/g)}
+function bg(el){var b=el.getBoundingClientRect(),L=d.elementsFromPoint(Math.min(innerWidth-2,Math.max(1,b.left+b.width/2)),Math.min(innerHeight-2,Math.max(1,b.top+b.height/2)));for(var i=0;i<L.length;i++){var e=L[i];if(e.closest(SK))continue;for(;e&&e!==d.documentElement;e=e.parentElement){var m=getComputedStyle(e).backgroundColor.match(/[\d.]+/g);if(m&&!(m.length>3&&+m[3]<.5))return m}}var f=[d.body,d.documentElement].map(function(x){return getComputedStyle(x).backgroundColor.match(/[\d.]+/g)}).filter(function(m){return m&&!(m.length>3&&+m[3]<.5)})[0];return f||null}
+/* (a colour still fading in, or none yet as the page arrives, never counts as dark: it used to read as
+   black for a moment, turning the titles white) */
 function dark(m){return m&&!red(m)&&(.2126*m[0]+.7152*m[1]+.0722*m[2])<90}
 function red(m){return m&&+m[0]>170&&+m[1]<90&&+m[2]<90}
 var q=0;function up(){q=0;var E=R.concat([].slice.call(d.querySelectorAll('.top-bar .nav-info>*,.top-bar .nav-links')));E.forEach(function(e){e.classList.toggle('on-dark',dark(bg(e)))})}
@@ -335,7 +337,35 @@ try {
       apply();
       addEventListener('resize', function () { G = null; apply(); });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { G = null; apply(); });
-      drops.push({ row: row, open: function () { openedAt = performance.now(); row.classList.add('is-open'); to(1); },
+      // Picking a page from it: the list turns like a carousel. It rolls up until the project's name is on
+      // top, carries on so the name goes off the screen, and keeps rolling round the pages until the one
+      // you picked is on top, with the pages after it below: exactly that page's own menu. Then the page
+      // changes (see go()), its menu already in place.
+      var spin = function (label, done) {
+        if (ut) ut.stop = true; u = 1; G = null; apply();
+        var n = G.n, pitch = G.pitch, names = LIST.map(function (p) { return p[0]; });
+        var seq = names.concat([title.textContent.trim()]), k = names.indexOf(label);
+        if (k < 0 || reduce) { done(); return; }
+        var target = n + 1 + k;
+        for (var i = 0; seq.length < target + n; i++) seq.push(names[i % n]);
+        var win = document.createElement('span'); win.className = 'am-spin'; win.setAttribute('aria-hidden', 'true');
+        win.style.height = (G.ty + n * pitch + title.offsetHeight + 2) + 'px';
+        var col = document.createElement('span'); col.className = 'am-spin-col';
+        seq.forEach(function (w, i) {
+          var el = document.createElement('span'); el.className = 'title-style am-turn'; el.textContent = w;
+          el.style.left = title.offsetLeft + 'px'; el.style.top = (G.ty + i * pitch) + 'px';
+          col.appendChild(el);
+        });
+        win.appendChild(col); row.appendChild(win);
+        row.classList.add('is-spinning');
+        var E = window.AM ? AM.ease : function (x) { return x; }, A = 520, B = 640, t0 = performance.now();
+        (function f(now) {
+          var ms = now - t0, y = ms < A ? n * E(ms / A) : n + (target - n) * E(Math.min(1, (ms - A) / B));
+          col.style.translate = '0 ' + (-y * pitch).toFixed(2) + 'px';
+          if (ms < A + B) requestAnimationFrame(f); else done();
+        })(t0);
+      };
+      drops.push({ row: row, spin: spin, open: function () { openedAt = performance.now(); row.classList.add('is-open'); to(1); },
         close: function () { row.classList.remove('is-open'); to(0); }, isOpen: function () { return row.classList.contains('is-open'); } });
     }
     function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); if (!pinned) veil(true); }
@@ -353,6 +383,8 @@ try {
     // (on a first visit the curtain opens and the titles slide into the corners first; then the pages flip in)
     if (pinned) {
       row.classList.add('is-pinned');
+      var spun = false; try { spun = sessionStorage.getItem('am-spun'); } catch (_) {}
+      if (spun) { row.classList.add('am-instant'); setTimeout(function () { row.classList.remove('am-instant'); try { sessionStorage.removeItem('am-spun'); } catch (_) {} }, 1200); }
       var H = document.documentElement;
       if (!H.classList.contains('am-hold')) open();
       else new MutationObserver(function (_, o) { if (!H.classList.contains('am-hold')) { o.disconnect(); open(); } }).observe(H, { attributes: true, attributeFilter: ['class'] });
@@ -370,6 +402,14 @@ try {
     function go(link) {
       if (switching) return;
       switching = true;
+      // project pages: the lists turn to the page you picked first, then the page changes with them in place
+      if (drop) {
+        var label = link.getAttribute('aria-label') || link.textContent.trim(), left = drops.length;
+        try { sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1'); sessionStorage.setItem('am-spun', '1'); sessionStorage.removeItem('am-turn'); } catch (_) {}
+        [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
+        drops.forEach(function (x) { x.spin(label, function () { if (--left === 0) location.href = link.href; }); });
+        return;
+      }
       // hand the turn over to the next page: what the stack looks like now, and which one was picked
       var stack = [title.textContent.trim()].concat([].slice.call(menu.children).map(function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
       try {
@@ -380,7 +420,7 @@ try {
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
       location.href = link.href;
     }
-    addEventListener('pageshow', function (e) { if (e.persisted) switching = false; });
+    addEventListener('pageshow', function (e) { if (e.persisted) { switching = false; row.classList.remove('is-spinning'); [].forEach.call(row.querySelectorAll('.am-spin'), function (w) { w.remove(); }); } });
     menu.addEventListener('click', function (e) {
       var link = e.target.closest('.am-menu-link');
       if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
