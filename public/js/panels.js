@@ -123,6 +123,9 @@
       var page = at(b);
       if (page !== current) { if (window.AMNav) AMNav.set(panels[page].dataset.path); show(page); }
       seg = Change(at(b + 1), 1, 1);                           // from this page towards the next one
+      // the page about to come in is still wholly off the screen: About and Contact take new colours now
+      var coming = f < 0.5 ? at(b + 1) : at(b);
+      if (window.AMColours && AMColours[coming]) AMColours[coming]();
     }
     seg.set(f);
     var vis = f > 0.5 ? at(b + 1) : at(b);                     // the browser's bars take the colour of what you mostly see
@@ -227,47 +230,62 @@
   }
   // ---- scrolling (mouse wheel, trackpad) and keys: the same as the finger ----
   // Up and down changes page; sideways is left to the page (the Works pictures, the colours).
-  // A trackpad drags the pages with your fingers, up to one page, then settles; a mouse wheel's click
-  // turns one page. After a page lands, the scroll's own run-on (a trackpad keeps sending it after you
-  // lift off) is ignored, so one movement is one page.
+  // One scroll is one page: the pages move with it straight away, and as soon as it has gone a little way
+  // (or when it stops, however small it was) they carry on to the next page. The rest of that same scroll
+  // (a trackpad keeps sending it after you lift off) is ignored; a new scroll, even while the pages are
+  // still moving, goes on to the page after.
   // one page on (1) or back (-1) from where the pages are, or are heading (so a quick second one goes on)
   function turn(f) {
     var from = anim ? at(anim.target) : current;
     go(panels[ORDER[(ORDER.indexOf(from) + (f > 0 ? 1 : ORDER.length - 1)) % ORDER.length]].dataset.path);
   }
-  var wLock = 0, wOn = false, wIdle = 0, wBase = 0, wS = [];
-  function quietAfter(ms) { wLock = performance.now() + ms; }
+  var g = null, gIdle = 0, GAP = 160, COMMIT = 40, MIN = 6;
+  function gEnd(gg) {
+    if (g === gg) g = null;
+    if (!gg.axis && gg.ay > gg.ax && Math.abs(gg.early) >= MIN && !(id && axis === 'y')) {   // a tiny scroll, all up or down
+      if (anim) { gg.base = anim.target; stop(); } else { start = current; X = 0; base = 0; seg = null; gg.base = 0; }
+      gg.started = true; gg.sum = gg.early; moving = true;
+    }
+    if (!gg.started || gg.done) return;
+    if (Math.abs(gg.sum) >= MIN) commit(gg); else springTo(gg.base, 0);
+  }
+  function commit(gg) {
+    gg.done = true;
+    var dir = gg.sum > 0 ? 1 : -1, a = gg.s[0], b = gg.s[gg.s.length - 1], v = 0;
+    if (b && a && b[0] > a[0]) { var sum = 0; gg.s.forEach(function (x) { sum += x[1]; }); v = sum / (innerHeight * 0.35) / ((b[0] - a[0]) / 1000); }
+    v = dir * Math.min(4, Math.max(0, v * dir));
+    springTo(gg.base + dir, v);
+  }
   addEventListener('wheel', function (e) {
     if (e.ctrlKey) return;                                     // (pinch to zoom)
-    var dy = e.deltaY, dx = e.deltaX;
-    if (Math.abs(dx) >= Math.abs(dy)) return;                  // sideways: the page's
+    var dy = e.deltaY, dx = e.deltaX, now = performance.now();
+    if (e.deltaMode === 1) { dy *= 32; dx *= 32; } else if (e.deltaMode === 2) { dy *= innerHeight; dx *= innerWidth; }
+    if (!g || now - g.last > GAP) g = { axis: '', sum: 0, s: [], started: false, done: false, base: 0, x0: 0, ax: 0, ay: 0, early: 0 };
+    g.last = now;
+    (function (gg) { clearTimeout(gIdle); gIdle = setTimeout(function () { gEnd(gg); }, GAP); })(g);
+    if (!g.axis) {                                             // which way: decided over the first few pixels, not one event
+      g.ax += Math.abs(dx); g.ay += Math.abs(dy); g.early += dy;
+      if (g.ax + g.ay < 20 && Math.abs(dy) < 40 && Math.abs(dx) < 40) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); return; }
+      g.axis = g.ay >= g.ax * 0.8 ? 'y' : 'x';            // (up and down wins a near tie)
+      if (g.axis === 'y') dy = g.early;                        // (counting what came before it was decided)
+    }
+    if (g.axis === 'x') {                                      // a sideways scroll: the page's, all of it
+      if (Math.abs(dy) > Math.abs(dx)) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }
+      return;
+    }
     e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
-    if (e.deltaMode === 1) dy *= 32; else if (e.deltaMode === 2) dy *= innerHeight;
-    var now = performance.now();
-    if (!wOn && now < wLock) { quietAfter(160); return; }      // the tail of the last one
     if (id && axis === 'y') return;                            // (a finger or the mouse is already dragging)
-    var notch = !wOn && (e.deltaMode !== 0 || (Math.abs(dy) >= 50 && dy === Math.round(dy)));
-    if (notch) {                                               // a mouse wheel: one click, one page
-      turn(dy > 0 ? 1 : -1); quietAfter(D + 120); return;
+    var gg = g;
+    if (gg.done) return;                                       // this scroll has turned its page: the rest is its run-on
+    if (!gg.started) {
+      gg.started = true;
+      if (anim) { gg.base = anim.target; stop(); } else { start = current; X = 0; base = 0; seg = null; gg.base = 0; }
+      gg.x0 = X; moving = true;
     }
-    if (!wOn) {                                                // a trackpad: pick the pages up
-      wOn = true; wS = [];
-      if (anim) stop(); else { start = current; X = 0; base = 0; seg = null; }
-      wBase = Math.round(X); moving = true;
-    }
-    wS.push([now, dy]); while (wS.length > 1 && now - wS[0][0] > 100) wS.shift();
-    X = Math.max(wBase - 1, Math.min(wBase + 1, X + dy / innerHeight));
+    gg.sum += dy; gg.s.push([now, dy]); while (gg.s.length > 2 && now - gg.s[0][0] > 100) gg.s.shift();
+    X = gg.x0 + Math.max(-1, Math.min(1, gg.sum / (innerHeight * 0.35)));
     render(X);
-    clearTimeout(wIdle);
-    wIdle = setTimeout(function () {                           // fingers (and their run-on) stopped: settle
-      wOn = false;
-      var sum = 0; wS.forEach(function (s) { sum += s[1]; });
-      var v = wS.length > 1 ? sum / innerHeight / Math.max(0.016, (wS[wS.length - 1][0] - wS[0][0]) / 1000) : 0;
-      var off = X - wBase, t = Math.abs(off) > 0.2 || Math.abs(v) > 1.2 ? wBase + (off >= 0 ? 1 : -1) : wBase;
-      if (Math.abs(off) < 0.001) t = wBase;
-      springTo(t, 0);
-      quietAfter(500);
-    }, 90);
+    if (Math.abs(gg.sum) >= COMMIT) commit(gg);
   }, { capture: true, passive: false });
   addEventListener('keydown', function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) return;

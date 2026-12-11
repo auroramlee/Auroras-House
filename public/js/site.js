@@ -15,7 +15,7 @@
      Grey placeholder ........ while pictures load
      Corner menu ............. the corner titles' menus, the turn and roll of their lists
      Flips ................... letters flipping (AMFlip), the peek hover
-     Contact clock ........... the places round the clock panel
+     Contact clock ........... the places round the clock panel; pointing in: the place it's that time
      About and Contact colours  scrolling / swiping sideways changes the colours
      About cards ............. the question cards
      Pressing ................ everything you can tap sinks as you press it
@@ -723,7 +723,7 @@ try {
   function place(sq) {
     // works for any rectangle, not just a square
     var now = new Date(), W = sq.clientWidth, H = sq.clientHeight, hw = W / 2, hh = H / 2, inset = Math.max(10, Math.min(W, H) * 0.035), gap = Math.max(6, Math.min(W, H) * 0.02);
-    var labels = [].slice.call(sq.querySelectorAll('.tz-label')), placed = [];
+    var labels = [].slice.call(sq.querySelectorAll('.tz-label:not(.tz-cursor)')), placed = [];
     labels.forEach(function (el) {
       var p = parts(el.getAttribute('data-tz'), now), mins = p.h * 60 + p.m;
       var time = el.querySelector('.tz-time'), city = el.querySelector('.tz-city');
@@ -769,6 +769,57 @@ try {
     if (window.ResizeObserver) { var lw = 0, lh = 0; new ResizeObserver(function () { if (sq.clientWidth === lw && sq.clientHeight === lh) return; lw = sq.clientWidth; lh = sq.clientHeight; place(sq); }).observe(sq); }
     if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { place(sq); });
   }
+
+  /* Pointing into the panel: the place where it's the time you're pointing at. The panel is a 24-hour
+     clock face (midnight at the top, round clockwise), so the angle from its centre to the cursor is a
+     time of day; a label follows the cursor with the place in the world where it is about that time now,
+     and its real local time. (Only with a mouse or trackpad.) */
+  var WORLD = [
+    ['Pago Pago', 'Pacific/Pago_Pago'], ['Honolulu', 'Pacific/Honolulu'], ['Anchorage', 'America/Anchorage'],
+    ['Los Angeles', 'America/Los_Angeles'], ['Denver', 'America/Denver'], ['Mexico City', 'America/Mexico_City'],
+    ['New York', 'America/New_York'], ['Halifax', 'America/Halifax'], ["St John's", 'America/St_Johns'],
+    ['São Paulo', 'America/Sao_Paulo'], ['South Georgia', 'Atlantic/South_Georgia'], ['Azores', 'Atlantic/Azores'],
+    ['Reykjavík', 'Atlantic/Reykjavik'], ['London', 'Europe/London'], ['Paris', 'Europe/Paris'], ['Lagos', 'Africa/Lagos'],
+    ['Cairo', 'Africa/Cairo'], ['Athens', 'Europe/Athens'], ['Istanbul', 'Europe/Istanbul'], ['Nairobi', 'Africa/Nairobi'],
+    ['Tehran', 'Asia/Tehran'], ['Dubai', 'Asia/Dubai'], ['Kabul', 'Asia/Kabul'], ['Karachi', 'Asia/Karachi'],
+    ['Mumbai', 'Asia/Kolkata'], ['Kathmandu', 'Asia/Kathmandu'], ['Dhaka', 'Asia/Dhaka'], ['Yangon', 'Asia/Yangon'],
+    ['Bangkok', 'Asia/Bangkok'], ['Singapore', 'Asia/Singapore'], ['Hong Kong', 'Asia/Hong_Kong'], ['Tokyo', 'Asia/Tokyo'],
+    ['Adelaide', 'Australia/Adelaide'], ['Sydney', 'Australia/Sydney'], ['Nouméa', 'Pacific/Noumea'],
+    ['Auckland', 'Pacific/Auckland'], ['Tonga', 'Pacific/Tongatapu'], ['Kiritimati', 'Pacific/Kiritimati']
+  ];
+  function pointer(sq) {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var tip = d.createElement('div'); tip.className = 'tz-label tz-cursor'; tip.setAttribute('aria-hidden', 'true');
+    tip.innerHTML = '<span class="tz-time"></span><span class="tz-city"></span>';
+    sq.appendChild(tip);
+    var time = tip.querySelector('.tz-time'), city = tip.querySelector('.tz-city'), shown = '', cache = null, cacheAt = 0;
+    function now() {                                   // every place's minutes past midnight now (worked out once a few seconds)
+      var t = Date.now();
+      if (!cache || t - cacheAt > 5000) { var n = new Date(t); cache = WORLD.map(function (w) { var p = parts(w[1], n); return [w[0], p.h * 60 + p.m]; }); cacheAt = t; }
+      return cache;
+    }
+    sq.addEventListener('mousemove', function (e) {
+      var r = sq.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      var a = Math.atan2(x - r.width / 2, -(y - r.height / 2)); if (a < 0) a += Math.PI * 2;
+      var want = a / (Math.PI * 2) * 1440, best = null, bd = 1e9;
+      now().forEach(function (c) { var dd = Math.abs(c[1] - want); dd = Math.min(dd, 1440 - dd); if (dd < bd) { bd = dd; best = c; } });
+      var txt = pad(Math.floor(best[1] / 60)) + ':' + pad(best[1] % 60);
+      if (best[0] !== shown) {
+        shown = best[0]; city.textContent = best[0];
+        if (window.AMFlip && time.querySelector('.am-ch')) AMFlip.to(time, txt); else time.textContent = txt;
+      }
+      // beside the cursor, on whichever side has room
+      var w = tip.offsetWidth, h = tip.offsetHeight, L = x + 16, T = y + 14;
+      if (L + w > r.width - 8) L = x - 16 - w;
+      if (T + h > r.height - 8) T = y - 14 - h;
+      tip.style.left = L + 'px'; tip.style.top = T + 'px';
+      tip.classList.add('is-on');
+    });
+    sq.addEventListener('mouseleave', function () { tip.classList.remove('is-on'); });
+    setTimeout(function () { if (window.AMFlip) { time.textContent = '00:00'; AMFlip.split(time); shown = ''; } }, 60);
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', function () { var sq = d.querySelector('[data-tz-square]'); if (sq) pointer(sq); });
+  else { var sq0 = d.querySelector('[data-tz-square]'); if (sq0) pointer(sq0); }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
 })();
 } catch (e) { console.error('tzsquare.js', e); }
@@ -783,7 +834,8 @@ try {
    - The cards lean a little the way the colours are moving (more the faster they go) and hold it while
      colours are still coming through; the last one landing slams them further, then they spring back once.
    - Going back past the colours you started on, the cards stretch like a rubber band and spring back.
-   - Each visit starts on a random pair. Only pairs where the dark text stays easy to read on both. */
+   - Each visit starts on a different random pair (coming back to the page too). Only pairs where the dark
+     text stays easy to read on both. */
 try {
 (function () {
   var d = document, H = d.documentElement;
@@ -916,6 +968,16 @@ try {
       if (busy) raf = requestAnimationFrame(frame); else raf = lastT = 0;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+    // a new pair for the next visit: js/panels.js calls this while the page is off the screen, just before
+    // it comes in, so each time you come to About or Contact it has different colours
+    function fresh() {
+      var k = at, tries = 0;                                   // (a pair that looks different: not the same page colour)
+      if (N > 1) do { k = Math.floor(Math.random() * N); } while ((k === at || pairs[k][0] === pairs[at][0]) && ++tries < 50);
+      at = k; count = 0; acc = 0; band = bandV = 0;
+      ALL.forEach(function (L) { L.sweeps = []; L.p = L.pv = 0; L.lean = 0; setBase(L, pairs[at][L.k]); paint(L); if (L !== P) L.box.style.translate = ''; });
+    }
+    window.AMColours = window.AMColours || {}; window.AMColours[name] = fresh;
 
     // scrolling (or a finger) moves things along
     function push(dy, touch) {

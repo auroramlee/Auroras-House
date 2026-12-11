@@ -134,6 +134,17 @@ try {
       ss('am-from', location.pathname);
     }, true);
 
+    // Going back from a project to Works (the back button): the whole project page, as it is on screen,
+    // becomes the window that closes there (js/carousel.js), so its main image isn't lifted out of it
+    addEventListener('pageswap', function (e) {
+      if (!e.viewTransition) return;
+      try {
+        var to = e.activation && e.activation.entry && new URL(e.activation.entry.url);
+        if (!to || to.pathname !== '/' || e.activation.navigationType !== 'traverse') return;
+        [].forEach.call(document.querySelectorAll('.hero-image,[style*="am-hero"]'), function (el) { el.style.viewTransitionName = 'none'; });
+      } catch (_) {}
+    });
+
     // other scripts can wait for the page to be revealed (and its swipe to start): AMReveal.then(...)
     window.AMReveal = new Promise(function (res) {
       addEventListener('pagereveal', function (e) { if (e.viewTransition) e.viewTransition.ready.then(res, res); else res(); }, { once: true });

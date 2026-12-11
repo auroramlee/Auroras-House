@@ -350,7 +350,7 @@
         it pushes it off the screen.
      Then the project page takes over underneath, already in exactly the same place.
      Coming back from that project plays the very same animation in reverse. */
-  var opening = false, hiddenEls = [], pushed = [];
+  var opening = false, hiddenEls = [], pushed = [], flight = null;
   function heroRect() {
     var p = document.createElement('div');
     p.className = 'am-hero-probe';
@@ -421,7 +421,8 @@
       el.style.fontFamily = ds.fontFamily; el.style.fontWeight = ds.fontWeight; el.style.letterSpacing = ds.letterSpacing; el.style.textTransform = ds.textTransform; el.style.lineHeight = ds.lineHeight;
       if (k) el.style.transform = 'rotate(180deg) translate(-100%,-100%)';
       hide(lab);
-      return { el: el, r: r, d: d, fs0: parseFloat(ls.fontSize) * scale, fs1: parseFloat(ds.fontSize) };
+      el.style.fontSize = ds.fontSize; var h1 = el.offsetHeight;    // (its height at the corner size)
+      return { el: el, r: r, d: d, fs0: parseFloat(ls.fontSize) * scale, fs1: parseFloat(ds.fontSize), h1: h1 };
     });
     // the corner titles and their menus, to be pushed off as the names reach them
     // (measured round everything showing in it: the open menu reaches outside the row's own box)
@@ -470,9 +471,22 @@
       box.style.clipPath = 'inset(' + Math.max(0, edges[0] - hr.top) + 'px 0 ' + Math.max(0, hr.bottom - edges[1]) + 'px 0)';
       box.style.visibility = e3 > 0 ? 'visible' : 'hidden';
     }
+    // where the opening's top and bottom edges are at time t, as a window onto the whole screen
+    // (coming back, the project page itself closes like this: see 'pagereveal' below)
+    function edgesAt(t) {
+      var e3 = E(Math.max(0, (t * ALL - P1 - P2) / P3)), tail = Math.pow(e3, 8), out = [cy, cy];
+      if (e3 <= 0) return out;
+      names.forEach(function (n, k) {
+        if (!n) { out[k] = k ? lerp(cy, innerHeight, e3) : lerp(cy, 0, e3); return; }
+        var top = k ? lerp(cy, n.d.top, e3) : lerp(cy - n.h1, n.d.top, e3);
+        out[k] = k ? lerp(top, innerHeight, tail) : lerp(top + n.h1, 0, tail);
+      });
+      return out;
+    }
     draw(back ? 1 : 0);
 
     var t0 = performance.now();
+    flight = { back: back, t0: t0, ALL: ALL, box: box, edgesAt: edgesAt };
     (function frame(now) {
       if (!opening) return;
       var k = Math.min(1, (now - t0) / ALL);
@@ -500,7 +514,7 @@
     [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = ''; });
     pushed.forEach(function (r) { r.style.translate = ''; r.style.removeProperty('z-index'); }); pushed = [];
     document.documentElement.classList.remove('am-back');
-    opening = false;
+    opening = false; flight = null;
   }
   // Coming back from a project that was opened here: play the opening backwards
   function comeBack(path) {
@@ -522,8 +536,27 @@
     return '';
   }
   var backing = false;
-  // the page switch itself shouldn't cross-fade: the screen already looks exactly like the project
-  addEventListener('pagereveal', function (e) { if (backing && e.viewTransition) { try { e.viewTransition.skipTransition(); } catch (_) {} } });
+  // Coming back: the project page, just as you left it (scrolled to wherever you were), is the window
+  // that closes, in place of the main image. The browser hands over a picture of it as the page changes
+  // (a view transition): that picture is cut to the opening's edges as they close. Without view
+  // transitions the main image does it instead.
+  addEventListener('pagereveal', function (e) {
+    if (!backing || !e.viewTransition) return;
+    var vt = e.viewTransition;
+    if (!flight || !flight.back) { try { vt.skipTransition(); } catch (_) {} return; }
+    var f = flight;
+    H.classList.add('am-closing');
+    f.box.style.display = 'none';
+    // (the corner titles here are part of the live page, so they can be pulled back in during it)
+    [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
+    vt.ready.then(function () {
+      var kf = [];
+      for (var i = 0; i <= 48; i++) { var k = i / 48, ed = f.edgesAt(1 - k); kf.push({ offset: k, clipPath: 'inset(' + Math.max(0, ed[0]).toFixed(1) + 'px 0 ' + Math.max(0, innerHeight - ed[1]).toFixed(1) + 'px 0)' }); }
+      var an = document.documentElement.animate(kf, { duration: f.ALL, easing: 'linear', fill: 'both', pseudoElement: '::view-transition-old(root)' });
+      an.currentTime = Math.max(0, performance.now() - f.t0);
+    }, function () {});
+    vt.finished.finally(function () { H.classList.remove('am-closing'); });
+  });
   addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
     var wasOpen = opening;

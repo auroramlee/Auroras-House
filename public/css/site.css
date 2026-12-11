@@ -81,6 +81,9 @@ so they float still while
 .contact-links a { text-decoration: none; }
 .contact-links { left: 64.6vw; top: 71.2svh; bottom: auto; }  /* same spot on About and Contact,
 as in the Figma */
+/* coming back from a project: the project page stays on top, as the window that closes (js: carousel) */
+html.am-closing::view-transition-old(root) { animation: none; z-index: 1; }
+html.am-closing::view-transition-new(root) { animation: none; }
 @keyframes amSwipeOut { to { transform: translateY(-100%); } }
 @media (hover: none) { html.page-panels { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }}
 @keyframes amSwipeIn { from { transform: translateY(100%); } }
@@ -438,7 +441,10 @@ the place on the inside (js: tzsquare) */
   transform-origin: 0 0;
   opacity: 0;
 }
-.tz-square.is-ready .tz-label { opacity: 1; transition: left .55s var(--am-ease), top .55s var(--am-ease), transform .55s var(--am-ease), opacity .3s; }
+/* the label that follows the cursor round the panel (js: tzsquare) */
+.tz-square .tz-cursor { opacity: 0; pointer-events: none; z-index: 2; transition: opacity .2s var(--am-ease) !important; }
+.tz-square .tz-cursor.is-on { opacity: 1; }
+.tz-square.is-ready .tz-label:not(.tz-cursor) { opacity: 1; transition: left .55s var(--am-ease), top .55s var(--am-ease), transform .55s var(--am-ease), opacity .3s; }
 /* the same type as the name and clock in the top bar (and the same grey: you can't click them) */
 .tz-time,
 .tz-city { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--am-meta); }
