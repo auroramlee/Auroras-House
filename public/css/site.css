@@ -559,10 +559,9 @@ three panels (js: panels) ------------------------------- */
 /* (panels not showing aren't drawn at all, whatever their contents say) */
 .page-panels .panel:not(.is-current):not(.is-moving) { visibility: hidden; content-visibility: hidden; }
 /* the email/CV/Instagram list belongs to About and Contact */
-html[data-panel="works"]:not(.am-panels-moving) .contact-links { visibility: hidden; }/* the page's colour along the top and bottom edges, for Safari's bars to pick up (js: panels) */
-.am-edge { position: fixed; left: 0; right: 0; height: 6px; z-index: 8000; pointer-events: none; background-color: var(--am-page, transparent); transition: background-color .3s; }
-.am-edge-top { top: 0; } .am-edge-bottom { bottom: 0; }
-html.am-hold .am-edge { display: none; }
+html[data-panel="works"]:not(.am-panels-moving) .contact-links { visibility: hidden; }/* Safari (iOS 26) tints its top and bottom bars from the colour behind the page's edges: on the panels page that's
+   the page colour itself (js keeps it in step), so the old wrapper behind everything is see-through here */
+.page-panels .home-wrapper { background-color: transparent; }
 /* the top bar (name and clock) has nothing to click, so taps go through it to what's underneath
    (on Works the toggle sits in the same corner) */
 .top-bar { pointer-events: none; }

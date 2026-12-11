@@ -208,10 +208,6 @@
   addEventListener('click', function (e) { if (performance.now() < blockUntil) { e.stopImmediatePropagation(); e.preventDefault(); } }, { capture: true });
   addEventListener('contextmenu', function (e) { if (held || id) e.preventDefault(); }, { capture: true });   // (no long-press menu)
 
-  // Safari (iPhone, iOS 26) tints its top and bottom bars from what's pinned to the very edges of the screen,
-  // not from the page's declared colour: a thin strip in the page's colour along each edge keeps them matching
-  ['top', 'bottom'].forEach(function (side) { var e = d.createElement('div'); e.className = 'am-edge am-edge-' + side; e.setAttribute('aria-hidden', 'true'); d.body.appendChild(e); });
-
   show(current);
   window.AMPanels = { go: function (path, s) { go(path, s); }, current: function () { return current; } };
 })();

@@ -356,6 +356,26 @@ try {
   // Each corner shows the old stack (old title, then its pages); the stack turns up by the picked
   // page's place, the pages above it rising out of the top and coming back in at the bottom, so the
   // picked page lands exactly where this page's title sits. Then the leftovers flip away.
+  // Where the capital letters sit in a title's line: the windows the words slide through are cut to exactly
+  // that band, so the word leaving and the word arriving touch as they pass, with no gap between them
+  var capCv = null;
+  function capBand(title, cs) {
+    try {
+      capCv = capCv || document.createElement('canvas').getContext('2d');
+      capCv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      var m = capCv.measureText('H'), a = m.fontBoundingBoxAscent, dsc = m.fontBoundingBoxDescent, ch = m.actualBoundingBoxAscent;
+      var lh = parseFloat(cs.lineHeight) || title.offsetHeight, padTop = parseFloat(cs.paddingTop) || 0;
+      if (!a || !ch) throw 0;
+      var baseline = padTop + (lh - (a + dsc)) / 2 + a;
+      return { off: baseline - ch - 1, h: ch + 2 };
+    } catch (_) { return { off: 0, h: title.offsetHeight }; }
+  }
+  function cut(w, out, inn, band) {
+    w.style.height = band.h + 'px';
+    out.style.position = inn.style.position = 'absolute';
+    out.style.top = inn.style.top = -band.off + 'px';
+  }
+
   // The same roll, but driven by hand (hold and swipe): the windows are set up in both corners, and
   // set(p) puts every line p of the way through (0..1); done() takes them away again.
   function roll(s, dir) {
@@ -366,21 +386,22 @@ try {
       var stack = [title.textContent.trim()].concat([].map.call(menu.children, function (a) { return a.getAttribute('aria-label') || a.textContent.trim(); }));
       var n = stack.length, cs = getComputedStyle(title), flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
       function top(el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; }
-      var lines = [title].concat([].slice.call(menu.children)), anims = [], wins = [];
+      var lines = [title].concat([].slice.call(menu.children)), anims = [], wins = [], band = capBand(title, cs);
       row.classList.add('is-turning');
       stack.forEach(function (old, j) {
         var w = document.createElement('span'); w.className = 'am-turn-window'; w.setAttribute('aria-hidden', 'true');
-        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + top(lines[j]) + 'px;height:' + title.offsetHeight + 'px;color:' + cs.color;
+        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + (top(lines[j]) + band.off) + 'px;color:' + cs.color;
         var out = document.createElement('span'), inn = document.createElement('span');
         out.className = inn.className = 'title-style am-turn';
         out.style.lineHeight = inn.style.lineHeight = cs.lineHeight;
         out.textContent = old; inn.textContent = stack[(j + s) % n];
-        w.appendChild(out); w.appendChild(inn); row.appendChild(w); wins.push(w);
+        w.appendChild(out); w.appendChild(inn); row.appendChild(w); wins.push(w); cut(w, out, inn, band);
+        var D = band.h;
         // each line starts a little after the one above it, as in the real turn
         var o = { duration: 1000, easing: 'linear', fill: 'both' }, a = j * 0.08, b = 1 - (n - 1 - j) * 0.08 - (n - 1) * 0.0;
         var up = dir !== -1;
-        anims.push(out.animate([{ transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(0)', offset: a }, { transform: 'translateY(' + (up ? -100 : 100) + '%)', offset: Math.max(a + 0.01, 1 - (n - 1 - j) * 0.08) }, { transform: 'translateY(' + (up ? -100 : 100) + '%)', offset: 1 }], o));
-        anims.push(inn.animate([{ transform: 'translateY(' + (up ? 100 : -100) + '%)', offset: 0 }, { transform: 'translateY(' + (up ? 100 : -100) + '%)', offset: a }, { transform: 'translateY(0)', offset: Math.max(a + 0.01, 1 - (n - 1 - j) * 0.08) }, { transform: 'translateY(0)', offset: 1 }], o));
+        anims.push(out.animate([{ transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(0)', offset: a }, { transform: 'translateY(' + (up ? -D : D) + 'px)', offset: Math.max(a + 0.01, 1 - (n - 1 - j) * 0.08) }, { transform: 'translateY(' + (up ? -D : D) + 'px)', offset: 1 }], o));
+        anims.push(inn.animate([{ transform: 'translateY(' + (up ? D : -D) + 'px)', offset: 0 }, { transform: 'translateY(' + (up ? D : -D) + 'px)', offset: a }, { transform: 'translateY(0)', offset: Math.max(a + 0.01, 1 - (n - 1 - j) * 0.08) }, { transform: 'translateY(0)', offset: 1 }], o));
       });
       anims.forEach(function (x) { x.pause(); x.currentTime = 0; });
       rows.push({ row: row, anims: anims, wins: wins });
@@ -413,7 +434,7 @@ try {
       var title = row.querySelector(':scope > p, :scope > .title-style');
       if (!title) return;
       // each window sits exactly where that line of the menu sits (so the spacing always matches the menu's)
-      var menu = row.querySelector('.am-menu'), cs = getComputedStyle(title), pitch = title.offsetHeight + Math.round(title.offsetHeight * 0.3);
+      var menu = row.querySelector('.am-menu'), cs = getComputedStyle(title), band = capBand(title, cs), pitch = title.offsetHeight + Math.round(title.offsetHeight * 0.3);
       // (to the fraction of a pixel; the bottom corner is turned upside down, so measure it from the other end)
       var flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
       function top(el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; }
@@ -426,7 +447,7 @@ try {
         var w = document.createElement('span');
         w.className = 'am-turn-window';
         w.setAttribute('aria-hidden', 'true');
-        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + lineTop(j) + 'px;height:' + title.offsetHeight + 'px;color:' + cs.color;
+        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + (lineTop(j) + band.off) + 'px;color:' + cs.color;
         var out = document.createElement('span'), inn = document.createElement('span');
         out.className = inn.className = 'title-style am-turn';
         out.style.lineHeight = inn.style.lineHeight = cs.lineHeight;   // exactly the menu's lines, so nothing jumps at the hand-over
@@ -434,10 +455,11 @@ try {
         inn.textContent = data.stack[(j + s) % n];
         if (!j) inn.style.color = 'var(--_colours---red--100)';  // the page you picked comes in red, then settles
         w.appendChild(out); w.appendChild(inn);
-        row.appendChild(w);
+        row.appendChild(w); cut(w, out, inn, band);
+        var Dh = band.h;
         var o = { duration: D, delay: j * BEAT, easing: ease, fill: 'both' }, up = data.dir !== -1;   // (going back, the words roll down instead)
-        [out.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + (up ? -100 : 100) + '%)' }], o),
-         inn.animate([{ transform: 'translateY(' + (up ? 100 : -100) + '%)' }, { transform: 'translateY(0)' }], o)].forEach(function (a) { if (!started) a.pause(); anims.push(a); });
+        [out.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + (up ? -Dh : Dh) + 'px)' }], o),
+         inn.animate([{ transform: 'translateY(' + (up ? Dh : -Dh) + 'px)' }, { transform: 'translateY(0)' }], o)].forEach(function (a) { if (!started) a.pause(); anims.push(a); });
         return { w: w, inn: inn };
       });
       after(D + (n - 1) * BEAT, function () {
