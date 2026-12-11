@@ -201,11 +201,11 @@ try {
       veilEl = document.createElement('div'); veilEl.className = 'am-menu-veil'; veilEl.setAttribute('aria-hidden', 'true');
       document.body.appendChild(veilEl);
       veilEl.addEventListener('click', function () {
-        [].forEach.call(document.querySelectorAll('.title-row.is-open'), function (r) { r.classList.add('is-closing'); r.classList.remove('is-open'); setTimeout(function () { r.classList.remove('is-closing'); }, 700); });
+        [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-pinned)'), function (r) { r.classList.add('is-closing'); r.classList.remove('is-open'); setTimeout(function () { r.classList.remove('is-closing'); }, 700); });
         veil(false);
       });
     }
-    if (!on && document.querySelector('.title-row.is-open')) return;   // the other corner's menu is still open
+    if (!on && document.querySelector('.title-row.is-open:not(.is-pinned)')) return;   // another menu is still open
     if (on) veilEl.style.backgroundColor = getComputedStyle(document.documentElement).backgroundColor;
     document.documentElement.classList.toggle('am-menu-on', on);
   }
@@ -251,9 +251,9 @@ try {
     var t = 0, switching = false;
     // the row clips its contents when shut, so keep it open-edged until the pages have tucked away
     var shut = 0;
-    // On Works, About and Contact the menu is always open (on a phone, just the top one); on project pages it
+    // On Works, About and Contact both corner menus are always open; on project pages a menu
     // opens when you point at or tap the title
-    var pinned = !!document.querySelector('.fc, .screen-about, .screen-contact') && !(row.classList.contains('bottom') && matchMedia('(max-width: 767px)').matches);
+    var pinned = !!document.querySelector('.fc, .screen-about, .screen-contact');
     var openedAt = 0;
     function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); if (!pinned) veil(true); }
     function close() {
@@ -385,7 +385,7 @@ try {
   function init() {
     [].forEach.call(document.querySelectorAll('.title-row'), build);
     // the veil follows the menus, however they're closed
-    if (window.MutationObserver) { var mo = new MutationObserver(function () { veil(!!document.querySelector('.title-row.is-open')); });
+    if (window.MutationObserver) { var mo = new MutationObserver(function () { veil(!!document.querySelector('.title-row.is-open:not(.is-pinned)')); });   // (menus that always stay open never need it)
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) { mo.observe(r, { attributes: true, attributeFilter: ['class'] }); }); }
     turn();
     window.AMNav = { turn: turn };
