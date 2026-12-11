@@ -416,7 +416,10 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--_layout---grid-gutter); }
 .faq-card { perspective: 1600px; outline: none; }
 .faq-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .9s var(--am-ease); }
-.faq-card:is(:hover, :focus-visible, .is-flipped) .faq-inner { transform: rotateY(180deg); }
+/* (pointing turns a card only where there's a real pointer: on a phone, touching or swiping across a card
+   counts as hovering it, so there only a tap turns it) */
+.faq-card:is(:focus-visible, .is-flipped) .faq-inner { transform: rotateY(180deg); }
+@media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-inner { transform: rotateY(180deg); } }
 .faq-face { position: absolute; inset: 0; margin: 0; box-sizing: border-box; padding: clamp(16px, 2.2vw, 36px);
   background-color: var(--_colours---red--100); color: var(--_colours---grey--900); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .faq-front { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
@@ -425,7 +428,8 @@ html.am-hold .fc-toggle, html.am-ld .fc-toggle { z-index: 8900; }
 /* the back of a card only exists while it's turned (or turning) over: some browsers flatten the 3D for a
    moment (iPhone Safari during the page swipe) and would otherwise show the backs, mirrored */
 .faq-back { visibility: hidden; transition: visibility 0s linear .45s; }
-.faq-card:is(:hover, :focus-visible, .is-flipped) .faq-back { visibility: visible; transition-delay: 0s; }
+.faq-card:is(:focus-visible, .is-flipped) .faq-back { visibility: visible; transition-delay: 0s; }
+@media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-back { visibility: visible; transition-delay: 0s; } }
 @media (prefers-reduced-motion: reduce) { .faq-inner { transition: none; } }
 
 /* ---- Phones -------------------------------------------------------------------------------------- */

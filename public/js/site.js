@@ -924,9 +924,13 @@ try {
   var d = document;
   function init() {
     var cards = [].slice.call(d.querySelectorAll('.faq-card'));
+    // was the last touch a swipe? (then the click it may produce doesn't turn a card)
+    var sx = 0, sy = 0, swiped = false;
+    d.addEventListener('touchstart', function (e) { var p = e.touches[0]; sx = p.clientX; sy = p.clientY; swiped = false; }, { passive: true, capture: true });
+    d.addEventListener('touchmove', function (e) { var p = e.touches[0]; if (Math.abs(p.clientX - sx) + Math.abs(p.clientY - sy) > 10) swiped = true; }, { passive: true, capture: true });
     cards.forEach(function (c) {
       c.addEventListener('click', function () {
-        if (!matchMedia('(hover: none)').matches) return;
+        if (!matchMedia('(hover: none)').matches || swiped) return;   // a swipe that ends on a card isn't a tap
         var on = !c.classList.contains('is-flipped');
         cards.forEach(function (o) { o.classList.remove('is-flipped'); });
         c.classList.toggle('is-flipped', on);
