@@ -849,6 +849,9 @@ try {
   // last colour lands they're slammed the way it was going, as hard as it hit, and spring back with a little
   // give (one overshoot past their place, then still)
   var PUSH = { k: 260, z: 1, max: 9 }, GIVE = { k: 224, z: 0.5 };
+  // ...and they squash and stretch: stretched a little along the way the colours move while they pass
+  // (thinner as they stretch, keeping their volume), squashed by the landing, then springing back
+  var STRETCH = { max: 0.03, per: 0.01, k: 300, z: 1, zGive: 0.4, hit: 1.35 };
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function init() {
@@ -949,7 +952,10 @@ try {
       paint(L);
       // the last colour through a card lands: it slams the card further the way it was going (harder the
       // faster it came), and the card then springs back to its place, once
-      if (landed && L !== P && !keep.length) L.pv -= landed.dir * (180 + 260 * Math.min(1, landed.hit / 2));
+      if (landed && L !== P && !keep.length) {
+        L.pv -= landed.dir * (180 + 260 * Math.min(1, landed.hit / 2));
+        L.sv = (L.sv || 0) - STRETCH.hit * (0.6 + 0.4 * Math.min(1, landed.hit / 2));   // squashed by the hit
+      }
     }
 
     // the cards: leaning with the colours moving through them, and stretched by the rubber band
@@ -972,6 +978,12 @@ try {
         if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
         var x = band * (1 - i * 0.12) + C.p;
         C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
+        // squash and stretch (st: how much longer than usual, sideways; 0 = its own shape)
+        var stT = C.sweeps.length ? Math.min(STRETCH.max, Math.abs(drive) * STRETCH.per) : 0, z = C.sweeps.length ? STRETCH.z : STRETCH.zGive;
+        C.st = C.st || 0; C.sv = C.sv || 0;
+        for (var m = Math.ceil(dt / 0.008), hh = dt / m; m--;) { C.sv += (STRETCH.k * (stT - C.st) - 2 * z * Math.sqrt(STRETCH.k) * C.sv) * hh; C.st += C.sv * hh; }
+        if (!stT && Math.abs(C.st) < 0.0004 && Math.abs(C.sv) < 0.005) C.st = C.sv = 0;
+        C.box.style.scale = C.st ? (1 + C.st).toFixed(4) + ' ' + (1 - C.st * 0.6).toFixed(4) : '';
       });
     }
 
@@ -980,7 +992,7 @@ try {
       stepGroups(now, dt);
       ALL.forEach(function (L) { step(L, now, dt); });
       move(dt, now);
-      var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv; });
+      var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv || L.st || L.sv; });
       if (busy) raf = requestAnimationFrame(frame); else raf = lastT = 0;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
