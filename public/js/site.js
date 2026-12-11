@@ -349,9 +349,12 @@ try {
       if (!title) return;
       // each window sits exactly where that line of the menu sits (so the spacing always matches the menu's)
       var menu = row.querySelector('.am-menu'), cs = getComputedStyle(title), pitch = title.offsetHeight + Math.round(title.offsetHeight * 0.3);
+      // (to the fraction of a pixel; the bottom corner is turned upside down, so measure it from the other end)
+      var flip = row.classList.contains('bottom'), rr = row.getBoundingClientRect();
+      function top(el) { var b = el.getBoundingClientRect(); return flip ? rr.bottom - b.bottom : b.top - rr.top; }
       function lineTop(j) {
         var l = j && menu && menu.children[j - 1];
-        return l ? menu.offsetTop + l.offsetTop : title.offsetTop + j * pitch;
+        return l ? top(l) : top(title) + j * pitch;
       }
       row.classList.add('is-turning');
       var windows = data.stack.map(function (old, j) {
@@ -361,6 +364,7 @@ try {
         w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + lineTop(j) + 'px;height:' + title.offsetHeight + 'px;color:' + cs.color;
         var out = document.createElement('span'), inn = document.createElement('span');
         out.className = inn.className = 'title-style am-turn';
+        out.style.lineHeight = inn.style.lineHeight = cs.lineHeight;   // exactly the menu's lines, so nothing jumps at the hand-over
         out.textContent = old;
         inn.textContent = data.stack[(j + s) % n];
         if (!j) inn.style.color = 'var(--_colours---red--100)';  // the page you picked comes in red, then settles
