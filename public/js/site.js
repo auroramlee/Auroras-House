@@ -267,7 +267,13 @@ try {
       row.addEventListener('mouseenter', open);
       row.addEventListener('mouseleave', close);
     }
-    if (pinned) { row.classList.add('is-pinned'); open(); }
+    // (on a first visit the curtain opens and the titles slide into the corners first; then the pages flip in)
+    if (pinned) {
+      row.classList.add('is-pinned');
+      var H = document.documentElement;
+      if (!H.classList.contains('am-hold')) open();
+      else new MutationObserver(function (_, o) { if (!H.classList.contains('am-hold')) { o.disconnect(); open(); } }).observe(H, { attributes: true, attributeFilter: ['class'] });
+    }
     // pointing at a page starts loading it, so clicking it is instant
     menu.addEventListener('mouseover', function (e) {
       var a = e.target.closest && e.target.closest('.am-menu-link');
@@ -341,13 +347,18 @@ try {
     [].forEach.call(document.querySelectorAll('.title-row'), function (row) {
       var title = row.querySelector(':scope > p, :scope > .title-style');
       if (!title) return;
-      var pitch = title.offsetHeight + Math.round(title.offsetHeight * 0.3), cs = getComputedStyle(title);
+      // each window sits exactly where that line of the menu sits (so the spacing always matches the menu's)
+      var menu = row.querySelector('.am-menu'), cs = getComputedStyle(title), pitch = title.offsetHeight + Math.round(title.offsetHeight * 0.3);
+      function lineTop(j) {
+        var l = j && menu && menu.children[j - 1];
+        return l ? menu.offsetTop + l.offsetTop : title.offsetTop + j * pitch;
+      }
       row.classList.add('is-turning');
       var windows = data.stack.map(function (old, j) {
         var w = document.createElement('span');
         w.className = 'am-turn-window';
         w.setAttribute('aria-hidden', 'true');
-        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + (title.offsetTop + j * pitch) + 'px;height:' + title.offsetHeight + 'px;color:' + cs.color;
+        w.style.cssText = 'left:' + title.offsetLeft + 'px;top:' + lineTop(j) + 'px;height:' + title.offsetHeight + 'px;color:' + cs.color;
         var out = document.createElement('span'), inn = document.createElement('span');
         out.className = inn.className = 'title-style am-turn';
         out.textContent = old;
