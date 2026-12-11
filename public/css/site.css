@@ -552,7 +552,10 @@ body .cursor {z-index:9700!important}body .top-bar {z-index:8900!important;backg
 About and Contact: one page,
 three panels (js: panels) ------------------------------- */
 .page-panels .panels { position: fixed; inset: 0; overflow: hidden; }
-.page-panels .panel { position: absolute; inset: 0; overflow: hidden; background-color: var(--_colours---grey--100); }
+.page-panels .panel { position: absolute; inset: 0; overflow: hidden; }
+/* (only Works needs a colour of its own; About's and Contact's pages carry theirs. Keeping the panels clear
+   otherwise lets Safari tint its bars from the page colour, js keeps that in step) */
+.page-panels .panel[data-panel="works"] { background-color: var(--_colours---grey--100); }
 /* (panels not showing aren't drawn at all, whatever their contents say) */
 .page-panels .panel:not(.is-current):not(.is-moving) { visibility: hidden; content-visibility: hidden; }
 /* the email/CV/Instagram list belongs to About and Contact */

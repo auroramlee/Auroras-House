@@ -129,7 +129,7 @@ try {
 [].forEach.call(document.querySelectorAll('a,button,[role="link"],[role="button"],[data-scroll-to]'),function(el){if(el.closest('.top-bar,.title-row'))return;var c=getComputedStyle(el);if(c.position==='static')el.style.position='relative';if(c.zIndex==='auto')el.style.zIndex='600';});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();
 document.addEventListener('mouseover',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a||a.dataset.pf)return;a.dataset.pf=1;var u=new URL(a.href,location.href);if(u.origin!=location.origin||u.pathname==location.pathname)return;var k=document.createElement('link');k.rel='prefetch';k.href=u.pathname;document.head.appendChild(k)},{passive:true});
-document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var u=new URL(a.href,location.href);if(u.origin==location.origin&&u.pathname!=location.pathname){var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#e81900'}});
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.defaultPrevented||a.closest('.am-menu')&&document.documentElement.classList.contains('page-panels'))return;var u=new URL(a.href,location.href);if(u.origin==location.origin&&u.pathname!=location.pathname){var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#e81900'}});
 } catch (e) { console.error('linklayer-1.6.0.js', e); }
 
 /* ---- Smooth scrolling to #sections ---- */
@@ -842,7 +842,9 @@ try {
       L.faces[0].style.backgroundImage = img;
       L.faces.forEach(function (f, j) { if (!j || !L.sweeps.length) f.style.backgroundColor = L.base; });
     }
-    function setBase(L, c) { L.base = c; if (L === P && showing()) H.style.backgroundColor = d.body.style.backgroundColor = c; }
+    function setBase(L, c) { L.base = c; if (L === P && showing()) pageColour(c); }
+    // the page's colour, under everything and in the browser's own bars (Safari tints them from this)
+    function pageColour(c) { H.style.backgroundColor = d.body.style.backgroundColor = c; var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
     ALL.forEach(function (L) { setBase(L, pairs[at][L.k]); paint(L); });
 
     // a new pair starts sweeping in (each layer a beat after the one before, each sweep a little different)
