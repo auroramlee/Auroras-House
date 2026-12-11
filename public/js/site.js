@@ -317,6 +317,7 @@ try {
       if (!switching) { if (row.classList.contains('is-open') && performance.now() - openedAt > 400) { clearTimeout(t); row.classList.add('is-closing'); row.classList.remove('is-open'); clearTimeout(shut); shut = setTimeout(function () { row.classList.remove('is-closing'); }, 700); } else open(); }
     }, true);
     row.addEventListener('keydown', function (e) {
+      if (pinned) return;
       if (e.key === 'Escape' && !switching) { row.classList.remove('is-open'); row.blur(); }
       if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); row.classList.toggle('is-open'); }
     });
@@ -405,12 +406,13 @@ try {
     turn();
     window.AMNav = { turn: turn };
     document.addEventListener('click', function (e) {
-      [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-switching)'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });
+      [].forEach.call(document.querySelectorAll('.title-row.is-open:not(.is-switching):not(.is-pinned)'), function (r) { if (!r.contains(e.target)) r.classList.remove('is-open'); });   // (menus that stay open, stay open)
     });
     addEventListener('pageshow', function (e) {
       if (!e.persisted) return; // back button: put the menus back as they were
       [].forEach.call(document.querySelectorAll('.title-row'), function (r) {
-        r.classList.remove('is-open', 'is-switching', 'am-instant');
+        r.classList.remove('is-switching', 'am-instant');
+        if (!r.classList.contains('is-pinned')) r.classList.remove('is-open');
         [].forEach.call(r.querySelectorAll('.is-chosen'), function (l) { l.classList.remove('is-chosen', 'is-settled'); });
         r.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
       });
@@ -863,7 +865,7 @@ try {
       if (!acc && now - lastIn > 250) go(dir);                 // the start of a scroll brings a colour at once
       lastIn = now;
       acc += dy;
-      var gap = touch ? STEP * 2.5 : STEP;                     // a finger brings fewer, each dragged further
+      var gap = touch ? STEP * 2 : STEP;                       // a finger brings fewer, each dragged further
       while (Math.abs(acc) >= gap && !(dir < 0 && count <= 0)) { acc -= dir * gap; go(dir); }
       // drag what's moving this way (only sweeps that have started, so the cards stay one after another;
       // heavier ones move a little less)
@@ -875,11 +877,11 @@ try {
 
     addEventListener('wheel', function (e) { push(Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: true });
 
-    // Phones: a swipe anywhere, up or sideways, drags the colours (a third of the screen ≈ one colour across);
+    // Phones: a swipe anywhere, up or sideways, drags the colours (about a quarter of the screen ≈ one colour across);
     // the page itself doesn't scroll. Letting go works like Works: the colour carries on at your finger's
     // speed, and where it would naturally stop decides what happens.
     var fx = null, fy = null, ft = 0, fv = 0;
-    function span() { return Math.max(240, innerHeight * 0.34); }
+    function span() { return Math.max(190, innerHeight * 0.27); }
     d.addEventListener('touchstart', function (e) { var p = e.touches[0]; fx = p.clientX; fy = p.clientY; ft = performance.now(); fv = 0; }, { passive: true, capture: true });
     d.addEventListener('touchmove', function (e) {
       if (fy === null) return;
