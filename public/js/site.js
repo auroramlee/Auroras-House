@@ -227,7 +227,12 @@ try {
   }
 
   // (project pages: both corners' drop menus open and shut together; a click anywhere else shuts them)
-  var drops = [];
+  var drops = [], fetched = false;
+  // (opening a project's menu fetches the three pages ahead, so picking one is quick)
+  function prefetchPages() {
+    if (fetched) return; fetched = true;
+    PAGES.forEach(function (p) { var l = document.createElement('link'); l.rel = 'prefetch'; l.href = p[1]; document.head.appendChild(l); });
+  }
   function dropAll(on) { drops.forEach(function (x) { if (on) x.open(); else x.close(); }); }
   document.addEventListener('click', function (e) {
     if (!drops.some(function (x) { return x.isOpen(); })) return;
@@ -337,9 +342,9 @@ try {
       apply();
       addEventListener('resize', function () { G = null; apply(); });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { G = null; apply(); });
-      // Picking a page from it: the list turns like a carousel. It rolls up until the project's name is on
-      // top, carries on so the name goes off the screen, and keeps rolling round the pages until the one
-      // you picked is on top, with the pages after it below: exactly that page's own menu. Then the page
+      // Picking a page from it: the list spins like a carousel, in one movement. It rolls up, the project's
+      // name passing over the top and off the screen, and keeps rolling round the pages, slowing into place
+      // with the one you picked on top, with the pages after it below: exactly that page's own menu. Then the page
       // changes (see go()), its menu already in place.
       var spin = function (label, done) {
         if (ut) ut.stop = true; u = 1; G = null; apply();
@@ -358,14 +363,15 @@ try {
         });
         win.appendChild(col); row.appendChild(win);
         row.classList.add('is-spinning');
-        var E = window.AM ? AM.ease : function (x) { return x; }, A = 520, B = 640, t0 = performance.now();
+        // one continuous spin: moving from the first frame, slowing only as it comes into place
+        var D = Math.min(1300, 700 + target * 70), t0 = performance.now();
         (function f(now) {
-          var ms = now - t0, y = ms < A ? n * E(ms / A) : n + (target - n) * E(Math.min(1, (ms - A) / B));
+          var k = Math.min(1, (now - t0) / D), y = target * (1 - Math.pow(1 - k, 3));
           col.style.translate = '0 ' + (-y * pitch).toFixed(2) + 'px';
-          if (ms < A + B) requestAnimationFrame(f); else done();
+          if (k < 1) requestAnimationFrame(f); else done();
         })(t0);
       };
-      drops.push({ row: row, spin: spin, open: function () { openedAt = performance.now(); row.classList.add('is-open'); to(1); },
+      drops.push({ row: row, spin: spin, open: function () { openedAt = performance.now(); prefetchPages(); row.classList.add('is-open'); to(1); },
         close: function () { row.classList.remove('is-open'); to(0); }, isOpen: function () { return row.classList.contains('is-open'); } });
     }
     function open() { if (!row.classList.contains('is-open')) openedAt = performance.now(); clearTimeout(t); clearTimeout(shut); place(); row.classList.remove('is-closing'); row.classList.add('is-open'); if (!pinned) veil(true); }
@@ -407,6 +413,12 @@ try {
         var label = link.getAttribute('aria-label') || link.textContent.trim(), left = drops.length;
         try { sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1'); sessionStorage.setItem('am-spun', '1'); sessionStorage.removeItem('am-turn'); } catch (_) {}
         [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
+        // (the page starts loading now, behind the spin, so it's ready the moment the spin lands)
+        if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+          var sr = document.createElement('script'); sr.type = 'speculationrules';
+          sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: [link.href], eagerness: 'immediate' }] });
+          document.head.appendChild(sr);
+        }
         drops.forEach(function (x) { x.spin(label, function () { if (--left === 0) location.href = link.href; }); });
         return;
       }
