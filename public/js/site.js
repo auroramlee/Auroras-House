@@ -486,7 +486,12 @@ try {
     }
     function place(y, anim) {
       var h = innerHeight, tr = anim ? 'transform ' + anim : '';
-      movers().forEach(function (el) { el.style.transition = anim ? 'translate ' + anim : ''; el.style.translate = y ? '0 ' + y + 'px' : ''; });
+      var mv = movers(y || dy);
+      all().forEach(function (el) {
+        var on = mv.indexOf(el) > -1;
+        el.style.transition = on && anim ? 'translate ' + anim : '';
+        el.style.translate = on && y ? '0 ' + y + 'px' : '';
+      });
       if (!anim) menuRoll(y);
       var fn = frames[next], fp = frames[prev];
       if (fn) { fn.style.transition = tr; fn.style.transform = 'translateY(' + (h + Math.min(0, y)) + 'px)'; }
@@ -496,7 +501,24 @@ try {
     // only the page itself moves: the corner menus, the top bar and the cursor stay put (and above the page
     // coming in), and the menu rolls with your finger towards the new page
     var rl = null, rdir = 0;
-    function movers() { return [].filter.call(d.body.children, function (el) { return !el.matches('.title-row, .top-bar, .cursor-wrapper, .am-h, script, style, link'); }); }
+    // (the email/CV/Instagram list sits in the same spot on About and Contact, so going between those two it
+    // stays put as well; going to Works it leaves with the page)
+    var links2 = d.querySelector('.contact-links');
+    function shared(url) { return /\/(about|contact)(\.html)?$/.test(new URL(url, location.href).pathname); }
+    function movers(y) {
+      var keepLinks = links2 && shared(y < 0 ? next : prev);
+      if (links2) links2.classList.toggle('am-stay', !!keepLinks);
+      var out = [];
+      (function walk(list) {
+        [].forEach.call(list, function (el) {
+          if (el.matches('.title-row, .top-bar, .cursor-wrapper, .am-h, script, style, link')) return;
+          if (keepLinks && el === links2) return;
+          if (keepLinks && el.contains(links2)) walk(el.children); else out.push(el);   // (go inside whatever holds it)
+        });
+      })(d.body.children);
+      return out;
+    }
+    function all() { var a = []; (function w(l) { [].forEach.call(l, function (el) { a.push(el); if (links2 && el.contains(links2) && el !== links2) w(el.children); }); })(d.body.children); return a; }
     function menuRoll(y) {
       var dir = y < 0 ? 1 : y > 0 ? -1 : 0;
       if (dir !== rdir) { if (rl) rl.done(); rl = dir && window.AMNav ? AMNav.roll(dir > 0 ? 1 : links.length, dir) : null; rdir = dir; }

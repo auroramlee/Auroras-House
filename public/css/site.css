@@ -90,7 +90,8 @@ html.am-swipe-down::view-transition-new(root) { animation-name: amSwipeInDown; }
 /* hold and swipe (js: holdswipe): held,
 the page gives a little to show it's been picked up */
 /* the pages next door, waiting off screen to be dragged into view */
-html.am-peek .title-row, html.am-peek .top-bar, html.am-peek .cursor-wrapper { visibility: hidden !important; }
+html.am-peek .title-row, html.am-peek .top-bar, html.am-peek .cursor-wrapper, html.am-peek .contact-links { visibility: hidden !important; }
+.contact-links.am-stay { z-index: 900; }   /* (above the page coming in, when it stays put) */
 .am-next-page { position: fixed; left: 0; top: 0; width: 100vw; height: 100%; border: 0; z-index: 850; pointer-events: none; background: transparent; }
 main { transition: scale .25s var(--am-ease); }
 html.am-held main { scale: .985; }
