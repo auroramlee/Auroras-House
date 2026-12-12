@@ -38,6 +38,11 @@ a spring that keeps your speed and can be caught again. Picking from a menu uses
 - Project pages: the corner menu drops in; picking a page spins the list to it.
 - Letters flip (`AMFlip` in `site.js`); everything you can tap sinks a little as you press it.
 
+The style: heavy and sharp. One axis per motion (sideways things stretch sideways only; nothing thins or
+moves on a second axis). A give is a pull and a click (`AM.pull` / `AM.click` in `head.js`): an exaggerated
+pull easing out to its furthest (~0.1s), then a click back, accelerating into place and stopping dead
+(~0.15s). No bounce after it.
+
 Three rules run through all of it:
 - Follow-through: motion carries on into what arrives (a page's contents carry on a few pixels the way the
   pages were going, then spring back, one after another).

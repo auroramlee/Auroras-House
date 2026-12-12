@@ -105,6 +105,10 @@ try {
     });
   }
 
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce };
+  // The site's give: a pull (quick, easing out to its furthest) and a click back (accelerating into place
+  // and stopping dead: heavy and sharp, no bounce). AM.pull(t) / AM.click(t): 0..1 over each part's time.
+  function pull(t) { t = Math.max(0, Math.min(1, t)); return 1 - (1 - t) * (1 - t); }
+  function click(t) { t = Math.max(0, Math.min(1, t)); return t * t * t; }
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, PULL: 100, CLICK: 150 };
 })();
 } catch (e) { console.error('motion.js', e); }

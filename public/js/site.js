@@ -317,20 +317,20 @@ try {
       var moving = tw && !tw.stop;
       if (tw) tw.stop = true;
       var from = u, ms = reduce ? 1 : 700 * Math.abs(target - from) + 1, t0 = performance.now(), me = tw = { stop: false };
-      var wind = moving || reduce || Math.abs(target - from) < 0.5 ? 0 : 100;
+      var wind = moving || reduce || Math.abs(target - from) < 0.5 ? 0 : AM.PULL;
       (function f(now) {
         if (me.stop) return;
-        var t = now - t0, w = Math.sin(Math.min(1, t / wind) * Math.PI / 2);
+        var t = now - t0, w = AM.pull(t / wind);
         if (t < wind) {
-          if (target === 1) { apply(); title.style.translate = '0 ' + (-4 * w).toFixed(2) + 'px'; }
-          else { u = 1 + 0.05 * w; apply(); }
+          if (target === 1) { apply(); title.style.translate = '0 ' + (-9 * w).toFixed(2) + 'px'; }
+          else { u = 1 + 0.09 * w; apply(); }
           requestAnimationFrame(f); return;
         }
         if (wind && !me.from) { me.from = true; from = u; }
         var k = Math.min(1, (t - wind) / ms);
         u = from + (target - from) * E(k); apply();
         if (target === 1 && wind && !title.style.translate) {     // (the lift lets go as the list sets off)
-          var lift = -4 * Math.pow(Math.max(0, 1 - (t - wind) / 200), 2);
+          var lift = -9 * (1 - AM.click((t - wind) / AM.CLICK));
           if (lift < -0.05) title.style.translate = '0 ' + lift.toFixed(2) + 'px';
         }
         if (k < 1) requestAnimationFrame(f);
@@ -347,8 +347,7 @@ try {
     });
 
     // The spin: the list as one column of words, seen through a window that ends under the last line. It
-    // winds up (dips a touch), then a spring flings it round, fast from the start, overshooting a little and
-    // settling: the project's name rises over the top and off, the pages roll round, and it lands with the
+    // winds up (pulled down a little), then is flung round, fast from the start, landing dead (no bounce): the project's name rises over the top and off, the pages roll round, and it lands with the
     // page you picked on top and the pages after it below: exactly that page's own menu, to the fraction of a
     // pixel. A tick sounds as each page reaches the top; once the name has gone, the window closes up from
     // four lines to three.
@@ -381,11 +380,11 @@ try {
       });
       win.appendChild(col); row.appendChild(win);
       row.classList.add('is-spinning');
-      var y = 0, v = 0, K = 120, C = 2 * 0.66 * Math.sqrt(K), WIND = 110, DIP = 0.2, t0 = performance.now(), last = 0, ticks = 0, passed = 0;
+      var y = 0, v = 0, K = 170, C = 2 * Math.sqrt(K), WIND = AM.PULL, DIP = 0.3, t0 = performance.now(), last = 0, ticks = 0, passed = 0;
       var loud = row === drops[0].row;                         // (one tick for both corners)
       (function f(now) {
         var ms = now - t0, dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
-        if (ms < WIND) y = -DIP * Math.sin(ms / WIND * Math.PI / 2);
+        if (ms < WIND) y = -DIP * AM.pull(ms / WIND);
         else for (var s = 4, h = dt / s; s--;) { v += (K * (target - y) - C * v) * h; y += v * h; }
         var shut = Math.max(0, Math.min(1, (y - n) / (target - n)));
         col.style.translate = '0 ' + (-y * pitch).toFixed(2) + 'px';
@@ -770,7 +769,7 @@ try {
     sq._emerging = true;
     var labels = [].slice.call(sq.querySelectorAll('.tz-label:not(.tz-cursor)')), to = labels.map(function (el) { return [el.style.left, el.style.top, el.style.transform]; });
     var cx = sq.clientWidth / 2, cy = sq.clientHeight / 2;
-    labels.forEach(function (el) { el.style.left = (cx - el.offsetWidth / 2) + 'px'; el.style.top = (cy - el.offsetHeight / 2) + 'px'; el.style.transform = 'scale(.6)'; });
+    labels.forEach(function (el) { el.style.left = (cx - el.offsetWidth / 2) + 'px'; el.style.top = (cy - el.offsetHeight / 2) + 'px'; el.style.transform = 'none'; });
     sq.offsetWidth;                                            // (start them there: drawn there for a frame first,
     requestAnimationFrame(function () { requestAnimationFrame(function () {   // as the panel may only just be showing)
       sq.classList.add('is-ready');
@@ -885,13 +884,12 @@ try {
   // Following the scroll; then, once you let go, a spring aimed a little past the edge (OVER), so a colour
   // reaches it still moving and stops dead there, landing, instead of creeping the last few per cent in
   var FOLLOW = 40, SPRING = 95, DAMP = 18, OVER = 0.15;
-  // The cards: they lean with the colours passing through them, steadily (no wobble while leaning); when the
-  // last colour lands they're slammed the way it was going, as hard as it hit, and spring back with a little
-  // give (one overshoot past their place, then still)
-  var PUSH = { k: 260, z: 1, max: 9 }, GIVE = { k: 224, z: 0.5 };
-  // ...and they squash and stretch: stretched a little along the way the colours move while they pass
-  // (thinner as they stretch, keeping their volume), squashed by the landing, then springing back
-  var STRETCH = { max: 0.03, per: 0.01, k: 300, z: 1, zGive: 0.4, hit: 1.35 };
+  // The cards: they lean with the colours passing through them, firmly; when the last colour lands they're
+  // slammed on the way it was going (squashed sideways), as hard as it hit, then click back into place
+  // (AM.pull / AM.click: heavy and sharp, no bounce). A colour arriving first pulls them the other way.
+  var PUSH = { k: 260, max: 14 };
+  // ...stretched sideways a little while colours pass (never up and down)
+  var STRETCH = { max: 0.05, per: 0.016, k: 420 };
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function init() {
@@ -993,8 +991,9 @@ try {
       // the last colour through a card lands: it slams the card further the way it was going (harder the
       // faster it came), and the card then springs back to its place, once
       if (landed && L !== P && !keep.length) {
-        L.pv -= landed.dir * (180 + 260 * Math.min(1, landed.hit / 2));
-        L.sv = (L.sv || 0) - STRETCH.hit * (0.6 + 0.4 * Math.min(1, landed.hit / 2));   // squashed by the hit
+        var f = Math.min(1, landed.hit / 2);                   // (as hard as it hit)
+        L.slam = { t0: now, from: L.p, amp: -landed.dir * (10 + 10 * f), from2: L.st || 0, sq: -(0.03 + 0.03 * f) };
+        L.pv = L.sv = 0;
       }
     }
 
@@ -1008,26 +1007,40 @@ try {
         var drive = 0;
         C.sweeps.forEach(function (s) {
           if (now < s.t0) return;
-          if (!s.wound) { s.wound = true; if (!C.lean) C.pv += s.dir * 150; }   // a colour arriving: first a nudge the other way (anticipation)
+          if (!s.wound) { s.wound = true; if (!C.lean && !C.ant) C.ant = { t0: now, dir: s.dir }; }   // a colour arriving: first a pull the other way
           drive -= s.dir * Math.min(3, Math.abs(s.v));
         });
         if (!C.sweeps.length) C.lean = 0;
-        else if (Math.abs(drive * 4) > Math.abs(C.lean || 0)) C.lean = drive * 4;
-        var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
-        for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) {   // small steps, so it's the same at any frame rate
-          var S = C.sweeps.length ? PUSH : GIVE;              // (leaning: steady; after the slam: with give)
-          C.pv += (S.k * (target - C.p) - 2 * S.z * Math.sqrt(S.k) * C.pv) * h;
-          C.p = Math.max(-30, Math.min(30, C.p + C.pv * h));
-        }
-        if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
-        var x = band * (1 - i * 0.12) + C.p;
-        C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
-        // squash and stretch (st: how much longer than usual, sideways; 0 = its own shape)
-        var stT = C.sweeps.length ? Math.min(STRETCH.max, Math.abs(drive) * STRETCH.per) : 0, z = C.sweeps.length ? STRETCH.z : STRETCH.zGive;
+        else if (Math.abs(drive * 5) > Math.abs(C.lean || 0)) C.lean = drive * 5;
         C.st = C.st || 0; C.sv = C.sv || 0;
-        for (var m = Math.ceil(dt / 0.008), hh = dt / m; m--;) { C.sv += (STRETCH.k * (stT - C.st) - 2 * z * Math.sqrt(STRETCH.k) * C.sv) * hh; C.st += C.sv * hh; }
-        if (!stT && Math.abs(C.st) < 0.0004 && Math.abs(C.sv) < 0.005) C.st = C.sv = 0;
-        C.box.style.scale = C.st ? (1 + C.st).toFixed(4) + ' ' + (1 - C.st * 0.6).toFixed(4) : '';
+        if (C.slam && !C.sweeps.length) {
+          // landed: slammed on the way the colour was going (the pull, squashed sideways), then the click back
+          var ms = now - C.slam.t0, P1 = AM.PULL, P2 = AM.CLICK;
+          if (ms < P1) { var e = AM.pull(ms / P1); C.p = C.slam.from + C.slam.amp * e; C.st = C.slam.from2 + (C.slam.sq - C.slam.from2) * e; }
+          else if (ms < P1 + P2) { var c = 1 - AM.click((ms - P1) / P2); C.p = (C.slam.from + C.slam.amp) * c; C.st = C.slam.sq * c; }
+          else { C.p = C.pv = C.st = C.sv = 0; C.slam = null; }
+        } else {
+          if (C.sweeps.length) C.slam = null;
+          // leaning (and back, if a colour slid out instead of landing): firmly, no wobble
+          var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
+          var stT = C.sweeps.length ? Math.min(STRETCH.max, Math.abs(drive) * STRETCH.per) : 0;
+          for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) {   // small steps, so it's the same at any frame rate
+            C.pv += (PUSH.k * (target - C.p) - 2 * Math.sqrt(PUSH.k) * C.pv) * h; C.p += C.pv * h;
+            C.sv += (STRETCH.k * (stT - C.st) - 2 * Math.sqrt(STRETCH.k) * C.sv) * h; C.st += C.sv * h;
+          }
+          if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
+          if (!stT && Math.abs(C.st) < 0.0004 && Math.abs(C.sv) < 0.005) C.st = C.sv = 0;
+        }
+        var ant = 0;                                           // the pull the other way as a colour arrives, and its click back
+        if (C.ant) {
+          var am = now - C.ant.t0;
+          if (am < AM.PULL) ant = C.ant.dir * 8 * AM.pull(am / AM.PULL);
+          else if (am < AM.PULL + AM.CLICK) ant = C.ant.dir * 8 * (1 - AM.click((am - AM.PULL) / AM.CLICK));
+          else C.ant = null;
+        }
+        var x = band * (1 - i * 0.12) + C.p + ant;
+        C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
+        C.box.style.scale = Math.abs(C.st) > 0.0004 ? (1 + C.st).toFixed(4) + ' 1' : '';   // (sideways only)
       });
     }
 
@@ -1036,7 +1049,7 @@ try {
       stepGroups(now, dt);
       ALL.forEach(function (L) { step(L, now, dt); });
       move(dt, now);
-      var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv || L.st || L.sv; });
+      var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv || L.st || L.sv || L.slam || L.ant; });
       if (busy) raf = requestAnimationFrame(frame); else raf = lastT = 0;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }

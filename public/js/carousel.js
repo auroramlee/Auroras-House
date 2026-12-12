@@ -147,27 +147,32 @@
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
 
-  // Squash and stretch, as a soft thing with weight would: moving, a picture's leading edge reaches out the
-  // way it's going (the trailing edge stays put), more the faster it goes; braking, its weight carries that
-  // edge on a little (inertia); nearly in place, it snaps back to its shape (stiff and well damped: one tiny
-  // dip past it, no wobble). It thins a little as it stretches, keeping its volume. (Only the pictures: the names
-  // stay as they are.)
-  // d: how far the edge reaches, as a share of the width; + right, - left
-  var ST = { max: 0.045, per: 0.008, inertia: 0.0008, k: 520, z: 0.8, zGive: 0.62 };
-  var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, acc = 0, shown = '', landed = false;
+  // Stretch, sideways only: moving, a picture's leading edge reaches out the way it's going (the trailing
+  // edge stays put), more the faster it goes, up to 8%; it holds that while it slows; as it lands, it clicks back
+  // to its shape: accelerating into place and stopping dead (AM.click), no bounce. (Only the pictures: the
+  // names stay as they are.)
+  // st: how far the edge reaches, as a share of the width; + right, - left
+  var ST = { max: 0.08, per: 0.014, k: 520 };
+  var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, shown = '', landed = false, snap = null, hold = 0;
   function strain(now) {
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016; lastT = now;
     var inst = (pos - lastPos) / dt; lastPos = pos;
-    var was = speed;
     speed += (inst - speed) * Math.min(1, dt * 25);            // cards a second (smoothed: the wheel comes in steps)
-    acc += ((speed - was) / dt - acc) * Math.min(1, dt * 15);  // and how fast that's changing
-    var moving = !landed && (Math.abs(speed) > 0.3 || Math.abs(acc) > 2);   // (once it's visibly in place, let go)
-    // the pictures' speed on screen is -speed (pos going up: they go left); inertia pushes against the change
-    var target = moving ? Math.max(-ST.max, Math.min(ST.max, -speed * ST.per + acc * ST.inertia)) : 0;
-    var z = moving ? ST.z : ST.zGive;
-    for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) { stv += (ST.k * (target - st) - 2 * z * Math.sqrt(ST.k) * stv) * h; st += stv * h; }
-    if (!moving && Math.abs(st) < 0.0005 && Math.abs(stv) < 0.006) st = stv = speed = acc = 0;
-    var a = Math.abs(st), val = st ? (1 + a).toFixed(4) + ' ' + (1 - a * 0.5).toFixed(4) : '', origin = st >= 0 ? '0% 50%' : '100% 50%';
+    var moving = !landed && Math.abs(speed) > 0.3;
+    if (moving) {                                              // following the speed, firmly (no wobble)
+      if (snap) { snap = null; hold = 0; }
+      var raw = Math.max(-ST.max, Math.min(ST.max, -speed * ST.per));   // (pos going up: the pictures go left)
+      // held at its furthest while still going the same way (as it slows it doesn't shrink back: it clicks back on landing)
+      hold = Math.sign(raw) === Math.sign(hold) && Math.abs(raw) < Math.abs(hold) ? hold : raw;
+      var target = hold;
+      for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) { stv += (ST.k * (target - st) - 2 * Math.sqrt(ST.k) * stv) * h; st += stv * h; }
+    } else if (st) {                                           // landed: click back
+      if (!snap) snap = { from: st, t0: now };
+      var k = (now - snap.t0) / AM.CLICK;
+      st = k >= 1 ? 0 : snap.from * (1 - AM.click(k)); stv = 0;
+      if (!st) { snap = null; speed = 0; hold = 0; }
+    }
+    var a = Math.abs(st), val = st ? (1 + a).toFixed(4) + ' 1' : '', origin = st >= 0 ? '0% 50%' : '100% 50%';
     if (val + origin !== shown) {
       shown = val + origin;
       slides.forEach(function (sl) {
@@ -175,7 +180,7 @@
         if (m) { m.style.scale = val; m.style.transformOrigin = val ? origin : ''; }
       });
     }
-    stRaf = st || stv || moving ? requestAnimationFrame(strain) : 0;
+    stRaf = st || moving ? requestAnimationFrame(strain) : 0;
   }
   // Every movement that isn't your finger is a spring: it starts at once, and if it's interrupted (another
   // click, a key, a swipe) the next movement carries on from the speed it had, rather than starting again.
@@ -190,7 +195,7 @@
       if (me.stop) return;
       var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
       for (var n = 3, h = dt / n; n--;) { sv += (K * (target - offset) - C * sv) * h; offset += sv * h; }
-      if (!landed && Math.abs(target - offset) < 0.16) landed = true;   // (visibly in place: the pictures spring back)
+      if (!landed && Math.abs(target - offset) < 0.05) landed = true;   // (visibly in place: the pictures spring back)
       if (Math.abs(target - offset) < 0.0015 && Math.abs(sv) < 0.02) { offset = target; sv = 0; kick(); if (offTween === me) offTween = null; return; }
       kick(); requestAnimationFrame(frame);
     })(performance.now());
@@ -198,7 +203,7 @@
   function turnTo(t) { springTo(t, offTween && !offTween.stop ? sv : 0, 150); }
   // A click on a side picture or an arrow key: if the pictures are still, first a little wind-up the other
   // way (anticipation: the row nudges back a few pixels), then off they go
-  var WIND = 100, DIP = 14, windT = 0;
+  var WIND = AM.PULL, DIP = 22, windT = 0;
   function turnBy(k) {
     var moving = offTween && !offTween.stop, t = (moving ? goal : Math.round(offset)) + k;
     if (windT) { windT.extra = (windT.extra || 0) + k; return; }   // (another click during the wind-up: further)
@@ -207,10 +212,10 @@
     (function f(now) {
       if (windT !== me) return;
       var ms = now - t0, off;
-      if (ms < WIND) off = dir * DIP * Math.sin(ms / WIND * Math.PI / 2);
-      else { if (!me.go) { me.go = true; turnTo(t + (me.extra || 0)); } off = dir * DIP * Math.pow(Math.max(0, 1 - (ms - WIND) / 160), 2); }
+      if (ms < WIND) off = dir * DIP * AM.pull(ms / WIND);   // the pull...
+      else { if (!me.go) { me.go = true; turnTo(t + (me.extra || 0)); } off = dir * DIP * (1 - AM.click((ms - WIND) / AM.CLICK)); }   // ...and the click back as they go
       stage.style.translate = Math.abs(off) > 0.05 ? off.toFixed(2) + 'px 0' : '';
-      if (ms < WIND + 160) requestAnimationFrame(f); else windT = 0;
+      if (ms < WIND + AM.CLICK) requestAnimationFrame(f); else { stage.style.translate = ''; windT = 0; }
     })(t0);
   }
   // Letting go of a swipe: the cards carry on at the speed of your finger and slow down to the card they
@@ -221,7 +226,7 @@
   // keyframes for a quarter turn; wind: first tip back a little the other way (anticipation)
   function quarter(tf, from, to, wind) {
     var k = [{ transform: tf + ' perspective(2400px) rotateY(' + from + 'deg)' }];
-    if (wind) k.push({ offset: 0.22, transform: tf + ' perspective(2400px) rotateY(' + (from - (to - from) * 0.08) + 'deg)' });
+    if (wind) k.push({ offset: 0.15, transform: tf + ' perspective(2400px) rotateY(' + (from - (to - from) * 0.12) + 'deg)' });
     k.push({ transform: tf + ' perspective(2400px) rotateY(' + to + 'deg)' });
     return k;
   }
@@ -486,7 +491,7 @@
     function draw(t) {
       var ms = t * ALL;
       // (closing starts with the names pulling apart a touch first: anticipation; played back, a follow-through)
-      var t1 = Math.min(1, ms / P1), e1 = E(t1) - (reduce ? 0 : 0.1 * Math.sin(Math.PI * Math.min(1, t1 / 0.3))), e2 = E(Math.max(0, Math.min(1, (ms - P1) / P2))), e3 = E(Math.max(0, (ms - P1 - P2) / P3));
+      var t1 = Math.min(1, ms / P1), e1 = E(t1) - (reduce ? 0 : 0.14 * Math.sin(Math.PI * Math.min(1, t1 / 0.28))), e2 = E(Math.max(0, Math.min(1, (ms - P1) / P2))), e3 = E(Math.max(0, (ms - P1 - P2) / P3));
       // 1. the mask closes to the middle
       var mt = lerp(mr.top, cy, e1), mb = lerp(mr.bottom, cy, e1);
       card.style.clipPath = 'inset(' + (mt - mr.top) + 'px 0 ' + (mr.bottom - mb) + 'px 0)';
