@@ -115,6 +115,24 @@ try {
     if (reduce || ms <= 0 || ms >= PULL + CLICK) return 0;
     return amount * (ms < PULL ? pull(ms / PULL) : 1 - click((ms - PULL) / CLICK));
   }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, give: give, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK };
+  // AM.travel(ms, dur, wind, over): a whole triggered move as progress 0..1, the same shape everywhere:
+  // a wind-up the other way (to -wind, over PULL), the move itself on the site curve carrying on past its
+  // place (to 1 + over), then the click back (over CLICK), stopping dead. dur is all of it, start to end.
+  // (When it carries past, the curve's long slow tail is cut off where it's 97% there (and the move
+  // stretched to still reach its furthest), so the click back comes straight off it instead of hanging.)
+  var CUT = (function () { var a = 0, b = 1; for (var i = 0; i < 30; i++) { var m = (a + b) / 2; if (ease(m) < 0.97) a = m; else b = m; } return b; })();
+  function travel(ms, dur, wind, over) {
+    if (reduce) return ms > 0 ? 1 : 0;
+    var w = wind ? PULL : 0, c = over ? CLICK : 0, mid = Math.max(1, dur - w - c), cut = over ? CUT : 1;
+    if (ms <= 0) return 0;
+    if (ms < w) return -wind * pull(ms / w);
+    ms -= w;
+    var span = 1 + over + wind;
+    if (ms < mid) return -wind + span * ease(cut * ms / mid) / ease(cut);
+    var top = 1 + over;                                        // its furthest
+    ms -= mid;
+    return ms < c ? top + (1 - top) * click(ms / c) : 1;
+  }
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, give: give, travel: travel, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK };
 })();
 } catch (e) { console.error('motion.js', e); }

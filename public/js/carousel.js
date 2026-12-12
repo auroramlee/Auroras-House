@@ -444,8 +444,7 @@
     var labels = [s.querySelector('.card-corner .title-style'), s.querySelector('.card-corner-bottom .title-style')];
     var rowEls = [document.querySelector('.title-row:not(.bottom)'), document.querySelector('.title-row.bottom')];
     var rows = rowEls.map(function (r) { return r && r.querySelector(':scope > .title-style'); });
-    var P1 = reduce ? 1 : 420, P2 = reduce ? 1 : 420, P3 = reduce ? 1 : 640, ALL = P1 + P2 + P3, ease = AM ? AM.css : 'ease';
-    var E = AM ? AM.ease : function (x) { return x; };
+    var P1 = reduce ? 1 : 420, P2 = reduce ? 1 : 520, P3 = reduce ? 1 : 820, ALL = P1 + P2 + P3, ease = AM ? AM.css : 'ease';
     // the others sliding away and the toggle fading (during the closing), as animations that can run backwards
     function run(el, kf, dur, delay) {
       var o = { duration: dur, delay: back ? ALL - dur - (delay || 0) : (delay || 0), easing: ease, fill: 'both' };
@@ -515,8 +514,12 @@
     // everything at time t (0..1 of the whole thing)
     function draw(t) {
       var ms = t * ALL;
-      // (closing starts with the names pulling apart a touch first: anticipation; played back, a follow-through)
-      var t1 = Math.min(1, ms / P1), e1 = E(t1) - (reduce ? 0 : 0.14 * Math.sin(Math.PI * Math.min(1, t1 / 0.28))), e2 = E(Math.max(0, Math.min(1, (ms - P1) / P2))), e3 = E(Math.max(0, (ms - P1 - P2) / P3));
+      // Each stage is one AM.travel, the site's shape (played backwards coming back, so in and out match):
+      // 1. closing: the names pull apart a touch first (wind-up), then meet
+      // 2. across: they carry on a little past their corners, then click back
+      // 3. out to the corners: a dip back towards the middle, then off, pushing the corner titles ahead,
+      //    a little past the corner and a click back into it
+      var T = AM.travel, e1 = T(ms, P1, 0.14, 0), e2s = T(ms - P1, P2, 0, 0), e2 = T(ms - P1, P2, 0, 0.06), e3 = T(ms - P1 - P2, P3, 0.05, 0.05);
       // 1. the mask closes to the middle
       var mt = lerp(mr.top, cy, e1), mb = lerp(mr.bottom, cy, e1);
       card.style.clipPath = 'inset(' + (mt - mr.top) + 'px 0 ' + (mr.bottom - mb) + 'px 0)';
@@ -525,16 +528,16 @@
       names.forEach(function (n, k) {
         if (!n) return;
         var el = n.el, g = gap * (1 - e1);
-        el.style.fontSize = lerp(n.fs0, n.fs1, e2) + 'px';
+        el.style.fontSize = lerp(n.fs0, n.fs1, e2s) + 'px';
         var w = el.offsetWidth, h = el.offsetHeight;
         // 2. across: the top name's left edge to the corner title's; the bottom name's right edge to its corner's
         var left = k ? lerp(n.r.right, n.d.right, e2) - w : lerp(n.r.left, n.d.left, e2);
         var top;
-        if (e3 <= 0) top = k ? mb + g : mt - g - h;               // riding the mask's edges, then side by side at the middle
+        if (ms <= P1 + P2) top = k ? mb + g : mt - g - h;               // riding the mask's edges, then side by side at the middle
         else top = k ? lerp(cy, n.d.top, e3) : lerp(cy - h, n.d.top, e3);
         el.style.left = left + 'px'; el.style.top = top + 'px';
         // the opening follows the name's inner edge, and right at the end runs on out to the screen's edge
-        if (e3 > 0) { var tail = Math.pow(e3, 8); edges[k] = k ? lerp(top, hr.bottom, tail) : lerp(top + h, hr.top, tail); }
+        if (e3 > 0) { var tail = Math.pow(Math.min(1, e3), 8); edges[k] = k ? lerp(top, hr.bottom, tail) : lerp(top + h, hr.top, tail); }
         // the corner title (and its menu) is pushed ahead of the name, and on off the screen
         var row = rowEls[k], rr = rowR[k];
         if (row && rr) {
@@ -552,7 +555,7 @@
     // where the opening's top and bottom edges are at time t, as a window onto the whole screen
     // (coming back, the project page itself closes like this: see 'pagereveal' below)
     function edgesAt(t) {
-      var e3 = E(Math.max(0, (t * ALL - P1 - P2) / P3)), tail = Math.pow(e3, 8), out = [cy, cy];
+      var e3 = AM.travel(t * ALL - P1 - P2, P3, 0.05, 0.05), tail = Math.pow(Math.max(0, Math.min(1, e3)), 8), out = [cy, cy];
       if (e3 <= 0) return out;
       names.forEach(function (n, k) {
         if (!n) { out[k] = k ? lerp(cy, innerHeight, e3) : lerp(cy, 0, e3); return; }

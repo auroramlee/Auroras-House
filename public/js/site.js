@@ -327,8 +327,9 @@ try {
           requestAnimationFrame(f); return;
         }
         if (wind && !me.from) { me.from = true; from = u; }
-        var k = Math.min(1, (t - wind) / ms);
-        u = from + (target - from) * E(k); apply();
+        // (opening from shut, the list carries on a touch past open, pushing the name, then clicks back)
+        var over = target === 1 && from < 0.5 && !reduce ? 0.08 : 0, k = Math.min(1, (t - wind) / (ms + (over ? AM.CLICK : 0)));
+        u = from + (target - from) * (over ? AM.travel(t - wind, ms + AM.CLICK, 0, over) : E(k)); apply();
         if (target === 1 && wind && !title.style.translate) {     // (the lift clicks back as the list sets off)
           var lift = AM.give(t, -9);
           if (lift) title.style.translate = '0 ' + lift.toFixed(2) + 'px';
@@ -347,7 +348,7 @@ try {
     });
 
     // The spin: the list as one column of words, seen through a window that ends under the last line. It
-    // winds up (pulled down a little), then is flung round, fast from the start, landing dead (no bounce): the project's name rises over the top and off, the pages roll round, and it lands with the
+    // winds up (pulled down a little), then is flung round, carrying on a little past, and clicks back dead (one rebound): the project's name rises over the top and off, the pages roll round, and it lands with the
     // page you picked on top and the pages after it below: exactly that page's own menu, to the fraction of a
     // pixel. A tick sounds as each page reaches the top; once the name has gone, the window closes up from
     // four lines to three.
@@ -380,18 +381,20 @@ try {
       });
       win.appendChild(col); row.appendChild(win);
       row.classList.add('is-spinning');
-      var y = 0, v = 0, K = 170, C = 2 * Math.sqrt(K), WIND = AM.PULL, DIP = 0.3, t0 = performance.now(), last = 0, ticks = 0, passed = 0;
+      // the whole spin as one travel: wound up a third of a line the wrong way, flung round, carried a third
+      // of a line past, then clicked back onto the page's own lines
+      var y = 0, v = 0, DUR = 900, WIND = 0.3 / target, OVER = 0.3 / target, t0 = performance.now(), last = t0, ticks = 0, passed = 0;
       var loud = row === drops[0].row;                         // (one tick for both corners)
       (function f(now) {
-        var ms = now - t0, dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
-        if (ms < WIND) y = -DIP * AM.pull(ms / WIND);
-        else for (var s = 4, h = dt / s; s--;) { v += (K * (target - y) - C * v) * h; y += v * h; }
+        var ms = now - t0, y0 = y;
+        y = target * AM.travel(ms, DUR, WIND, OVER);
+        v = (y - y0) / Math.max(0.001, (now - last) / 1000); last = now;
         var shut = Math.max(0, Math.min(1, (y - n) / (target - n)));
         col.style.translate = '0 ' + (-y * pitch).toFixed(2) + 'px';
         win.style.clipPath = 'inset(' + Math.max(0, G.ty - 3).toFixed(2) + 'px -100vw ' + (shut * pitch).toFixed(2) + 'px -100vw)';
         var top = Math.floor(y + 0.5);
         if (top > passed && top <= target) { passed = top; ticks++; if (loud && window.AMClick) AMClick(0.28 + 0.1 * Math.min(1, Math.abs(v) / 12), 1 + ticks * 0.035); }
-        if (ms > WIND && Math.abs(target - y) < 0.004 && Math.abs(v) < 0.05) { col.style.translate = '0 ' + (-target * pitch).toFixed(2) + 'px'; done(); return; }
+        if (ms >= DUR) { col.style.translate = '0 ' + (-target * pitch).toFixed(2) + 'px'; if (loud && window.AMTap) AMTap(); done(); return; }
         requestAnimationFrame(f);
       })(t0);
     }
