@@ -6,13 +6,13 @@
    put; the menu rolls to the new page's order in step. The address and the browser's back button follow.
 
    Ways to change page:
-   - pick a page in a corner menu, or press the up/down arrow keys: the panels dip (the wind-up), then slide
-     in 0.65s with the site easing;
+   - pick a page in a corner menu, or press the up/down arrow keys: what's on the page dips (the wind-up),
+     then the pages slide in 0.65s with the site easing;
    - swipe, drag with the mouse or scroll, up or down, anywhere: the pages follow exactly, round and round
      (Works, About, Contact, Works...); let go and they carry on at your speed and settle on a page. Catch
      them while they're moving and they stop under your finger. Sideways stays with the page itself;
    - the browser's back and forward buttons.
-   As a page arrives, its contents carry on the way the pages went, then click back (follow-through).
+   As they land, the pages carry on a little past the way they went, then click back into place.
 
    Uses: AMNav.roll / set (js/site.js: corner menus), AMColours (js/site.js), AM (js/head.js). */
 (function () {
@@ -25,7 +25,6 @@
   var links = d.querySelector('.contact-links');
   var current = H.dataset.panel in panels ? H.dataset.panel : 'works';
   var D = 650;                                                // a page picked from the menus: ms
-  var ease = function (t) { return window.AM ? AM.ease(t) : t; };
   function nav(page) { if (window.AMNav) AMNav.set(panels[page].dataset.path); }
 
   function byPath(path) {
@@ -60,7 +59,7 @@
   function Change(to) {
     var from = current, h = innerHeight;
     var shared = from !== 'works' && to !== 'works';          // About <-> Contact: the email/CV list stays put
-    var roll = window.AMNav ? AMNav.roll(1, 1) : null;
+    var roll = window.AMNav ? AMNav.roll(1, 1) : null, out = false;
     H.classList.add('am-panels-moving');
     panels[to].classList.add('is-moving');
     return {
@@ -70,6 +69,9 @@
         panels[to].style.translate = '0 ' + (y + h) + 'px';
         if (links && !shared) links.style.translate = '0 ' + (from === 'works' ? y + h : y) + 'px';
         if (roll) roll.set(p);
+        // carried past the page (p beyond 0..1): the corner menus carry on past their place with it
+        var o = p - Math.max(0, Math.min(1, p));
+        if (o || out) { rows(-o * MENU_PER * lineH()); out = !!o; }
       },
       end: function (arrived) {
         if (roll) roll.done();
@@ -103,8 +105,12 @@
   var X = 0, start = current, seg = null, base = 0, anim = null;
   function at(k) { return ORDER[((ORDER.indexOf(start) + k) % ORDER.length + ORDER.length) % ORDER.length]; }
   function begin() { start = current; X = 0; base = 0; seg = null; }
-  function render(x) {
-    var b = Math.floor(x), f = x - b;
+  // keep: the pages are carrying on a little past where they're landing: stay with this step (its p goes
+  // a little past 0 or 1) rather than start the next one
+  function render(x, keep) {
+    var b = Math.floor(x);
+    if (keep && seg && x > base - 0.25 && x < base + 1.25) b = base;
+    var f = x - b;
     if (!seg || b !== base) {
       if (seg) { seg.end(false); haptic(); }
       base = b;
@@ -131,103 +137,77 @@
     }
     start = page; X = 0; base = 0;
   }
-  // a spring from X to a page, starting at speed v (pages per second): never slower than your finger was
-  // going, and no bounce past the page
+  // Landing: the pages carry on a little past the page the way they were going (more the faster, OV),
+  // then at their furthest turn and click back into place, stopping dead, with a tap. One rebound, the
+  // same as everything else (AM.click), and gentler than opening a project.
+  var OV = { base: 0.025, perSpeed: 0.006, max: 0.05, turn: 0.08, back: 180, pick: 0.025 };
+  function back(me, target, now) {
+    var k = Math.min(1, (now - me.back.t0) / OV.back);
+    X = me.back.from + (target - me.back.from) * AM.click(k);
+    if (k < 1) return false;
+    X = target; render(X, true); anim = null; land(); haptic(); return true;
+  }
+  // a spring from X to a page, starting at speed v (pages per second): never slower than your finger was going
   function springTo(target, v) {
     stop();
-    var me = anim = { stop: false, target: target }, K = 210, C = 2 * Math.sqrt(K), last = 0;
+    var dir = Math.sign(target - X) || Math.sign(v);
+    var over = AM.reduce || (Math.abs(target - X) < 0.02 && Math.abs(v) < 0.3) ? 0 : dir * Math.min(OV.max, OV.base + OV.perSpeed * Math.abs(v));
+    var aim = target + over, me = anim = { stop: false, target: target }, K = 210, C = 2 * Math.sqrt(K), last = 0;
     (function f(now) {
       if (me.stop) return;
       var dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
-      for (var n = 4, h = dt / n; n--;) { v += (K * (target - X) - C * v) * h; X += v * h; }
-      nearLand(me, target, v);
-      if ((target - X) * (target - X + v * 0.001) < 0) { X = target; v = 0; }
-      if (Math.abs(target - X) < 0.0008 && Math.abs(v) < 0.05) { X = target; render(X); anim = null; land(); return; }
-      render(X); requestAnimationFrame(f);
+      if (!me.back) {
+        for (var n = 4, h = dt / n; n--;) { v += (K * (aim - X) - C * v) * h; X += v * h; }
+        var past = over && (X - target) * dir > 0;
+        if (past && (v * dir < OV.turn || (aim - X) * dir < 0.0015)) me.back = { from: X, t0: now };   // at its furthest: back
+        else if (!over && Math.abs(target - X) < 0.0008 && Math.abs(v) < 0.05) { X = target; render(X, true); anim = null; land(); return; }
+      }
+      if (me.back && back(me, target, now)) return;
+      render(X, Math.abs(target - X) < 0.3); requestAnimationFrame(f);
     })(performance.now());
   }
-  // a page picked (menus, keys, the back button): first a little wind-up the other way (anticipation: the
-  // panels as a whole dip a few pixels, unless they're already moving), then the site curve
-  var box = d.querySelector('.panels'), DIP = 0.015;
+  // a page picked (menus, keys, the back button): first a little wind-up the other way (anticipation: what's
+  // on the page and the corner menus dip a few pixels, unless the pages are already moving), then the site
+  // curve, carrying a little past (AM.travel), and the click back
+  var DIP = 0.015;
   function tweenTo(target) {
     var moving = !!anim;
     stop();
     var me = anim = { stop: false, target: target, page: current }, from = X, dir = Math.sign(target - from);
-    var wind = moving || AM.reduce || !box ? 0 : AM.PULL;
-    var t0 = performance.now(), lastX = X, lastT = t0, dip = dir * DIP * innerHeight;
+    var wind = moving || AM.reduce ? 0 : AM.PULL, over = AM.reduce || !dir ? 0 : OV.pick / Math.abs(target - from);
+    var t0 = performance.now(), dip = dir * DIP * innerHeight, ALL = D + (over ? AM.CLICK : 0);
     (function f(now) {
       if (me.stop) { if (wind && !me.wound) { windUp(me.page, 0); rows(0); } return; }
-      var ms = now - t0, off = wind ? AM.give(ms, dip) : 0;   // pages going up: what's on this one dips down, clicking back as they set off
-      if (ms >= wind) X = from + (target - from) * ease(Math.min(1, (ms - wind) / D));
-      if (wind && !me.wound) windUp(me.page, off);
-      if (wind && !me.wound) { rows(AM.give(ms, dir * MENU * lineH())); me.wound = ms >= AM.GIVE; }   // the corner menus wind up with them
-      var v = (X - lastX) / Math.max(0.001, (now - lastT) / 1000); lastX = X; lastT = now;
-      render(X);
-      if (ms >= wind) nearLand(me, target, v);
-      if (ms < wind + D) requestAnimationFrame(f); else { anim = null; land(); }
+      var ms = now - t0;
+      if (ms >= wind) X = from + (target - from) * AM.travel(ms - wind, ALL, 0, over);
+      if (wind && !me.wound) {                                 // (pages going up: things dip down first)
+        windUp(me.page, AM.give(ms, dip)); rows(AM.give(ms, dir * MENU * lineH())); me.wound = ms >= AM.GIVE;
+      }
+      if (ms < wind + ALL) { render(X, Math.abs(target - X) < 0.3); requestAnimationFrame(f); }
+      else { X = target; render(X, true); anim = null; land(); haptic(); }
     })(t0);
   }
-  // the wind-up moves what's on the page, not the page itself (that would show a strip of white at its edge)
+  // what moves in the wind-up: what's on the page, not the page itself (that would show a strip of white
+  // at its edge)
+  var FOLLOW = {
+    works: '.fc-toggle, .fc-stage',
+    about: '.faq-card, .screen-about .screen-copy',
+    contact: '.tz-wrap, .screen-contact .contact-text'
+  };
   function windUp(page, y) {
     [].forEach.call(panels[page].querySelectorAll(FOLLOW[page] || ''), function (el) {
       if (el.matches('.fc-toggle')) el.style.translate = y ? '0 ' + y.toFixed(2) + 'px' : '';
       else el.style.transform = y ? 'translateY(' + y.toFixed(2) + 'px)' : '';
     });
   }
-  // ---- follow-through ----
-  // As a page arrives, what's on it is carried on the way the pages were going (a pull, more the faster
-  // they came), then clicks back into place, each thing a hair after the one before. Up and down only.
-  var FOLLOW = {
-    works: '.fc-toggle, .fc-stage',
-    about: '.faq-card, .screen-about .screen-copy',
-    contact: '.tz-wrap, .screen-contact .contact-text'
-  };
-  var FT = { px: 7, perSpeed: 2, max: 13, stagger: 22 };   // (gentler than opening a project: this is just moving about)
-  // The corner menus do the same, as their reel reaches its place: on a little past (MENU lines, more the
-  // faster, up to MENU_MAX), then the click back; and a page picked from them winds them up first (tweenTo).
-  // They move as one block, the reel's window with them, so nothing jumps as the reel hands back.
-  var MENU = 0.15, MENU_MAX = 0.25;
+  // The corner menus: wound up with the page (MENU lines), and carried past with it (MENU_PER lines for
+  // every page the pages go past), moving as one block with the reel's window so nothing jumps
+  var MENU = 0.15, MENU_PER = 6;
   function lineH() { var t = d.querySelector('.title-row > .title-style'); return t ? t.offsetHeight : 24; }
   function rows(y) {
     [].forEach.call(d.querySelectorAll('.title-row > .title-style, .title-row > .am-menu, .title-row > .am-turn-window'), function (el) {
       el.style.translate = y ? '0 ' + y.toFixed(2) + 'px' : '';
     });
-  }
-  var fol = [], folRaf = 0;
-  function menus(dir, speed) {
-    if (AM.reduce) return;
-    fol = fol.filter(function (x) { return !x.rows; });
-    fol.push({ rows: true, amp: -dir * Math.min(MENU_MAX, MENU + Math.abs(speed) * 0.025) * lineH(), t0: performance.now() });
-    tick();
-  }
-  function follow(page, dir, speed) {
-    if (AM.reduce) return;
-    var amp = -dir * Math.min(FT.max, FT.px + Math.abs(speed) * FT.perSpeed);   // thumb up, pages up: things carry on up
-    var now = performance.now();
-    [].forEach.call(panels[page].querySelectorAll(FOLLOW[page] || ''), function (el, i) {
-      fol = fol.filter(function (x) { return x.el !== el; });
-      fol.push({ el: el, amp: amp, t0: now + i * FT.stagger, prop: el.matches('.fc-toggle') ? 'translate' : 'transform' });
-    });
-    tick();
-  }
-  function tick() {
-    if (!folRaf) folRaf = requestAnimationFrame(function step(t) {
-      fol = fol.filter(function (f) {
-        var ms = t - f.t0, y = AM.give(ms, f.amp);
-        if (f.rows) { rows(y); return ms < AM.GIVE; }
-        f.el.style[f.prop] = !y ? '' : f.prop === 'translate' ? '0 ' + y.toFixed(2) + 'px' : 'translateY(' + y.toFixed(2) + 'px)';
-        return ms < AM.GIVE;
-      });
-      folRaf = fol.length ? requestAnimationFrame(step) : 0;
-    });
-  }
-  // called each frame of a movement: just before the pages land, hand the movement on
-  function nearLand(me, target, v) {
-    if (!me.menus && Math.abs(target - X) < 0.012) { me.menus = true; menus(Math.sign(target - X) || Math.sign(v), v); }   // (the menus: right at the end)
-    if (me.followed || Math.abs(target - X) > 0.06) return;
-    me.followed = true;
-    var dir = Math.sign(target - X) || Math.sign(v);
-    if (dir) follow(at(Math.round(target)), dir, v);
   }
 
   // to a page by its path (the menus, the back button): the short way round, from where the pages are

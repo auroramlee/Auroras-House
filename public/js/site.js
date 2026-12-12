@@ -893,12 +893,14 @@ try {
   // Following the scroll; then, once you let go, a spring aimed a little past the edge (OVER), so a colour
   // reaches it still moving and stops dead there, landing, instead of creeping the last few per cent in
   var FOLLOW = 40, SPRING = 95, DAMP = 18, OVER = 0.15;
-  // The cards: they lean with the colours passing through them, firmly; when the last colour lands they're
-  // slammed on the way it was going (squashed sideways), as hard as it hit, then click back into place
-  // (AM.pull / AM.click: heavy and sharp, no bounce). A colour arriving first pulls them the other way.
-  var PUSH = { k: 260, max: 14 };
-  // ...stretched sideways a little while colours pass (never up and down)
-  var STRETCH = { max: 0.05, per: 0.016, k: 420 };
+  // The cards: they lean with the colours passing through them, as hard as the colours are going, so most
+  // at the start of a swipe (when your swipe is strongest) and less as it slows; when the last colour lands
+  // they're knocked on a little the way it was going (squashed sideways), then click back into place
+  // (AM.pull / AM.click: heavy and sharp, no bounce). No wind-up: you're dragging them.
+  // swing: how hard you're swiping right now (each bit of scroll adds to it, and it dies away in ~0.2s)
+  var PUSH = { k: 300, max: 24, gain: 0.3, fade: 5 };
+  // ...stretched sideways a little with it (never up and down)
+  var STRETCH = { max: 0.05, k: 420 };
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function init() {
@@ -922,7 +924,7 @@ try {
     var at = Math.floor(Math.random() * N);   // which pair is showing (a random one each visit)
     var count = 0;                            // how far along from where the visit started
     var acc = 0, lastIn = 0, raf = 0, lastT = 0;
-    var streak = 0, lastLand = 0, band = 0, bandV = 0;
+    var streak = 0, lastLand = 0, band = 0, bandV = 0, swing = 0;
 
     function paint(L) {
       var img = L.sweeps.map(function (s) {
@@ -997,11 +999,11 @@ try {
       });
       L.sweeps = keep;
       paint(L);
-      // the last colour through a card lands: it slams the card further the way it was going (harder the
-      // faster it came), and the card then springs back to its place, once
+      // the last colour through a card lands: it knocks the card on a little the way it was going (harder the
+      // faster it came; less than the start of the swipe), and the card then clicks back to its place, once
       if (landed && L !== P && !keep.length) {
         var f = Math.min(1, landed.hit / 2);                   // (as hard as it hit)
-        L.slam = { t0: now, from: L.p, amp: -landed.dir * (10 + 10 * f), from2: L.st || 0, sq: -(0.03 + 0.03 * f) };
+        L.slam = { t0: now, from: L.p, amp: -landed.dir * (5 + 6 * f), from2: L.st || 0, sq: -(0.02 + 0.02 * f) };
         L.pv = L.sv = 0;
       }
     }
@@ -1010,17 +1012,10 @@ try {
     function move(dt, now) {
       if (now - lastIn > 90) { bandV += (-260 * band - 22 * bandV) * dt; band += bandV * dt; } else bandV = 0;
       if (Math.abs(band) < 0.3 && Math.abs(bandV) < 1) band = bandV = 0;
+      swing *= Math.exp(-dt * PUSH.fade); if (Math.abs(swing) < 0.05) swing = 0;
       CARDS.forEach(function (C, i) {
-        // the lean builds with the colours' speed and is held until every colour on this card has landed,
-        // so the card goes back to its place once, not after each colour
-        var drive = 0;
-        C.sweeps.forEach(function (s) {
-          if (now < s.t0) return;
-          if (!s.wound) { s.wound = true; if (!C.lean && !C.ant) C.ant = { t0: now, dir: s.dir }; }   // a colour arriving: first a pull the other way
-          drive -= s.dir * Math.min(3, Math.abs(s.v));
-        });
-        if (!C.sweeps.length) C.lean = 0;
-        else if (Math.abs(drive * 5) > Math.abs(C.lean || 0)) C.lean = drive * 5;
+        // the lean follows your swipe: strongest as it sets the colours going, easing off as it slows
+        C.lean = C.sweeps.length ? swing : 0;
         C.st = C.st || 0; C.sv = C.sv || 0;
         if (C.slam && !C.sweeps.length) {
           // landed: slammed on the way the colour was going (the pull, squashed sideways), then the click back
@@ -1032,7 +1027,7 @@ try {
           if (C.sweeps.length) C.slam = null;
           // leaning (and back, if a colour slid out instead of landing): firmly, no wobble
           var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
-          var stT = C.sweeps.length ? Math.min(STRETCH.max, Math.abs(drive) * STRETCH.per) : 0;
+          var stT = C.sweeps.length ? STRETCH.max * Math.abs(swing) / PUSH.max : 0;
           for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) {   // small steps, so it's the same at any frame rate
             C.pv += (PUSH.k * (target - C.p) - 2 * Math.sqrt(PUSH.k) * C.pv) * h; C.p += C.pv * h;
             C.sv += (STRETCH.k * (stT - C.st) - 2 * Math.sqrt(STRETCH.k) * C.sv) * h; C.st += C.sv * h;
@@ -1040,9 +1035,7 @@ try {
           if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
           if (!stT && Math.abs(C.st) < 0.0004 && Math.abs(C.sv) < 0.005) C.st = C.sv = 0;
         }
-        var ant = 0;                                           // the pull the other way as a colour arrives, and its click back
-        if (C.ant) { ant = AM.give(now - C.ant.t0, C.ant.dir * 8); if (now - C.ant.t0 >= AM.GIVE) C.ant = null; }
-        var x = band * (1 - i * 0.12) + C.p + ant;
+        var x = band * (1 - i * 0.12) + C.p;
         C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
         C.box.style.scale = Math.abs(C.st) > 0.0004 ? (1 + C.st).toFixed(4) + ' 1' : '';   // (sideways only)
       });
@@ -1053,7 +1046,7 @@ try {
       stepGroups(now, dt);
       ALL.forEach(function (L) { step(L, now, dt); });
       move(dt, now);
-      var busy = band || bandV || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv || L.st || L.sv || L.slam || L.ant; });
+      var busy = band || bandV || swing || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv || L.st || L.sv || L.slam; });
       if (busy) raf = requestAnimationFrame(frame); else raf = lastT = 0;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
@@ -1079,6 +1072,7 @@ try {
       if (acc && (acc > 0) !== (dy > 0)) acc = 0;              // changed direction: count afresh
       if (!acc && now - lastIn > 250) go(dir);                 // the start of a scroll brings a colour at once
       lastIn = now;
+      swing = Math.max(-PUSH.max, Math.min(PUSH.max, swing - dir * Math.abs(dy) * PUSH.gain * (touch ? 0.6 : 1)));
       acc += dy;
       var gap = touch ? STEP * 2 : STEP;                       // a finger brings fewer, each dragged further
       while (Math.abs(acc) >= gap && !(dir < 0 && count <= 0)) { acc -= dir * gap; go(dir); }
