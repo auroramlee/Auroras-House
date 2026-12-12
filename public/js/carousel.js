@@ -9,8 +9,7 @@
    - Opening a case study: the names close the picture to the middle, slide across to the corner titles,
      then part to the corners as the project's main image opens to the full screen (flyProject). Coming
      back plays it in reverse, with the project page itself as the window that closes.
-   - The pictures squash and stretch like soft things with weight: reaching out the way they move, carrying
-     on a moment as they stop, then wobbling back (strain). */
+   - The pictures stretch the way they move, and snap back as they land (strain). */
 (function () {
   var root = document.querySelector('[data-fc]');
   if (!root) return;
@@ -150,11 +149,11 @@
 
   // Squash and stretch, as a soft thing with weight would: moving, a picture's leading edge reaches out the
   // way it's going (the trailing edge stays put), more the faster it goes; braking, its weight carries that
-  // edge on further (inertia); stopped, it springs back past its shape (the other side bulging briefly) and
-  // wobbles still. It thins a little as it stretches, keeping its volume. (Only the pictures: the names
+  // edge on a little (inertia); nearly in place, it snaps back to its shape (stiff and well damped: one tiny
+  // dip past it, no wobble). It thins a little as it stretches, keeping its volume. (Only the pictures: the names
   // stay as they are.)
   // d: how far the edge reaches, as a share of the width; + right, - left
-  var ST = { max: 0.06, per: 0.008, inertia: 0.0016, k: 260, z: 0.6, zGive: 0.2 };
+  var ST = { max: 0.045, per: 0.008, inertia: 0.0008, k: 520, z: 0.8, zGive: 0.62 };
   var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, acc = 0, shown = '', landed = false;
   function strain(now) {
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016; lastT = now;
