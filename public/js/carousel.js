@@ -8,7 +8,8 @@
    - The toggle switches between Case studies and Archive: the cards flip over, from the middle outwards.
    - Opening a case study: the names close the picture to the middle, slide across to the corner titles,
      then part to the corners as the project's main image opens to the full screen (flyProject). Coming
-     back plays it in reverse, with the project page itself as the window that closes. */
+     back plays it in reverse, with the project page itself as the window that closes.
+   - The pictures squash and stretch with their speed, as the cards on About do (strain). */
 (function () {
   var root = document.querySelector('[data-fc]');
   if (!root) return;
@@ -138,12 +139,40 @@
   var smooth = false;
   function tick() {
     var diff = offset - pos;
+    if (!stRaf && !reduce && Math.abs(diff) >= 0.0015) { lastPos = pos; lastT = 0; stRaf = requestAnimationFrame(strain); }
     if (reduce || Math.abs(diff) < 0.0015) { pos = offset; raf = 0; layout(); return; }
     pos = smooth ? pos + diff * 0.3 : offset;
     layout();
     raf = requestAnimationFrame(tick);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+
+  // Squash and stretch, as on About: the pictures stretch a touch sideways with their speed (thinning a
+  // little, keeping their volume); as they lock onto a picture the stretch springs back with a small squash.
+  // (Only the pictures: the names stay as they are.)
+  var ST = { max: 0.025, per: 0.005, k: 300, z: 1, zGive: 0.45 };
+  var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, peak = 0, shown = '';
+  function strain(now) {
+    var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016; lastT = now;
+    var inst = (pos - lastPos) / dt; lastPos = pos;
+    speed += (inst - speed) * Math.min(1, dt * 25);            // (smoothed: the wheel comes in steps)
+    peak = Math.max(peak, Math.abs(speed));
+    var moving = Math.abs(speed) > 0.3, target = moving ? Math.min(ST.max, Math.abs(speed) * ST.per) : 0, z = moving ? ST.z : ST.zGive;
+    for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) { stv += (ST.k * (target - st) - 2 * z * Math.sqrt(ST.k) * stv) * h; st += stv * h; }
+    if (!moving && Math.abs(st) < 0.0004 && Math.abs(stv) < 0.005) st = stv = speed = 0;
+    var val = st ? (1 + st).toFixed(4) + ' ' + (1 - st * 0.6).toFixed(4) : '';
+    if (val !== shown) {
+      shown = val;
+      slides.forEach(function (sl) { var m = sl._m || (sl._m = sl.querySelector('.fc-media')); if (m) m.style.scale = val; });
+    }
+    stRaf = st || stv || moving ? requestAnimationFrame(strain) : 0;
+  }
+  // locking onto a picture: a small squash, as hard as the pictures were going
+  function lockIn() {
+    if (reduce || peak < 1) { peak = 0; return; }
+    stv -= Math.min(0.55, peak * 0.09); peak = 0;
+    if (!stRaf) { lastPos = pos; lastT = 0; stRaf = requestAnimationFrame(strain); }
+  }
   // Every movement that isn't your finger is a spring: it starts at once, and if it's interrupted (another
   // click, a key, a swipe) the next movement carries on from the speed it had, rather than starting again.
   var sv = 0, goal = 0;                            // the cards' speed while a spring moves them (cards per second), and where to
@@ -157,6 +186,7 @@
       if (me.stop) return;
       var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
       for (var n = 3, h = dt / n; n--;) { sv += (K * (target - offset) - C * sv) * h; offset += sv * h; }
+      if (!me.locked && Math.abs(target - offset) < 0.03) { me.locked = true; lockIn(); }   // (visibly in place: the squash)
       if (Math.abs(target - offset) < 0.0015 && Math.abs(sv) < 0.02) { offset = target; sv = 0; kick(); if (offTween === me) offTween = null; return; }
       kick(); requestAnimationFrame(frame);
     })(performance.now());
@@ -390,7 +420,7 @@
     // the card's picture, closing
     var mr = media.getBoundingClientRect();
     var card = fixed(media.cloneNode(true), mr, 9500);
-    card.style.aspectRatio = 'auto'; card.style.visibility = 'visible';
+    card.style.aspectRatio = 'auto'; card.style.visibility = 'visible'; card.style.scale = '';
     var vc = card.querySelector('video'), vo = media.querySelector('video');
     if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {}); }
     hide(media);
