@@ -33,9 +33,8 @@
 }
 
 /* Text colour says what you can do: anything you can click is black; text you can't click (the name and
-   clock, small labels, Instagram until it has a link) is grey; slightly deeper grey on red. */
+   clock, small labels, Instagram until it has a link) is grey; slightly deeper grey on colour. */
 html[data-panel="about"],
-.project,
 [data-bg-section="hero"] { --am-meta: var(--_colours---grey--800); }
 a,
 button,
@@ -373,8 +372,9 @@ html.am-ld .fc-toggle { z-index: 8900; }
   transform-origin: 50% 100%; animation: amPulse 1.4s var(--am-inout) infinite; transition: transform .7s var(--am-ease); }
 .am-sk.am-shown::after { transform: scaleY(0); animation: none; }
 @keyframes amPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-/* the footer keeps its last gap below its content (8px) */
+/* the footer keeps its last gap below its content (8px), and sits clear of the upside-down corner title */
 .footer::after { content: ""; }
+.footer { padding-bottom: 56px !important; }
 /* in-page links stop short of the top bar (js: smooth scrolling) */
 [id] { scroll-margin-top: 48px; }
 /* the list of projects and "next project" (js: project list) */
@@ -388,6 +388,29 @@ html.am-ld .fc-toggle { z-index: 8900; }
 /* projects not public yet: shown by name but not clickable (remove a line when one launches) */
 a[href$="-coming-soon"],
 a[href="/nokia"] { pointer-events: none; cursor: default; }
+
+/* the project card (js: project card): the introduction as a playing card, dealt onto a table of the
+   lighter colour of a pair, the card the stronger one; the name in the corners like the corner titles */
+.project.am-deal { background: var(--am-pc-table, var(--_colours---grey--100)); min-height: 100svh; box-sizing: border-box;
+  padding: clamp(72px, 14vh, 160px) var(--_layout---grid-margin); display: flex; flex-direction: row; justify-content: center; align-items: center; }
+.am-pcard { width: clamp(280px, 31vw, 480px); max-width: 100%; aspect-ratio: 5 / 7; perspective: 1800px; }
+@media (max-width: 767px) { .am-pcard { width: min(84vw, 420px); } }
+.am-pcard-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.am-pcard-face, .am-pcard-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-sizing: border-box; }
+.am-pcard-face { display: flex; flex-direction: column; padding: clamp(14px, 1.4vw, 22px); background: var(--am-pc-card, var(--_colours---red--100));
+  color: var(--_colours---grey--900); }
+.am-pcard-corner { margin: 0; font: 600 clamp(16px, 1.45vw, 22px)/1 "PP Mori", sans-serif; letter-spacing: .01em; text-transform: uppercase; }
+.am-pcard-corner.is-bottom { align-self: flex-end; transform: rotate(180deg); }
+.am-pcard-line { flex: 1; display: flex; align-items: center; margin: 0; font: 400 clamp(22px, 2.3vw, 36px)/1.08 "PP Mori", sans-serif;
+  letter-spacing: -.035em; text-wrap: balance; }
+.am-pcard-tags { display: grid; gap: 6px; margin: 0 0 clamp(14px, 1.6vw, 24px); font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.am-pcard-tags > div { display: grid; grid-template-columns: 9em 1fr; gap: 8px; }
+.am-pcard-tags dt { opacity: .5; }
+.am-pcard-tags dd { margin: 0; }
+/* the back: the card's colour, a thin frame and fine diagonal lines in the table's colour */
+.am-pcard-back { transform: rotateY(180deg); background: var(--am-pc-card, var(--_colours---red--100)); }
+.am-pcard-back::before { content: ""; position: absolute; inset: clamp(10px, 1vw, 16px); border: 1px solid var(--am-pc-table, #f8fbf8);
+  background: repeating-linear-gradient(45deg, transparent 0 7px, var(--am-pc-table, #f8fbf8) 7px 8px); opacity: .7; }
 
 /* the 404: a project page with nothing in it but a way back (corner titles, menus and top bar as usual) */
 .am-404-main { min-height: 100svh; display: flex; align-items: center; }

@@ -864,8 +864,9 @@ try {
    - The colour edges move with your scroll, like dragging them; let go and they carry on with the speed
      you gave them, a spring taking each to the far edge, where it lands with a click (higher through a run).
    - On a phone, a short slow drag that wouldn't reach half way slides back; a flick brings more after it.
-   - The cards lean a little the way the colours are moving (more the faster they go) and hold it while
-     colours are still coming through; the last one landing slams them further, then they spring back once.
+   - The cards lean the way you're swiping, as one block (rows and columns stay lined up): most at the
+     start, easing off as the swipe slows; the last colour landing knocks them on a little, then they click
+     back once.
    - Going back past the colours you started on, the cards stretch like a rubber band and spring back.
    - Each visit starts on a different random pair (coming back to the page too). Only pairs where the dark
      text stays easy to read on both. */
@@ -888,6 +889,7 @@ try {
     ['#ffefae', '#a1a39a'],   // 76  Pale Lemon Yellow / Warm Gray
     ['#f58e84', '#00978d']    // 92  Coral Red / Benzol Green
   ];
+  window.AMPairs = PAIRS;                                     // (the project card picks from them too)
   var STEP = 110;              // scroll (px) between one colour and the next
   var SPAN = 520;              // scroll (px) that drags a colour all the way across
   // Following the scroll; then, once you let go, a spring aimed a little past the edge (OVER), so a colour
@@ -1253,3 +1255,40 @@ try {
   window.AMClick = click;
 })();
 } catch (e) { console.error('click.js', e); }
+
+/* ---- Project pages: the card ----
+   Each project's introduction is a playing card: its name in the top corner and upside down in the bottom
+   one (like the corner titles, and the Works cards), the line about it in the middle, what it is along the
+   bottom. Its colours are a pair from the same book as About and Contact, a different one each visit (the
+   lighter for the table it's dealt on, the stronger for the card). It lies face down until you reach it,
+   then it's dealt: turned over with the site's travel (a pull back first, over on 66/99, on a little past,
+   and a click back into place). */
+try {
+(function () {
+  var d = document, sec = d.querySelector('.am-deal'), inner = sec && sec.querySelector('.am-pcard-inner');
+  if (!inner) return;
+  var P = window.AMPairs || [['#f2e8d0', '#b5decc']], pair = P[Math.floor(Math.random() * P.length)];
+  sec.style.setProperty('--am-pc-table', pair[0]); sec.style.setProperty('--am-pc-card', pair[1]);
+  var A = window.AM;
+  if (!A || A.reduce || !('IntersectionObserver' in window)) return;
+  function turn(deg) { inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : ''; }
+  turn(180);
+  var D = d.documentElement;
+  function opened(cb) {                                         // (not while the loading curtain is still up)
+    if (!D.classList.contains('am-hold')) { cb(); return; }
+    var mo = new MutationObserver(function () { if (!D.classList.contains('am-hold')) { mo.disconnect(); cb(); } });
+    mo.observe(D, { attributes: true, attributeFilter: ['class'] });
+  }
+  var io = new IntersectionObserver(function (es) {
+    if (!es[0].isIntersecting) return;
+    io.disconnect();
+    var t0 = performance.now(), DUR = 900;
+    (function f(now) {
+      var ms = now - t0;
+      turn(180 * (1 - A.travel(ms, DUR, 0.05, 0.04)));
+      if (ms < DUR) requestAnimationFrame(f); else turn(0);
+    })(t0);
+  }, { threshold: 0.45 });
+  opened(function () { io.observe(sec.querySelector('.am-pcard')); });
+})();
+} catch (e) { console.error('projectcard.js', e); }
