@@ -322,16 +322,16 @@ try {
         if (me.stop) return;
         var t = now - t0, w = AM.pull(t / wind);
         if (t < wind) {
-          if (target === 1) { apply(); title.style.translate = '0 ' + (-9 * w).toFixed(2) + 'px'; }
+          if (target === 1) { apply(); title.style.translate = '0 ' + AM.give(t, -9).toFixed(2) + 'px'; }
           else { u = 1 + 0.09 * w; apply(); }
           requestAnimationFrame(f); return;
         }
         if (wind && !me.from) { me.from = true; from = u; }
         var k = Math.min(1, (t - wind) / ms);
         u = from + (target - from) * E(k); apply();
-        if (target === 1 && wind && !title.style.translate) {     // (the lift lets go as the list sets off)
-          var lift = -9 * (1 - AM.click((t - wind) / AM.CLICK));
-          if (lift < -0.05) title.style.translate = '0 ' + lift.toFixed(2) + 'px';
+        if (target === 1 && wind && !title.style.translate) {     // (the lift clicks back as the list sets off)
+          var lift = AM.give(t, -9);
+          if (lift) title.style.translate = '0 ' + lift.toFixed(2) + 'px';
         }
         if (k < 1) requestAnimationFrame(f);
       })(t0);
@@ -1032,12 +1032,7 @@ try {
           if (!stT && Math.abs(C.st) < 0.0004 && Math.abs(C.sv) < 0.005) C.st = C.sv = 0;
         }
         var ant = 0;                                           // the pull the other way as a colour arrives, and its click back
-        if (C.ant) {
-          var am = now - C.ant.t0;
-          if (am < AM.PULL) ant = C.ant.dir * 8 * AM.pull(am / AM.PULL);
-          else if (am < AM.PULL + AM.CLICK) ant = C.ant.dir * 8 * (1 - AM.click((am - AM.PULL) / AM.CLICK));
-          else C.ant = null;
-        }
+        if (C.ant) { ant = AM.give(now - C.ant.t0, C.ant.dir * 8); if (now - C.ant.t0 >= AM.GIVE) C.ant = null; }
         var x = band * (1 - i * 0.12) + C.p + ant;
         C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
         C.box.style.scale = Math.abs(C.st) > 0.0004 ? (1 + C.st).toFixed(4) + ' 1' : '';   // (sideways only)

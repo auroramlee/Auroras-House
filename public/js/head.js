@@ -107,8 +107,14 @@ try {
 
   // The site's give: a pull (quick, easing out to its furthest) and a click back (accelerating into place
   // and stopping dead: heavy and sharp, no bounce). AM.pull(t) / AM.click(t): 0..1 over each part's time.
+  // AM.give(ms, amount): the whole thing, ms after it started: how far out it is (0 when it's over).
+  var PULL = 100, CLICK = 150;
   function pull(t) { t = Math.max(0, Math.min(1, t)); return 1 - (1 - t) * (1 - t); }
   function click(t) { t = Math.max(0, Math.min(1, t)); return t * t * t; }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, PULL: 100, CLICK: 150 };
+  function give(ms, amount) {
+    if (reduce || ms <= 0 || ms >= PULL + CLICK) return 0;
+    return amount * (ms < PULL ? pull(ms / PULL) : 1 - click((ms - PULL) / CLICK));
+  }
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, give: give, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK };
 })();
 } catch (e) { console.error('motion.js', e); }

@@ -6,13 +6,15 @@
    put; the menu rolls to the new page's order in step. The address and the browser's back button follow.
 
    Ways to change page:
-   - pick a page in a corner menu (the panels slide in 0.65s, with the site easing);
-   - swipe (or drag with the mouse, or scroll, or press the up/down arrow keys) up or down anywhere: the pages follow your finger exactly, round and
-     round (Works, About, Contact, Works...); let go and they carry on at your speed and settle on a page.
-     Catch them while they're moving and they stop under your finger. Sideways stays with the page itself;
+   - pick a page in a corner menu, or press the up/down arrow keys: the panels dip (the wind-up), then slide
+     in 0.65s with the site easing;
+   - swipe, drag with the mouse or scroll, up or down, anywhere: the pages follow exactly, round and round
+     (Works, About, Contact, Works...); let go and they carry on at your speed and settle on a page. Catch
+     them while they're moving and they stop under your finger. Sideways stays with the page itself;
    - the browser's back and forward buttons.
+   As a page arrives, its contents carry on the way the pages went, then click back (follow-through).
 
-   Uses: AMNav.roll / set (js/site.js: corner menus), AMColours (js/site.js), AM.ease (js/head.js). */
+   Uses: AMNav.roll / set (js/site.js: corner menus), AMColours (js/site.js), AM (js/head.js). */
 (function () {
   var d = document, H = d.documentElement;
   if (!H.classList.contains('page-panels')) return;
@@ -144,23 +146,18 @@
   }
   // a page picked (menus, keys, the back button): first a little wind-up the other way (anticipation: the
   // panels as a whole dip a few pixels, unless they're already moving), then the site curve
-  var box = d.querySelector('.panels'), WIND = AM.PULL, DIP = 0.03;
+  var box = d.querySelector('.panels'), DIP = 0.03;
   function tweenTo(target) {
     var moving = !!anim;
     stop();
     var me = anim = { stop: false, target: target }, from = X, dir = Math.sign(target - from);
-    var wind = moving || matchMedia('(prefers-reduced-motion: reduce)').matches || !box ? 0 : WIND;
-    var t0 = performance.now(), lastX = X, lastT = t0, h = innerHeight;
+    var wind = moving || AM.reduce || !box ? 0 : AM.PULL;
+    var t0 = performance.now(), lastX = X, lastT = t0, dip = dir * DIP * innerHeight;
     (function f(now) {
       if (me.stop) { if (box) box.style.translate = ''; return; }
-      var ms = now - t0, off = 0;
-      if (ms < wind) off = dir * DIP * h * AM.pull(ms / wind);                                  // pages going up: a dip down
-      else {
-        var k = Math.min(1, (ms - wind) / D);
-        X = from + (target - from) * ease(k);
-        if (wind) off = dir * DIP * h * (1 - AM.click((ms - wind) / AM.CLICK));              // (and it clicks back as they set off)
-      }
-      if (box) box.style.translate = Math.abs(off) > 0.05 ? '0 ' + off.toFixed(2) + 'px' : '';
+      var ms = now - t0, off = wind ? AM.give(ms, dip) : 0;   // pages going up: a dip down, clicking back as they set off
+      if (ms >= wind) X = from + (target - from) * ease(Math.min(1, (ms - wind) / D));
+      if (box) box.style.translate = off ? '0 ' + off.toFixed(2) + 'px' : '';
       var v = (X - lastX) / Math.max(0.001, (now - lastT) / 1000); lastX = X; lastT = now;
       render(X);
       if (ms >= wind) nearLand(me, target, v);
@@ -178,7 +175,7 @@
   var FT = { px: 14, perSpeed: 4, max: 26, stagger: 22 };
   var fol = [], folRaf = 0;
   function follow(page, dir, speed) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (AM.reduce) return;
     var amp = -dir * Math.min(FT.max, FT.px + Math.abs(speed) * FT.perSpeed);   // thumb up, pages up: things carry on up
     var now = performance.now();
     [].forEach.call(panels[page].querySelectorAll(FOLLOW[page] || ''), function (el, i) {
@@ -187,13 +184,9 @@
     });
     if (!folRaf) folRaf = requestAnimationFrame(function step(t) {
       fol = fol.filter(function (f) {
-        var ms = t - f.t0, y;
-        if (ms < 0) return true;
-        if (ms < AM.PULL) y = f.amp * AM.pull(ms / AM.PULL);                  // the pull
-        else y = f.amp * (1 - AM.click((ms - AM.PULL) / AM.CLICK));            // the click back
-        var done = ms >= AM.PULL + AM.CLICK;
-        f.el.style[f.prop] = done ? '' : f.prop === 'translate' ? '0 ' + y.toFixed(2) + 'px' : 'translateY(' + y.toFixed(2) + 'px)';
-        return !done;
+        var ms = t - f.t0, y = AM.give(ms, f.amp);
+        f.el.style[f.prop] = !y ? '' : f.prop === 'translate' ? '0 ' + y.toFixed(2) + 'px' : 'translateY(' + y.toFixed(2) + 'px)';
+        return ms < AM.GIVE;
       });
       folRaf = fol.length ? requestAnimationFrame(step) : 0;
     });

@@ -3,13 +3,14 @@
      slide off the screen.
    - Scrolling or swiping sideways, dragging, clicking a side picture or the left/right arrow keys move it
      (up and down changes page: js/panels.js). Your finger moves it exactly; everything else is a spring
-     that keeps its speed if interrupted, settling on a picture. A click sounds as each one locks in.
+     that keeps its speed if interrupted, settling on a picture (a click or key winds up first: the row
+     pulls back, then goes). A click sounds as each one locks in.
    - Each picture carries its name above it and, upside down, below it.
    - The toggle switches between Case studies and Archive: the cards flip over, from the middle outwards.
    - Opening a case study: the names close the picture to the middle, slide across to the corner titles,
      then part to the corners as the project's main image opens to the full screen (flyProject). Coming
      back plays it in reverse, with the project page itself as the window that closes.
-   - The pictures stretch the way they move, and snap back as they land (strain). */
+   - The pictures stretch sideways the way they move, and click back as they land (strain). */
 (function () {
   var root = document.querySelector('[data-fc]');
   if (!root) return;
@@ -203,7 +204,7 @@
   function turnTo(t) { springTo(t, offTween && !offTween.stop ? sv : 0, 150); }
   // A click on a side picture or an arrow key: if the pictures are still, first a little wind-up the other
   // way (anticipation: the row nudges back a few pixels), then off they go
-  var WIND = AM.PULL, DIP = 22, windT = 0;
+  var DIP = 22, windT = 0;
   function turnBy(k) {
     var moving = offTween && !offTween.stop, t = (moving ? goal : Math.round(offset)) + k;
     if (windT) { windT.extra = (windT.extra || 0) + k; return; }   // (another click during the wind-up: further)
@@ -211,11 +212,10 @@
     var dir = k > 0 ? 1 : -1, t0 = performance.now(), me = windT = {};   // (pictures going left: a nudge right)
     (function f(now) {
       if (windT !== me) return;
-      var ms = now - t0, off;
-      if (ms < WIND) off = dir * DIP * AM.pull(ms / WIND);   // the pull...
-      else { if (!me.go) { me.go = true; turnTo(t + (me.extra || 0)); } off = dir * DIP * (1 - AM.click((ms - WIND) / AM.CLICK)); }   // ...and the click back as they go
-      stage.style.translate = Math.abs(off) > 0.05 ? off.toFixed(2) + 'px 0' : '';
-      if (ms < WIND + AM.CLICK) requestAnimationFrame(f); else { stage.style.translate = ''; windT = 0; }
+      var ms = now - t0, off = AM.give(ms, dir * DIP);         // the pull, then the click back as they go
+      if (ms >= AM.PULL && !me.go) { me.go = true; turnTo(t + (me.extra || 0)); }
+      stage.style.translate = off ? off.toFixed(2) + 'px 0' : '';
+      if (ms < AM.GIVE) requestAnimationFrame(f); else windT = 0;
     })(t0);
   }
   // Letting go of a swipe: the cards carry on at the speed of your finger and slow down to the card they
