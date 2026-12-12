@@ -149,16 +149,16 @@
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
 
-  // The fan: moving, each picture tilts as if pushing against the air, its leading edge pushed back and its
-  // trailing edge towards you (around its upright middle only), more the faster it goes; it eases and
-  // clicks flat with the stretch.
+  // The fan: moving, each picture tilts as it cuts through the air, its leading edge towards you and its
+  // trailing edge back (around its upright middle only), more the faster it goes; it eases and clicks flat
+  // with the stretch.
   // Stretch, sideways only: moving, a picture's leading edge reaches out the way it's going (the trailing
   // edge stays put), more the faster it goes, up to 6%; let go, it eases off as it slows; as it's caught
   // as it turns back from just past its place (springTo), the rest clicks back
   // to its shape: accelerating into place and stopping dead (AM.click), no bounce. (Only the pictures: the
   // names stay as they are.)
   // st: how far the edge reaches, as a share of the width; + right, - left
-  var ST = { max: 0.06, per: 0.011, k: 420, back: 180, fan: 200, depth: 900 };   // (fan: degrees of tilt per unit of stretch: 12deg at most)
+  var ST = { max: 0.06, per: 0.011, k: 420, back: 180, fan: -200, depth: 900 };   // (fan: degrees of tilt per unit of stretch: 12deg at most; - leading edge towards you)
   var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, shown = '', landed = false, snap = null, hold = 0;
   function strain(now) {
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016; lastT = now;
