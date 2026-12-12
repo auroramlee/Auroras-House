@@ -64,11 +64,11 @@
   function measure() {
     W = slides[0].offsetWidth || parseFloat(getComputedStyle(slides[0]).width) || 400;
     placePill();
-    // the toggle's words sit on the same baseline as the name in the top bar
+    // the toggle's words sit on the same baseline as the name in the top bar. (Its top, measured from the
+    // toggle's own box, so it comes out the same even while the panel it's in is sliding.)
     var nm = document.querySelector('.nav-name'), tb = tabs[0];
     if (nm && tb && toggleEl && nm.offsetHeight) {
-      var cur = parseFloat(toggleEl.style.top) || toggleEl.getBoundingClientRect().top;
-      var y = baseline(nm) - (baseline(tb) - cur);
+      var y = baseline(nm) - (baseline(tb) - toggleEl.getBoundingClientRect().top);
       toggleEl.style.top = Math.round(y * 2) / 2 + 'px';
     }
   }
