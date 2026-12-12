@@ -152,20 +152,27 @@
   function tweenTo(target) {
     var moving = !!anim;
     stop();
-    var me = anim = { stop: false, target: target }, from = X, dir = Math.sign(target - from);
+    var me = anim = { stop: false, target: target, page: current }, from = X, dir = Math.sign(target - from);
     var wind = moving || AM.reduce || !box ? 0 : AM.PULL;
     var t0 = performance.now(), lastX = X, lastT = t0, dip = dir * DIP * innerHeight;
     (function f(now) {
-      if (me.stop) { if (box) box.style.translate = ''; if (wind && performance.now() - t0 < AM.GIVE) rows(0); return; }
-      var ms = now - t0, off = wind ? AM.give(ms, dip) : 0;   // pages going up: a dip down, clicking back as they set off
+      if (me.stop) { if (wind && !me.wound) { windUp(me.page, 0); rows(0); } return; }
+      var ms = now - t0, off = wind ? AM.give(ms, dip) : 0;   // pages going up: what's on this one dips down, clicking back as they set off
       if (ms >= wind) X = from + (target - from) * ease(Math.min(1, (ms - wind) / D));
-      if (box) box.style.translate = off ? '0 ' + off.toFixed(2) + 'px' : '';
+      if (wind && !me.wound) windUp(me.page, off);
       if (wind && !me.wound) { rows(AM.give(ms, dir * MENU * lineH())); me.wound = ms >= AM.GIVE; }   // the corner menus wind up with them
       var v = (X - lastX) / Math.max(0.001, (now - lastT) / 1000); lastX = X; lastT = now;
       render(X);
       if (ms >= wind) nearLand(me, target, v);
       if (ms < wind + D) requestAnimationFrame(f); else { anim = null; land(); }
     })(t0);
+  }
+  // the wind-up moves what's on the page, not the page itself (that would show a strip of white at its edge)
+  function windUp(page, y) {
+    [].forEach.call(panels[page].querySelectorAll(FOLLOW[page] || ''), function (el) {
+      if (el.matches('.fc-toggle')) el.style.translate = y ? '0 ' + y.toFixed(2) + 'px' : '';
+      else el.style.transform = y ? 'translateY(' + y.toFixed(2) + 'px)' : '';
+    });
   }
   // ---- follow-through ----
   // As a page arrives, what's on it is carried on the way the pages were going (a pull, more the faster
