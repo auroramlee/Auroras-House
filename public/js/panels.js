@@ -148,7 +148,7 @@
   }
   // a page picked (menus, keys, the back button): first a little wind-up the other way (anticipation: the
   // panels as a whole dip a few pixels, unless they're already moving), then the site curve
-  var box = d.querySelector('.panels'), DIP = 0.03;
+  var box = d.querySelector('.panels'), DIP = 0.015;
   function tweenTo(target) {
     var moving = !!anim;
     stop();
@@ -175,11 +175,11 @@
     about: '.faq-card, .screen-about .screen-copy',
     contact: '.tz-wrap, .screen-contact .contact-text'
   };
-  var FT = { px: 14, perSpeed: 4, max: 26, stagger: 22 };
+  var FT = { px: 7, perSpeed: 2, max: 13, stagger: 22 };   // (gentler than opening a project: this is just moving about)
   // The corner menus do the same, as their reel reaches its place: on a little past (MENU lines, more the
   // faster, up to MENU_MAX), then the click back; and a page picked from them winds them up first (tweenTo).
   // They move as one block, the reel's window with them, so nothing jumps as the reel hands back.
-  var MENU = 0.3, MENU_MAX = 0.5;
+  var MENU = 0.15, MENU_MAX = 0.25;
   function lineH() { var t = d.querySelector('.title-row > .title-style'); return t ? t.offsetHeight : 24; }
   function rows(y) {
     [].forEach.call(d.querySelectorAll('.title-row > .title-style, .title-row > .am-menu, .title-row > .am-turn-window'), function (el) {
@@ -190,7 +190,7 @@
   function menus(dir, speed) {
     if (AM.reduce) return;
     fol = fol.filter(function (x) { return !x.rows; });
-    fol.push({ rows: true, amp: -dir * Math.min(MENU_MAX, MENU + Math.abs(speed) * 0.05) * lineH(), t0: performance.now() });
+    fol.push({ rows: true, amp: -dir * Math.min(MENU_MAX, MENU + Math.abs(speed) * 0.025) * lineH(), t0: performance.now() });
     tick();
   }
   function follow(page, dir, speed) {
