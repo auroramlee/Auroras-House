@@ -149,12 +149,12 @@
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
 
   // Stretch, sideways only: moving, a picture's leading edge reaches out the way it's going (the trailing
-  // edge stays put), more the faster it goes, up to 8%; let go, it holds that while it slows; as it's caught
-  // by the detent (springTo), it clicks back
+  // edge stays put), more the faster it goes, up to 6%; let go, it eases off as it slows; as it's caught
+  // by the detent (springTo), the rest clicks back
   // to its shape: accelerating into place and stopping dead (AM.click), no bounce. (Only the pictures: the
   // names stay as they are.)
   // st: how far the edge reaches, as a share of the width; + right, - left
-  var ST = { max: 0.08, per: 0.014, k: 520 };
+  var ST = { max: 0.06, per: 0.011, k: 420, back: 180 };
   var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, shown = '', landed = false, snap = null, hold = 0;
   function strain(now) {
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016; lastT = now;
@@ -165,12 +165,13 @@
       if (snap) { snap = null; hold = 0; }
       var raw = Math.max(-ST.max, Math.min(ST.max, -speed * ST.per));   // (pos going up: the pictures go left)
       // held at its furthest while still going the same way (as it slows it doesn't shrink back: it clicks back on landing)
-      hold = !down && Math.sign(raw) === Math.sign(hold) && Math.abs(raw) < Math.abs(hold) ? hold : raw;   // (dragging: just your speed)
+      // (let go and slowing, it eases off gradually rather than dropping with the speed; dragging: just your speed)
+      if (!down && Math.sign(raw) === Math.sign(hold) && Math.abs(raw) < Math.abs(hold)) hold += (raw - hold) * Math.min(1, dt * 5); else hold = raw;
       var target = hold;
       for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) { stv += (ST.k * (target - st) - 2 * Math.sqrt(ST.k) * stv) * h; st += stv * h; }
     } else if (st) {                                           // landed: click back
       if (!snap) snap = { from: st, t0: now };
-      var k = (now - snap.t0) / AM.CLICK;
+      var k = (now - snap.t0) / ST.back;
       st = k >= 1 ? 0 : snap.from * (1 - AM.click(k)); stv = 0;
       if (!st) { snap = null; speed = 0; hold = 0; }
     }
@@ -188,7 +189,7 @@
   // click, a key, a swipe) the next movement carries on from the speed it had, rather than starting again.
   // the cards' speed while a spring moves them (cards per second), where to, and how close (in pictures) it
   // gets before the detent catches it and clicks it in
-  var sv = 0, goal = 0, DETENT = 0.24;
+  var sv = 0, goal = 0, DETENT = 0.2, CATCH = 180, ARRIVE = 1.5;
   function springTo(target, v, K) {
     if (offTween) offTween.stop = true;
     smooth = false; landed = false;
@@ -200,15 +201,15 @@
       var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
       // The detent: close to its place, the picture is caught and pulled in, gathering speed and stopping
       // dead (a click into place, not a creep), while its stretch clicks back on the same beat; the lock-in
-      // sounds, and on phones you feel a tap, as it stops. (From where it is and at the speed it's going:
-      // h(k) = a k + (1 - a) k^3 leaves at its speed and arrives faster, stopping dead.)
+      // sounds, and on phones you feel a tap, as it stops.
       if (!me.detent && Math.abs(target - offset) < DETENT) {
-        var span = target - offset, a = Math.max(0, Math.min(1, sv * AM.CLICK / 1000 / span));
+        var span = target - offset, a = Math.max(0, Math.min(1.5, sv * CATCH / 1000 / span));
         me.detent = { from: offset, span: span, a: a, t0: now }; landed = true;
       }
       if (me.detent) {
-        var k = Math.min(1, (now - me.detent.t0) / AM.CLICK), D2 = me.detent;
-        offset = D2.from + D2.span * (D2.a * k + (1 - D2.a) * k * k * k); sv = 0;
+        var k = Math.min(1, (now - me.detent.t0) / CATCH), D2 = me.detent, k2 = k * k, k3 = k2 * k;
+        // (a curve that leaves at its own speed and arrives at ARRIVE times the average, stopping dead)
+        offset = D2.from + D2.span * ((k3 - 2 * k2 + k) * D2.a + (-2 * k3 + 3 * k2) + (k3 - k2) * ARRIVE); sv = 0;
         if (k >= 1) { offset = target; kick(); if (offTween === me) offTween = null; if (window.AMTap) AMTap(); return; }
       } else for (var n = 3, h = dt / n; n--;) { sv += (K * (target - offset) - C * sv) * h; offset += sv * h; }
       kick(); requestAnimationFrame(frame);
@@ -233,7 +234,7 @@
   }
   // Letting go of a swipe: the cards carry on at the speed of your finger and slow down to the card they
   // would naturally stop on (a quick flick goes further and faster; a slow drag just settles).
-  function fling(v) { springTo(Math.round(offset + v * 0.3), v, 140); }   // v: cards per second
+  function fling(v) { springTo(Math.round(offset + v * 0.3), v, 115); }   // v: cards per second
 
   /* ---- Case studies / Archive ---- */
   // keyframes for a quarter turn; wind: first tip back a little the other way (anticipation)
