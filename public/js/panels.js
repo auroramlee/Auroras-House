@@ -94,6 +94,8 @@
     } catch (_) {}
   }
 
+  window.AMTap = haptic;                                      // (the Works pictures' click into place uses it too)
+
   // ---- where the pages are ----
   // The pages are one loop. X is where you are, in pages from where the movement began (1 = the next page
   // fully showing, 1.5 = half way to the one after). Everything below moves X: your finger exactly, a
