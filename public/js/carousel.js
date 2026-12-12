@@ -150,7 +150,7 @@
 
   // Stretch, sideways only: moving, a picture's leading edge reaches out the way it's going (the trailing
   // edge stays put), more the faster it goes, up to 6%; let go, it eases off as it slows; as it's caught
-  // by the detent (springTo), the rest clicks back
+  // as it turns back from just past its place (springTo), the rest clicks back
   // to its shape: accelerating into place and stopping dead (AM.click), no bounce. (Only the pictures: the
   // names stay as they are.)
   // st: how far the edge reaches, as a share of the width; + right, - left
@@ -187,31 +187,35 @@
   }
   // Every movement that isn't your finger is a spring: it starts at once, and if it's interrupted (another
   // click, a key, a swipe) the next movement carries on from the speed it had, rather than starting again.
-  // the cards' speed while a spring moves them (cards per second), where to, and how close (in pictures) it
-  // gets before the detent catches it and clicks it in
-  var sv = 0, goal = 0, DETENT = 0.2, CATCH = 180, ARRIVE = 1.5;
+  // the cards' speed while a spring moves them (cards per second), and where to; OVER: how far past its
+  // place a picture carries (in pictures: base, more per card a second of speed, at most max), the speed
+  // under which it turns back (cards a second), and how long the click back takes (ms)
+  var sv = 0, goal = 0, OVER = { base: 0.06, perSpeed: 0.02, max: 0.16, turn: 0.7, back: 180 };
   function springTo(target, v, K) {
     if (offTween) offTween.stop = true;
     smooth = false; landed = false;
     if (reduce) { offset = target; kick(); return; }
-    var C = 2 * Math.sqrt(K) * 1.05, last = 0, me = offTween = { stop: false };
+    // It carries on a little past its place the way it was going (more the faster it went), then at its
+    // furthest turns and clicks back into place, gathering speed and stopping dead (one rebound, no second);
+    // its stretch clicks back with it, and on phones you feel a tap as it stops.
+    var dir = Math.sign(target - offset) || Math.sign(v);
+    var over = Math.abs(target - offset) < 0.02 && Math.abs(v) < 0.3 ? 0 : dir * Math.min(OVER.max, OVER.base + OVER.perSpeed * Math.abs(v));
+    var aim = target + over, C = 2 * Math.sqrt(K), last = 0, me = offTween = { stop: false };
     sv = v; goal = target;
     (function frame(now) {
       if (me.stop) return;
       var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
-      // The detent: close to its place, the picture is caught and pulled in, gathering speed and stopping
-      // dead (a click into place, not a creep), while its stretch clicks back on the same beat; the lock-in
-      // sounds, and on phones you feel a tap, as it stops.
-      if (!me.detent && Math.abs(target - offset) < DETENT) {
-        var span = target - offset, a = Math.max(0, Math.min(1.5, sv * CATCH / 1000 / span));
-        me.detent = { from: offset, span: span, a: a, t0: now }; landed = true;
+      if (!me.back) {
+        for (var n = 3, h = dt / n; n--;) { sv += (K * (aim - offset) - C * sv) * h; offset += sv * h; }
+        var past = over && (offset - target) * dir > 0;
+        if (past && (sv * dir < OVER.turn || (aim - offset) * dir < 0.008)) { me.back = { from: offset, t0: now }; landed = true; }   // at its furthest: back
+        else if (!over && Math.abs(target - offset) < 0.0015 && Math.abs(sv) < 0.02) { offset = target; sv = 0; kick(); if (offTween === me) offTween = null; return; }
       }
-      if (me.detent) {
-        var k = Math.min(1, (now - me.detent.t0) / CATCH), D2 = me.detent, k2 = k * k, k3 = k2 * k;
-        // (a curve that leaves at its own speed and arrives at ARRIVE times the average, stopping dead)
-        offset = D2.from + D2.span * ((k3 - 2 * k2 + k) * D2.a + (-2 * k3 + 3 * k2) + (k3 - k2) * ARRIVE); sv = 0;
+      if (me.back) {
+        var k = Math.min(1, (now - me.back.t0) / OVER.back);
+        offset = me.back.from + (target - me.back.from) * AM.click(k); sv = 0;
         if (k >= 1) { offset = target; kick(); if (offTween === me) offTween = null; if (window.AMTap) AMTap(); return; }
-      } else for (var n = 3, h = dt / n; n--;) { sv += (K * (target - offset) - C * sv) * h; offset += sv * h; }
+      }
       kick(); requestAnimationFrame(frame);
     })(performance.now());
   }
