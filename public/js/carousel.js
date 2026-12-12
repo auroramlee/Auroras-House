@@ -196,16 +196,34 @@
     })(performance.now());
   }
   function turnTo(t) { springTo(t, offTween && !offTween.stop ? sv : 0, 150); }
-  function turnBy(k) { turnTo((offTween && !offTween.stop ? goal : Math.round(offset)) + k); }
+  // A click on a side picture or an arrow key: if the pictures are still, first a little wind-up the other
+  // way (anticipation: the row nudges back a few pixels), then off they go
+  var WIND = 100, DIP = 14, windT = 0;
+  function turnBy(k) {
+    var moving = offTween && !offTween.stop, t = (moving ? goal : Math.round(offset)) + k;
+    if (windT) { windT.extra = (windT.extra || 0) + k; return; }   // (another click during the wind-up: further)
+    if (moving || reduce || !k) { turnTo(t); return; }
+    var dir = k > 0 ? 1 : -1, t0 = performance.now(), me = windT = {};   // (pictures going left: a nudge right)
+    (function f(now) {
+      if (windT !== me) return;
+      var ms = now - t0, off;
+      if (ms < WIND) off = dir * DIP * Math.sin(ms / WIND * Math.PI / 2);
+      else { if (!me.go) { me.go = true; turnTo(t + (me.extra || 0)); } off = dir * DIP * Math.pow(Math.max(0, 1 - (ms - WIND) / 160), 2); }
+      stage.style.translate = Math.abs(off) > 0.05 ? off.toFixed(2) + 'px 0' : '';
+      if (ms < WIND + 160) requestAnimationFrame(f); else windT = 0;
+    })(t0);
+  }
   // Letting go of a swipe: the cards carry on at the speed of your finger and slow down to the card they
   // would naturally stop on (a quick flick goes further and faster; a slow drag just settles).
   function fling(v) { springTo(Math.round(offset + v * 0.3), v, 90); }   // v: cards per second
 
   /* ---- Case studies / Archive ---- */
-  // keyframes for a quarter turn
-  function quarter(tf, from, to) {
-    return [{ transform: tf + ' perspective(2400px) rotateY(' + from + 'deg)' },
-            { transform: tf + ' perspective(2400px) rotateY(' + to + 'deg)' }];
+  // keyframes for a quarter turn; wind: first tip back a little the other way (anticipation)
+  function quarter(tf, from, to, wind) {
+    var k = [{ transform: tf + ' perspective(2400px) rotateY(' + from + 'deg)' }];
+    if (wind) k.push({ offset: 0.22, transform: tf + ' perspective(2400px) rotateY(' + (from - (to - from) * 0.08) + 'deg)' });
+    k.push({ transform: tf + ' perspective(2400px) rotateY(' + to + 'deg)' });
+    return k;
   }
   // The cards' posters sit behind their videos; once a video is playing, take the poster away so it
   // can't show as a dark hairline round the edge (e.g. Jellyfied's poster is navy, its video white)
@@ -280,7 +298,7 @@
     out.forEach(function (p) {
       var s = p[0], d = reduce ? 0 : p[1] * STEP;
       // once it's edge-on its job is done
-      s.animate(quarter(s.style.transform, 0, 90), { duration: F, delay: d, easing: IN, fill: 'forwards' })
+      s.animate(quarter(s.style.transform, 0, 90, true), { duration: F, delay: d, easing: IN, fill: 'forwards' })
         .onfinish = function () { s.classList.add('fc-wait'); };
     });
     inn.forEach(function (p) {
@@ -467,7 +485,8 @@
     // everything at time t (0..1 of the whole thing)
     function draw(t) {
       var ms = t * ALL;
-      var e1 = E(Math.min(1, ms / P1)), e2 = E(Math.max(0, Math.min(1, (ms - P1) / P2))), e3 = E(Math.max(0, (ms - P1 - P2) / P3));
+      // (closing starts with the names pulling apart a touch first: anticipation; played back, a follow-through)
+      var t1 = Math.min(1, ms / P1), e1 = E(t1) - (reduce ? 0 : 0.1 * Math.sin(Math.PI * Math.min(1, t1 / 0.3))), e2 = E(Math.max(0, Math.min(1, (ms - P1) / P2))), e3 = E(Math.max(0, (ms - P1 - P2) / P3));
       // 1. the mask closes to the middle
       var mt = lerp(mr.top, cy, e1), mb = lerp(mr.bottom, cy, e1);
       card.style.clipPath = 'inset(' + (mt - mr.top) + 'px 0 ' + (mr.bottom - mb) + 'px 0)';

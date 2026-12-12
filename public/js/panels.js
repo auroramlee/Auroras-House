@@ -136,21 +136,77 @@
       if (me.stop) return;
       var dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
       for (var n = 4, h = dt / n; n--;) { v += (K * (target - X) - C * v) * h; X += v * h; }
+      nearLand(me, target, v);
       if ((target - X) * (target - X + v * 0.001) < 0) { X = target; v = 0; }
       if (Math.abs(target - X) < 0.0008 && Math.abs(v) < 0.05) { X = target; render(X); anim = null; land(); return; }
       render(X); requestAnimationFrame(f);
     })(performance.now());
   }
+  // a page picked (menus, keys, the back button): first a little wind-up the other way (anticipation: the
+  // panels as a whole dip a few pixels, unless they're already moving), then the site curve
+  var box = d.querySelector('.panels'), WIND = 110, DIP = 0.018;
   function tweenTo(target) {
+    var moving = !!anim;
     stop();
-    var me = anim = { stop: false, target: target }, from = X, t0 = performance.now();
+    var me = anim = { stop: false, target: target }, from = X, dir = Math.sign(target - from);
+    var wind = moving || matchMedia('(prefers-reduced-motion: reduce)').matches || !box ? 0 : WIND;
+    var t0 = performance.now(), lastX = X, lastT = t0, h = innerHeight;
     (function f(now) {
-      if (me.stop) return;
-      var k = Math.min(1, (now - t0) / D);
-      X = from + (target - from) * ease(k); render(X);
-      if (k < 1) requestAnimationFrame(f); else { anim = null; land(); }
+      if (me.stop) { if (box) box.style.translate = ''; return; }
+      var ms = now - t0, off = 0;
+      if (ms < wind) off = dir * DIP * h * Math.sin(ms / wind * Math.PI / 2);                  // pages going up: a dip down
+      else {
+        var k = Math.min(1, (ms - wind) / D);
+        X = from + (target - from) * ease(k);
+        if (wind) off = dir * DIP * h * Math.pow(Math.max(0, 1 - (ms - wind) / 160), 2);    // (let go of the dip as they set off)
+      }
+      if (box) box.style.translate = Math.abs(off) > 0.05 ? '0 ' + off.toFixed(2) + 'px' : '';
+      var v = (X - lastX) / Math.max(0.001, (now - lastT) / 1000); lastX = X; lastT = now;
+      render(X);
+      if (ms >= wind) nearLand(me, target, v);
+      if (ms < wind + D) requestAnimationFrame(f); else { anim = null; land(); }
     })(t0);
   }
+  // ---- follow-through ----
+  // As a page arrives, what's on it carries on a few pixels the way the pages were going, then springs
+  // back (one small bounce), each thing a moment after the one before, so the movement ripples through.
+  var FOLLOW = {
+    works: '.fc-toggle, .fc-stage',
+    about: '.faq-card, .screen-about .screen-copy',
+    contact: '.tz-wrap, .screen-contact .contact-text'
+  };
+  var FT = { k: 170, z: 0.45, stagger: 0.035, v: 120, perSpeed: 45, max: 280 };
+  var fol = [], folRaf = 0;
+  function follow(page, dir, speed) {
+    if (H.classList.contains('am-reduce') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var v0 = -dir * Math.min(FT.max, FT.v + Math.abs(speed) * FT.perSpeed);   // px/s: thumb up, pages up: things carry on up
+    [].forEach.call(panels[page].querySelectorAll(FOLLOW[page] || ''), function (el, i) {
+      var f = null;
+      fol.forEach(function (x) { if (x.el === el) f = x; });
+      if (!f) { f = { el: el, y: 0, v: 0, prop: el.matches('.fc-toggle') ? 'translate' : 'transform' }; fol.push(f); }
+      f.v += v0; f.delay = i * FT.stagger;
+    });
+    if (!folRaf) { var last = 0; folRaf = requestAnimationFrame(function step(now) {
+      var dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
+      fol = fol.filter(function (f) {
+        if (f.delay > 0) { f.delay -= dt; return true; }
+        for (var n = 4, h = dt / n; n--;) { f.v += (-FT.k * f.y - 2 * FT.z * Math.sqrt(FT.k) * f.v) * h; f.y += f.v * h; }
+        var done = Math.abs(f.y) < 0.1 && Math.abs(f.v) < 2;
+        var val = done ? '' : f.prop === 'translate' ? '0 ' + f.y.toFixed(2) + 'px' : 'translateY(' + f.y.toFixed(2) + 'px)';
+        f.el.style[f.prop] = val;
+        return !done;
+      });
+      folRaf = fol.length ? requestAnimationFrame(step) : 0;
+    }); }
+  }
+  // called each frame of a movement: just before the pages land, hand the movement on
+  function nearLand(me, target, v) {
+    if (me.followed || Math.abs(target - X) > 0.06) return;
+    me.followed = true;
+    var dir = Math.sign(target - X) || Math.sign(v);
+    if (dir) follow(at(Math.round(target)), dir, v);
+  }
+
   // to a page by its path (the menus, the back button): the short way round, from where the pages are
   // heading if they're already moving
   function go(path, push) {

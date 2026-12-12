@@ -37,3 +37,12 @@ a spring that keeps your speed and can be caught again. Picking from a menu uses
   part as the project's main image opens; going back, the project page closes the same way.
 - Project pages: the corner menu drops in; picking a page spins the list to it.
 - Letters flip (`AMFlip` in `site.js`); everything you can tap sinks a little as you press it.
+
+Three rules run through all of it:
+- Follow-through: motion carries on into what arrives (a page's contents carry on a few pixels the way the
+  pages were going, then spring back, one after another).
+- Anticipation: a motion you trigger (not one you drag) starts with a small wind-up the other way: the
+  panels dip, the Works row nudges back, the About cards lean against an arriving colour, a project's
+  names pull apart, the drop menu's name lifts, cards tip back before turning over.
+- Continuity: nothing pops in. The clock's places come out from its centre, the cursor's label grows out
+  of the cursor, pictures are wiped in by their placeholder pulling away, shapes morph into shapes.

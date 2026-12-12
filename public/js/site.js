@@ -177,11 +177,14 @@ function al(){var b=d.querySelector('.top-bar'),n=b&&b.querySelector('.nav-info'
 var k;function sc(){clearTimeout(k);k=setTimeout(al,60)}addEventListener('resize',sc);addEventListener('load',function(){al();setTimeout(al,1200);setTimeout(al,3000)});if(d.fonts&&d.fonts.ready)d.fonts.ready.then(al);d.readyState=='loading'?d.addEventListener('DOMContentLoaded',al):al()})();
 } catch (e) { console.error('navalign-1.2.0.js', e); }
 
-/* ---- Grey placeholder while images load ---- */
+/* ---- Grey placeholder while images load ----
+   A pulsing grey cover sits over each picture until it has loaded, then pulls away top to bottom, wiping the
+   picture in. (A cover, not a clip on the picture itself: a clipped picture counts as hidden, and the
+   browser wouldn't load it.) */
 try {
 (function(){var d=document;
 function vis(e){return e&&getComputedStyle(e).display!='none'}
-function hold(box,m){if(!box||!vis(m)||box.classList.contains('am-sk'))return;if(getComputedStyle(box).position=='static')box.style.position='relative';box.classList.add('am-sk');m.classList.add('am-in','am-wait');var done=0;function show(){if(done)return;done=1;requestAnimationFrame(function(){m.classList.remove('am-wait');setTimeout(function(){box.classList.remove('am-sk')},650)})}
+function hold(box,m){if(!box||!vis(m)||box.classList.contains('am-sk'))return;if(getComputedStyle(box).position=='static')box.style.position='relative';box.classList.add('am-sk');var done=0;function show(){if(done)return;done=1;requestAnimationFrame(function(){box.classList.add('am-shown');setTimeout(function(){box.classList.remove('am-sk','am-shown')},800)})}
 if(m.tagName=='VIDEO'){if(m.readyState>=2)show();else{m.addEventListener('loadeddata',show);m.addEventListener('error',show)}return}
 function ok(){(m.decode?m.decode():Promise.resolve()).then(show,show)}if(m.complete&&m.naturalWidth)show();else{m.addEventListener('load',ok);m.addEventListener('error',show)}}
 function go(){[].forEach.call(d.querySelectorAll('.gallery-cell img,.mini-card-image img,.image-41 img,.random-card img'),function(i){var c=i.closest('.gallery-cell'),b=c||i.parentElement,v=c&&c.querySelector('video');hold(b,v&&vis(v)?v:i)})}
@@ -307,14 +310,29 @@ try {
       menu.style.translate = '0 ' + m.toFixed(2) + 'px';
       title.style.translate = push > 0.01 ? '0 ' + push.toFixed(2) + 'px' : '';
     }
+    // opening or shutting, from still: first a little wind-up the other way (anticipation): opening, the
+    // name lifts a touch before the list drops onto it; shutting, the list sinks a touch before going up
     function to(target) {
       row.classList.toggle('is-open', target === 1);
+      var moving = tw && !tw.stop;
       if (tw) tw.stop = true;
       var from = u, ms = reduce ? 1 : 700 * Math.abs(target - from) + 1, t0 = performance.now(), me = tw = { stop: false };
+      var wind = moving || reduce || Math.abs(target - from) < 0.5 ? 0 : 100;
       (function f(now) {
         if (me.stop) return;
-        var k = Math.min(1, (now - t0) / ms);
+        var t = now - t0, w = Math.sin(Math.min(1, t / wind) * Math.PI / 2);
+        if (t < wind) {
+          if (target === 1) { apply(); title.style.translate = '0 ' + (-4 * w).toFixed(2) + 'px'; }
+          else { u = 1 + 0.05 * w; apply(); }
+          requestAnimationFrame(f); return;
+        }
+        if (wind && !me.from) { me.from = true; from = u; }
+        var k = Math.min(1, (t - wind) / ms);
         u = from + (target - from) * E(k); apply();
+        if (target === 1 && wind && !title.style.translate) {     // (the lift lets go as the list sets off)
+          var lift = -4 * Math.pow(Math.max(0, 1 - (t - wind) / 200), 2);
+          if (lift < -0.05) title.style.translate = '0 ' + lift.toFixed(2) + 'px';
+        }
         if (k < 1) requestAnimationFrame(f);
       })(t0);
     }
@@ -706,6 +724,7 @@ try {
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function place(sq) {
+    if (sq._emerging && !sq.classList.contains('is-ready')) return;   // (coming out from the centre: leave them be)
     // works for any rectangle, not just a square
     var now = new Date(), W = sq.clientWidth, H = sq.clientHeight, hw = W / 2, hh = H / 2, inset = Math.max(10, Math.min(W, H) * 0.035), gap = Math.max(6, Math.min(W, H) * 0.02);
     var labels = [].slice.call(sq.querySelectorAll('.tz-label:not(.tz-cursor)')), placed = [];
@@ -737,7 +756,27 @@ try {
       el.style.left = L + 'px'; el.style.top = T + 'px'; el.style.transform = 'rotate(' + R + 'deg)';
       el.setAttribute('aria-label', city.textContent + ' ' + txt);
     });
-    if (!sq.classList.contains('is-ready')) requestAnimationFrame(function () { requestAnimationFrame(function () { sq.classList.add('is-ready'); }); });
+    if (!sq.classList.contains('is-ready')) emerge(sq);
+  }
+  // The first time the panel is on screen, the places come out from its centre to their edges (rather than
+  // simply appearing there), one after another
+  function emerge(sq) {
+    var H = d.documentElement;
+    if (sq._emerging || !sq.clientWidth || (H.classList.contains('page-panels') && H.dataset.panel !== 'contact')) return;
+    if (H.classList.contains('am-hold')) {                     // (still behind the loading curtain: wait for it to open)
+      if (!sq._waiting) { sq._waiting = true; new MutationObserver(function (_, o) { if (!H.classList.contains('am-hold')) { o.disconnect(); setTimeout(function () { place(sq); }, 250); } }).observe(H, { attributes: true, attributeFilter: ['class'] }); }
+      return;
+    }
+    sq._emerging = true;
+    var labels = [].slice.call(sq.querySelectorAll('.tz-label:not(.tz-cursor)')), to = labels.map(function (el) { return [el.style.left, el.style.top, el.style.transform]; });
+    var cx = sq.clientWidth / 2, cy = sq.clientHeight / 2;
+    labels.forEach(function (el) { el.style.left = (cx - el.offsetWidth / 2) + 'px'; el.style.top = (cy - el.offsetHeight / 2) + 'px'; el.style.transform = 'scale(.6)'; });
+    sq.offsetWidth;                                            // (start them there: drawn there for a frame first,
+    requestAnimationFrame(function () { requestAnimationFrame(function () {   // as the panel may only just be showing)
+      sq.classList.add('is-ready');
+      labels.forEach(function (el, i) { el.style.transitionDelay = (i * 0.035) + 's'; el.style.left = to[i][0]; el.style.top = to[i][1]; el.style.transform = to[i][2]; });
+      setTimeout(function () { labels.forEach(function (el) { el.style.transitionDelay = ''; }); }, 1200);
+    }); });
   }
   function init() {
     var sq = d.querySelector('[data-tz-square]');
@@ -748,7 +787,7 @@ try {
     setTimeout(function () { if (window.AMFlip) [].forEach.call(sq.querySelectorAll('.tz-time'), AMFlip.split); place(sq); }, 50);
     var ms = 60000 - (Date.now() % 60000);
     setTimeout(function () { place(sq); setInterval(function () { place(sq); }, 60000); }, ms + 50);
-    var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { place(sq); }, 80); });
+    var rt; addEventListener('resize', function () { if (!sq.classList.contains('is-ready')) place(sq); clearTimeout(rt); rt = setTimeout(function () { place(sq); }, 80); });
     // and whenever the panel itself changes size (it can settle after the page has loaded), so no place is
     // left where the panel's edge used to be
     if (window.ResizeObserver) { var lw = 0, lh = 0; new ResizeObserver(function () { if (sq.clientWidth === lw && sq.clientHeight === lh) return; lw = sq.clientWidth; lh = sq.clientHeight; place(sq); }).observe(sq); }
@@ -798,6 +837,7 @@ try {
       if (L + w > r.width - 8) L = x - 16 - w;
       if (T + h > r.height - 8) T = y - 14 - h;
       tip.style.left = L + 'px'; tip.style.top = T + 'px';
+      tip.style.transformOrigin = (L < x ? '100%' : '0%') + ' ' + (T < y ? '100%' : '0%');   // (it grows out of the cursor)
       tip.classList.add('is-on');
     });
     sq.addEventListener('mouseleave', function () { tip.classList.remove('is-on'); });
@@ -966,7 +1006,11 @@ try {
         // the lean builds with the colours' speed and is held until every colour on this card has landed,
         // so the card goes back to its place once, not after each colour
         var drive = 0;
-        C.sweeps.forEach(function (s) { if (now >= s.t0) drive -= s.dir * Math.min(3, Math.abs(s.v)); });
+        C.sweeps.forEach(function (s) {
+          if (now < s.t0) return;
+          if (!s.wound) { s.wound = true; if (!C.lean) C.pv += s.dir * 150; }   // a colour arriving: first a nudge the other way (anticipation)
+          drive -= s.dir * Math.min(3, Math.abs(s.v));
+        });
         if (!C.sweeps.length) C.lean = 0;
         else if (Math.abs(drive * 4) > Math.abs(C.lean || 0)) C.lean = drive * 4;
         var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
