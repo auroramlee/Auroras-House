@@ -160,7 +160,7 @@
       var ms = now - t0, off = wind ? AM.give(ms, dip) : 0;   // pages going up: a dip down, clicking back as they set off
       if (ms >= wind) X = from + (target - from) * ease(Math.min(1, (ms - wind) / D));
       if (box) box.style.translate = off ? '0 ' + off.toFixed(2) + 'px' : '';
-      if (wind && ms < AM.GIVE + 20) rows(AM.give(ms, dir * MENU * lineH()));   // the corner menus wind up with them
+      if (wind && !me.wound) { rows(AM.give(ms, dir * MENU * lineH())); me.wound = ms >= AM.GIVE; }   // the corner menus wind up with them
       var v = (X - lastX) / Math.max(0.001, (now - lastT) / 1000); lastX = X; lastT = now;
       render(X);
       if (ms >= wind) nearLand(me, target, v);
