@@ -123,9 +123,10 @@ try {
   // AM.travel(ms, dur, wind, over): a whole triggered move as progress 0..1, the same shape everywhere:
   // a wind-up the other way (to -wind, over PULL), the move itself on the site curve carrying on past its
   // place (to 1 + over), then the click back (over CLICK), stopping dead. dur is all of it, start to end.
-  // (When it carries past, the curve's long slow tail is cut off where it's 97% there (and the move
-  // stretched to still reach its furthest), so the click back comes straight off it instead of hanging.)
-  var CUT = (function () { var a = 0, b = 1; for (var i = 0; i < 30; i++) { var m = (a + b) / 2; if (ease(m) < 0.97) a = m; else b = m; } return b; })();
+  // CUT: where the move hands over to the click back when it carries past, as a fraction of the curve's
+  // time. 1 = the whole of 66/99, its long slow end included (a brief hang at the furthest point before the
+  // click); below 1 cuts that end off (0.8 is about where it's 97% there) for a sharper turn.
+  var CUT = 1;
   function travel(ms, dur, wind, over) {
     if (reduce) return ms > 0 ? 1 : 0;
     var w = wind ? PULL : 0, c = over ? CLICK : 0, mid = Math.max(1, dur - w - c), cut = over ? CUT : 1;

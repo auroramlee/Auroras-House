@@ -916,7 +916,7 @@ try {
 
     // a layer: the page, or one card / the panel. faces[0] is what you see; a card's back gets the colour
     // only once a sweep is done (repainting a hidden back every frame makes Chrome flash it through)
-    function layer(faces, k, lag) { return { faces: faces, box: faces[0].closest('.faq-card') || faces[0], k: k, lag: lag, base: '', sweeps: [], p: 0, pv: 0 }; }
+    function layer(faces, k, lag) { return { faces: faces, box: faces[0].closest('.faq-card') || faces[0], k: k, lag: lag, base: '', sweeps: [] }; }
     var P = layer([page], 0, 0);
     var CARDS = panels.map(function (f, i) { return layer(f, 1, 0.06 + i * 0.07); });
     var ALL = [P].concat(CARDS);
@@ -925,6 +925,8 @@ try {
     var count = 0;                            // how far along from where the visit started
     var acc = 0, lastIn = 0, raf = 0, lastT = 0;
     var streak = 0, lastLand = 0, band = 0, bandV = 0, swing = 0;
+    // the cards move as one (so the rows and columns stay lined up): one lean, one stretch, one knock
+    var S = { p: 0, pv: 0, st: 0, sv: 0, slam: null };
 
     function paint(L) {
       var img = L.sweeps.map(function (s) {
@@ -1001,10 +1003,10 @@ try {
       paint(L);
       // the last colour through a card lands: it knocks the card on a little the way it was going (harder the
       // faster it came; less than the start of the swipe), and the card then clicks back to its place, once
-      if (landed && L !== P && !keep.length) {
+      if (landed && L !== P && CARDS.every(function (C) { return !C.sweeps.length; })) {
         var f = Math.min(1, landed.hit / 2);                   // (as hard as it hit)
-        L.slam = { t0: now, from: L.p, amp: -landed.dir * (5 + 6 * f), from2: L.st || 0, sq: -(0.02 + 0.02 * f) };
-        L.pv = L.sv = 0;
+        S.slam = { t0: now, from: S.p, amp: -landed.dir * (5 + 6 * f), from2: S.st, sq: -(0.02 + 0.02 * f) };
+        S.pv = S.sv = 0;
       }
     }
 
@@ -1013,32 +1015,28 @@ try {
       if (now - lastIn > 90) { bandV += (-260 * band - 22 * bandV) * dt; band += bandV * dt; } else bandV = 0;
       if (Math.abs(band) < 0.3 && Math.abs(bandV) < 1) band = bandV = 0;
       swing *= Math.exp(-dt * PUSH.fade); if (Math.abs(swing) < 0.05) swing = 0;
-      CARDS.forEach(function (C, i) {
+      var moving = CARDS.some(function (C) { return C.sweeps.length; });
+      if (S.slam && !moving) {
+        // landed: knocked on the way the colour was going (the pull, squashed sideways), then the click back
+        var ms = now - S.slam.t0, P1 = AM.PULL, P2 = AM.CLICK;
+        if (ms < P1) { var e = AM.pull(ms / P1); S.p = S.slam.from + S.slam.amp * e; S.st = S.slam.from2 + (S.slam.sq - S.slam.from2) * e; }
+        else if (ms < P1 + P2) { var c = 1 - AM.click((ms - P1) / P2); S.p = (S.slam.from + S.slam.amp) * c; S.st = S.slam.sq * c; }
+        else { S.p = S.pv = S.st = S.sv = 0; S.slam = null; }
+      } else {
+        if (moving) S.slam = null;
         // the lean follows your swipe: strongest as it sets the colours going, easing off as it slows
-        C.lean = C.sweeps.length ? swing : 0;
-        C.st = C.st || 0; C.sv = C.sv || 0;
-        if (C.slam && !C.sweeps.length) {
-          // landed: slammed on the way the colour was going (the pull, squashed sideways), then the click back
-          var ms = now - C.slam.t0, P1 = AM.PULL, P2 = AM.CLICK;
-          if (ms < P1) { var e = AM.pull(ms / P1); C.p = C.slam.from + C.slam.amp * e; C.st = C.slam.from2 + (C.slam.sq - C.slam.from2) * e; }
-          else if (ms < P1 + P2) { var c = 1 - AM.click((ms - P1) / P2); C.p = (C.slam.from + C.slam.amp) * c; C.st = C.slam.sq * c; }
-          else { C.p = C.pv = C.st = C.sv = 0; C.slam = null; }
-        } else {
-          if (C.sweeps.length) C.slam = null;
-          // leaning (and back, if a colour slid out instead of landing): firmly, no wobble
-          var target = Math.max(-PUSH.max, Math.min(PUSH.max, C.lean || 0));
-          var stT = C.sweeps.length ? STRETCH.max * Math.abs(swing) / PUSH.max : 0;
-          for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) {   // small steps, so it's the same at any frame rate
-            C.pv += (PUSH.k * (target - C.p) - 2 * Math.sqrt(PUSH.k) * C.pv) * h; C.p += C.pv * h;
-            C.sv += (STRETCH.k * (stT - C.st) - 2 * Math.sqrt(STRETCH.k) * C.sv) * h; C.st += C.sv * h;
-          }
-          if (!target && Math.abs(C.p) < 0.05 && Math.abs(C.pv) < 0.5) C.p = C.pv = 0;
-          if (!stT && Math.abs(C.st) < 0.0004 && Math.abs(C.sv) < 0.005) C.st = C.sv = 0;
+        // (and back, if a colour slid out instead of landing): firmly, no wobble
+        var target = moving ? Math.max(-PUSH.max, Math.min(PUSH.max, swing)) : 0;
+        var stT = moving ? STRETCH.max * Math.abs(swing) / PUSH.max : 0;
+        for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) {   // small steps, so it's the same at any frame rate
+          S.pv += (PUSH.k * (target - S.p) - 2 * Math.sqrt(PUSH.k) * S.pv) * h; S.p += S.pv * h;
+          S.sv += (STRETCH.k * (stT - S.st) - 2 * Math.sqrt(STRETCH.k) * S.sv) * h; S.st += S.sv * h;
         }
-        var x = band * (1 - i * 0.12) + C.p;
-        C.box.style.translate = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '';
-        C.box.style.scale = Math.abs(C.st) > 0.0004 ? (1 + C.st).toFixed(4) + ' 1' : '';   // (sideways only)
-      });
+        if (!target && Math.abs(S.p) < 0.05 && Math.abs(S.pv) < 0.5) S.p = S.pv = 0;
+        if (!stT && Math.abs(S.st) < 0.0004 && Math.abs(S.sv) < 0.005) S.st = S.sv = 0;
+      }
+      var x = band + S.p, tr = Math.abs(x) > 0.05 ? x.toFixed(2) + 'px 0' : '', sc = Math.abs(S.st) > 0.0004 ? (1 + S.st).toFixed(4) + ' 1' : '';
+      CARDS.forEach(function (C) { C.box.style.translate = tr; C.box.style.scale = sc; });   // (sideways only)
     }
 
     function frame(now) {
@@ -1046,7 +1044,7 @@ try {
       stepGroups(now, dt);
       ALL.forEach(function (L) { step(L, now, dt); });
       move(dt, now);
-      var busy = band || bandV || swing || ALL.some(function (L) { return L.sweeps.length || L.p || L.pv || L.st || L.sv || L.slam; });
+      var busy = band || bandV || swing || S.p || S.pv || S.st || S.sv || S.slam || ALL.some(function (L) { return L.sweeps.length; });
       if (busy) raf = requestAnimationFrame(frame); else raf = lastT = 0;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(frame); }
@@ -1056,8 +1054,8 @@ try {
     function fresh() {
       var k = at, tries = 0;                                   // (a pair that looks different: not the same page colour)
       if (N > 1) do { k = Math.floor(Math.random() * N); } while ((k === at || pairs[k][0] === pairs[at][0]) && ++tries < 50);
-      at = k; count = 0; acc = 0; band = bandV = 0;
-      ALL.forEach(function (L) { L.sweeps = []; L.p = L.pv = 0; L.lean = 0; setBase(L, pairs[at][L.k]); paint(L); if (L !== P) L.box.style.translate = ''; });
+      at = k; count = 0; acc = 0; band = bandV = swing = 0; S.p = S.pv = S.st = S.sv = 0; S.slam = null;
+      ALL.forEach(function (L) { L.sweeps = []; setBase(L, pairs[at][L.k]); paint(L); if (L !== P) L.box.style.translate = L.box.style.scale = ''; });
     }
     window.AMColours = window.AMColours || {}; window.AMColours[name] = fresh;
 

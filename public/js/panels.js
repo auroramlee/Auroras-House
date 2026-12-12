@@ -69,9 +69,10 @@
         panels[to].style.translate = '0 ' + (y + h) + 'px';
         if (links && !shared) links.style.translate = '0 ' + (from === 'works' ? y + h : y) + 'px';
         if (roll) roll.set(p);
-        // carried past the page (p beyond 0..1): the corner menus carry on past their place with it
+        // carried past the page (p beyond 0..1): the corner menus go with the pages, exactly, so they never
+        // slide over what's on the page
         var o = p - Math.max(0, Math.min(1, p));
-        if (o || out) { rows(-o * MENU_PER * lineH()); out = !!o; }
+        if (o || out) { rows(-o * h); out = !!o; }
       },
       end: function (arrived) {
         if (roll) roll.done();
@@ -181,7 +182,7 @@
       var ms = now - t0;
       if (ms >= wind) X = from + (target - from) * AM.travel(ms - wind, ALL, 0, over);
       if (wind && !me.wound) {                                 // (pages going up: things dip down first)
-        windUp(me.page, AM.give(ms, dip)); rows(AM.give(ms, dir * MENU * lineH())); me.wound = ms >= AM.GIVE;
+        var g = AM.give(ms, dip); windUp(me.page, g); rows(g); me.wound = ms >= AM.GIVE;
       }
       if (ms < wind + ALL) { render(X, Math.abs(target - X) < 0.3); requestAnimationFrame(f); }
       else { X = target; render(X, true); anim = null; land(); haptic(); }
@@ -200,13 +201,13 @@
       else el.style.transform = y ? 'translateY(' + y.toFixed(2) + 'px)' : '';
     });
   }
-  // The corner menus: wound up with the page (MENU lines), and carried past with it (MENU_PER lines for
-  // every page the pages go past), moving as one block with the reel's window so nothing jumps
-  var MENU = 0.15, MENU_PER = 6;
-  function lineH() { var t = d.querySelector('.title-row > .title-style'); return t ? t.offsetHeight : 24; }
+  // The corner menus move with what's on the page (y: px down the screen), in the wind-up and when the
+  // pages carry past, as one block with the reel's window so nothing jumps; the bottom corner is turned
+  // upside down, so it's moved the other way to go the same way on the screen
   function rows(y) {
     [].forEach.call(d.querySelectorAll('.title-row > .title-style, .title-row > .am-menu, .title-row > .am-turn-window'), function (el) {
-      el.style.translate = y ? '0 ' + y.toFixed(2) + 'px' : '';
+      var v = el.parentNode.classList.contains('bottom') ? -y : y;
+      el.style.translate = v ? '0 ' + v.toFixed(2) + 'px' : '';
     });
   }
 
