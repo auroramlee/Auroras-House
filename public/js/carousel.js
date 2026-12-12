@@ -10,7 +10,8 @@
    - Opening a case study: the names close the picture to the middle, slide across to the corner titles,
      then part to the corners as the project's main image opens to the full screen (flyProject). Coming
      back plays it in reverse, with the project page itself as the window that closes.
-   - The pictures stretch sideways the way they move, and click back as they land (strain). */
+   - The pictures stretch sideways the way they move and tilt as if pushing against the air (the fan), and
+     click back as they land (strain). */
 (function () {
   var root = document.querySelector('[data-fc]');
   if (!root) return;
@@ -148,13 +149,16 @@
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
 
+  // The fan: moving, each picture tilts as if pushing against the air, its leading edge pushed back and its
+  // trailing edge towards you (around its upright middle only), more the faster it goes; it eases and
+  // clicks flat with the stretch.
   // Stretch, sideways only: moving, a picture's leading edge reaches out the way it's going (the trailing
   // edge stays put), more the faster it goes, up to 6%; let go, it eases off as it slows; as it's caught
   // as it turns back from just past its place (springTo), the rest clicks back
   // to its shape: accelerating into place and stopping dead (AM.click), no bounce. (Only the pictures: the
   // names stay as they are.)
   // st: how far the edge reaches, as a share of the width; + right, - left
-  var ST = { max: 0.06, per: 0.011, k: 420, back: 180 };
+  var ST = { max: 0.06, per: 0.011, k: 420, back: 180, fan: 200, depth: 900 };   // (fan: degrees of tilt per unit of stretch: 12deg at most)
   var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, shown = '', landed = false, snap = null, hold = 0;
   function strain(now) {
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016; lastT = now;
@@ -175,13 +179,16 @@
       st = k >= 1 ? 0 : snap.from * (1 - AM.click(k)); stv = 0;
       if (!st) { snap = null; speed = 0; hold = 0; }
     }
-    var a = Math.abs(st), val = st ? (1 + a).toFixed(4) + ' 1' : '', origin = st >= 0 ? '0% 50%' : '100% 50%';
-    if (val + origin !== shown) {
-      shown = val + origin;
-      slides.forEach(function (sl) {
-        var m = sl._m || (sl._m = sl.querySelector('.fc-media'));
-        if (m) { m.style.scale = val; m.style.transformOrigin = val ? origin : ''; }
-      });
+    // drawn as one transform about the picture's centre: shifted by half the stretch (so the trailing edge
+    // stays put), tilted (the fan), stretched
+    var a = Math.abs(st), val = '';
+    if (a > 0.0004) {
+      var w = (slides[0] && slides[0]._m && slides[0]._m.offsetWidth) || W;
+      val = 'perspective(' + ST.depth + 'px) translateX(' + (st * w / 2).toFixed(2) + 'px) rotateY(' + (st * ST.fan).toFixed(2) + 'deg) scaleX(' + (1 + a).toFixed(4) + ')';
+    }
+    if (val !== shown) {
+      shown = val;
+      slides.forEach(function (sl) { var m = sl._m || (sl._m = sl.querySelector('.fc-media')); if (m) m.style.transform = val; });
     }
     stRaf = st || moving ? requestAnimationFrame(strain) : 0;
   }
@@ -465,7 +472,7 @@
     // the card's picture, closing
     var mr = media.getBoundingClientRect();
     var card = fixed(media.cloneNode(true), mr, 9500);
-    card.style.aspectRatio = 'auto'; card.style.visibility = 'visible'; card.style.scale = '';
+    card.style.aspectRatio = 'auto'; card.style.visibility = 'visible'; card.style.transform = '';
     var vc = card.querySelector('video'), vo = media.querySelector('video');
     if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {}); }
     hide(media);
