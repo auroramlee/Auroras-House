@@ -563,7 +563,7 @@ try {
       s.getAnimations().forEach(function (a) { a.cancel(); });
       s.style.removeProperty('color');
       s.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(-360deg)' }],
-        { duration: 520, delay: i * 22, easing: window.AM ? AM.css : 'ease' });
+        { duration: 520, delay: i * 22, easing: AM.css });
     });
   }
   // flip the text over to new words: only the letters that change turn
@@ -577,10 +577,10 @@ try {
       if (/\s/.test(ch)) return;
       var s = cs[k++];
       if (s.textContent === ch) return;
-      var a = s.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(90deg)' }], { duration: 160, delay: (k - 1) * 30, easing: 'cubic-bezier(.66,0,1,1)', fill: 'forwards' });
+      var a = s.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(90deg)' }], { duration: 160, delay: (k - 1) * 30, easing: AM.cssIn, fill: 'forwards' });
       a.onfinish = function () {
         s.textContent = ch; a.cancel();
-        s.animate([{ transform: 'perspective(600px) rotateX(-90deg)' }, { transform: 'perspective(600px) rotateX(0deg)' }], { duration: 260, easing: 'cubic-bezier(0,0,.34,1)' });
+        s.animate([{ transform: 'perspective(600px) rotateX(-90deg)' }, { transform: 'perspective(600px) rotateX(0deg)' }], { duration: 260, easing: AM.cssOut });
       };
     });
     el.setAttribute('aria-label', text.trim());
@@ -645,7 +645,7 @@ try {
   }
   function slide(el, from, to, done) {
     (el._pk || []).forEach(function (a) { a.cancel(); });
-    var opts = { duration: reduce ? 1 : 320, easing: window.AM ? AM.css : 'ease', fill: 'forwards' };
+    var opts = { duration: reduce ? 1 : 320, easing: AM.css, fill: 'forwards' };
     el._pkFrom = from; el._pkTo = to; el._pkAt = to;
     el._pk = layers(el).map(function (l) { return l.animate([{ backgroundPosition: pos(el, l, from) }, { backgroundPosition: pos(el, l, to) }], opts); });
     if (done) el._pk[0].onfinish = done;
@@ -1177,7 +1177,7 @@ try {
     var inline = getComputedStyle(el).display === 'inline', big = el.offsetWidth > 240;
     on = el; x0 = e.clientX; y0 = e.clientY;
     a = el.animate(inline ? [{ opacity: 1 }, { opacity: 0.45 }] : [{ scale: '1' }, { scale: big ? '0.985' : '0.95' }],
-      { duration: 90, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
+      { duration: AM.PULL, easing: AM.cssPull, fill: 'forwards' });
     a.am = inline;
   }
   function release() {
@@ -1185,7 +1185,7 @@ try {
     var el = on, prev = a; on = null; a = null;
     var from = prev.effect.getKeyframes()[1];
     var back = el.animate(prev.am ? [{ opacity: from.opacity }, { opacity: 1 }] : [{ scale: from.scale }, { scale: '1' }],
-      { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+      { duration: AM.CLICK, easing: AM.cssClick });
     prev.cancel();
     back.onfinish = function () { back.cancel(); };
   }

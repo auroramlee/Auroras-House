@@ -15,6 +15,11 @@
 /* 1. Foundations ----------------------------------------------------------------------------------- */
 :root {
   --am-ease: cubic-bezier(.66, 0, .01, 1);   /* the one curve: outgoing velocity 66%, incoming 99% */
+  --am-inout: cubic-bezier(.66, 0, .34, 1);  /* its symmetrical sister, and her two halves: for things that */
+  --am-in: cubic-bezier(.66, 0, 1, 1);       /* turn over or pulse (js: AM.cssInOut / cssIn / cssOut) */
+  --am-out: cubic-bezier(0, 0, .34, 1);
+  --am-pull: cubic-bezier(.5, 1, .89, 1);    /* the pull and the click back (js: AM.give, AM.cssPull / cssClick) */
+  --am-click: cubic-bezier(.32, 0, .67, 0);
   --_layout---grid-margin: 12px;            /* tight margins: everything sits close to the screen edge */
   --hero-x: 0px;                            /* project main image: full screen (side, and top/bottom, margin) */
   --hero-y: 0px;
@@ -39,7 +44,7 @@ button,
 p.label-style { color: var(--am-meta) !important; }
 /* light text on dark sections (js: corner titles) */
 :where(.on-dark),
-:where(.on-dark) * { color: var(--_colours---grey--100, #f8fbf8) !important; transition: color .3s; }
+:where(.on-dark) * { color: var(--_colours---grey--100, #f8fbf8) !important; transition: color .3s var(--am-ease); }
 
 /* The cursor: only ever the site's own dot on a mouse or trackpad, from the first moment, above everything
    (the loading curtain included); none on touch screens (js: cursor) */
@@ -47,7 +52,7 @@ p.label-style { color: var(--am-meta) !important; }
   html, html * { cursor: none !important; }
   .cursor-wrapper { display: block !important; position: fixed; inset: 0; }
   .cursor { position: fixed !important; left: 0; top: 0; margin: 0; border-radius: 50%; opacity: 0;
-    transition: opacity .2s, background-color .2s, width .25s, height .25s !important; }
+    transition: opacity .2s var(--am-out), background-color .2s var(--am-out), width .25s var(--am-out), height .25s var(--am-out) !important; }
   .cursor.on { opacity: 1; }
   .cursor.cur-red { background-color: #f8fbf8 !important; }
   .cursor.cur-hover { width: 33px !important; height: 33px !important; }
@@ -268,7 +273,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 /* the little loader, a square flipping over: only if the next pictures take a moment */
 .fc-loading { position: fixed; left: 50%; top: 50%; z-index: 9050; width: 10px; height: 10px; margin: -5px 0 0 -5px;
   background: var(--_colours---grey--900); opacity: 0; pointer-events: none; transition: opacity .2s var(--am-ease); }
-.fc.is-loading .fc-loading { opacity: 1; animation: fcLoad .7s cubic-bezier(.66, 0, .34, 1) infinite; }
+.fc.is-loading .fc-loading { opacity: 1; animation: fcLoad .7s var(--am-inout) infinite; }
 @keyframes fcLoad { from { transform: perspective(200px) rotateY(0deg); } to { transform: perspective(200px) rotateY(180deg); } }
 /* where a project's main image sits, full screen (js measures it to open a project) */
 .am-hero-probe { position: fixed; inset: var(--hero-y) var(--hero-x); visibility: hidden; pointer-events: none; }
@@ -300,10 +305,11 @@ html.am-ld .fc-toggle { z-index: 8900; }
   margin: clamp(0px, 6vh, 96px) 0 0 calc((100% - 5 * var(--_layout---grid-gutter)) / 6 + var(--_layout---grid-gutter));
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--_layout---grid-gutter); }
 .faq-card { perspective: 1600px; outline: none; }
-/* the turn: a pull the other way first (about 9 degrees), then over, gathering speed, and it lands dead,
-   a click into place (no bounce); browsers without linear() keep the curve */
+/* the turn: the site's travel (AM.travel in js/head.js, written out as linear()): a pull the other way
+   first (about 9 degrees), then over on the site curve, on a little past (about 7 degrees) and a click back
+   into place, stopping dead; browsers without linear() keep the plain curve */
 .faq-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .6s var(--am-ease); }
-.faq-card .faq-inner { transition: transform .5s linear(0, -0.017, -0.031, -0.041, -0.047, -0.05, -0.032, -0.001, 0.036, 0.075, 0.118, 0.163, 0.21, 0.258, 0.308, 0.36, 0.413, 0.467, 0.522, 0.579, 0.636, 0.695, 0.754, 0.814, 0.875, 0.937, 1) !important; }
+.faq-card .faq-inner { transition: transform .6s linear(0, -0.014, -0.026, -0.035, -0.042, -0.047, -0.05, -0.05, -0.048, -0.045, -0.038, -0.029, -0.015, 0.005, 0.032, 0.07, 0.128, 0.224, 0.402, 0.601, 0.722, 0.8, 0.856, 0.899, 0.932, 0.96, 0.982, 1.001, 1.016, 1.029, 1.04, 1.04, 1.04, 1.039, 1.037, 1.035, 1.031, 1.026, 1.02, 1.011, 1) !important; }
 /* (pointing turns a card only with a real pointer: on a phone a touch counts as hovering, so a tap does it) */
 .faq-card:is(:focus-visible, .is-flipped) .faq-inner { transform: rotateY(180deg); }
 @media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-inner { transform: rotateY(180deg); } }
@@ -331,10 +337,10 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .tz-square { position: relative; width: 100%; height: 100%; background: var(--_colours---red--100); container-type: inline-size; }
 .tz-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: flex-start; color: var(--_colours---grey--900);
   font-family: PP Mori, sans-serif; text-transform: uppercase; white-space: nowrap; line-height: 1; transform-origin: 0 0; opacity: 0; }
-.tz-square.is-ready .tz-label:not(.tz-cursor) { opacity: 1; transition: left .55s var(--am-ease), top .55s var(--am-ease), transform .55s var(--am-ease), opacity .3s; }
+.tz-square.is-ready .tz-label:not(.tz-cursor) { opacity: 1; transition: left .55s var(--am-ease), top .55s var(--am-ease), transform .55s var(--am-ease), opacity .3s var(--am-ease); }
 /* the label that follows the cursor round the panel */
 .tz-square .tz-cursor { opacity: 0; transform: scaleX(.3); pointer-events: none; z-index: 2;
-  transition: opacity .18s var(--am-ease), transform .28s cubic-bezier(.23, 1, .32, 1) !important; }
+  transition: opacity .18s var(--am-out), transform .25s var(--am-out) !important; }
 .tz-square .tz-cursor.is-on { opacity: 1; transform: none; }
 /* the same type as the name and clock in the top bar; dark on the red panel */
 .tz-time,
@@ -364,7 +370,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
    wiping the picture in */
 .am-sk { isolation: isolate; }
 .am-sk::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--_colours---grey--300, #e5ebe5);
-  transform-origin: 50% 100%; animation: amPulse 1.4s ease-in-out infinite; transition: transform .7s var(--am-ease); }
+  transform-origin: 50% 100%; animation: amPulse 1.4s var(--am-inout) infinite; transition: transform .7s var(--am-ease); }
 .am-sk.am-shown::after { transform: scaleY(0); animation: none; }
 @keyframes amPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 /* the footer keeps its last gap below its content (8px) */
@@ -382,6 +388,10 @@ html.am-ld .fc-toggle { z-index: 8900; }
 /* projects not public yet: shown by name but not clickable (remove a line when one launches) */
 a[href$="-coming-soon"],
 a[href="/nokia"] { pointer-events: none; cursor: default; }
+
+/* the 404: a project page with nothing in it but a way back (corner titles, menus and top bar as usual) */
+.am-404-main { min-height: 100svh; display: flex; align-items: center; }
+.am-404-main .section-block { width: 100%; }
 
 /* 10. Phones ----------------------------------------------------------------------------------------- */
 @media (max-width: 767px) {

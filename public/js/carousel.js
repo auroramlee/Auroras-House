@@ -310,7 +310,7 @@
   var STEP = 80;
   function flipTo(name) {
     var F = reduce || !AM ? 1 : 260;
-    var IN = 'cubic-bezier(.66,0,1,1)', OUT = 'cubic-bezier(0,0,.34,1)';
+    var IN = AM.cssIn, OUT = AM.cssOut;
     function seen() { return slides.filter(function (s) { return s.style.visibility !== 'hidden'; }); }
     function dist(s) { return Math.min(4, Math.abs(wrap(slides.indexOf(s) - pos))); }
     root.classList.add('is-flipping');
@@ -444,7 +444,7 @@
     var labels = [s.querySelector('.card-corner .title-style'), s.querySelector('.card-corner-bottom .title-style')];
     var rowEls = [document.querySelector('.title-row:not(.bottom)'), document.querySelector('.title-row.bottom')];
     var rows = rowEls.map(function (r) { return r && r.querySelector(':scope > .title-style'); });
-    var P1 = reduce ? 1 : 420, P2 = reduce ? 1 : 520, P3 = reduce ? 1 : 820, ALL = P1 + P2 + P3, ease = AM ? AM.css : 'ease';
+    var P1 = reduce ? 1 : 420, P2 = reduce ? 1 : 520, P3 = reduce ? 1 : 820, ALL = P1 + P2 + P3, ease = AM.css;
     // the others sliding away and the toggle fading (during the closing), as animations that can run backwards
     function run(el, kf, dur, delay) {
       var o = { duration: dur, delay: back ? ALL - dur - (delay || 0) : (delay || 0), easing: ease, fill: 'both' };

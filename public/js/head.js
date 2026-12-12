@@ -24,6 +24,11 @@ try {
     return bz(0, 1, u);
   }
   var CSS = 'cubic-bezier(.66, 0, .01, 1)';
+  // the rest of the family (the same in css/site.css as --am-in, --am-out, --am-inout, --am-pull, --am-click):
+  // a symmetrical in-and-out and its two halves (things that turn over: letters, the little loader), and
+  // the pull and click of AM.give as CSS curves (pressing and letting go)
+  var CURVES = { cssIn: 'cubic-bezier(.66, 0, 1, 1)', cssOut: 'cubic-bezier(0, 0, .34, 1)', cssInOut: 'cubic-bezier(.66, 0, .34, 1)',
+    cssPull: 'cubic-bezier(.5, 1, .89, 1)', cssClick: 'cubic-bezier(.32, 0, .67, 0)' };
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Page-to-page morphs (cross-document View Transitions) ----
@@ -134,5 +139,6 @@ try {
     return ms < c ? top + (1 - top) * click(ms / c) : 1;
   }
   window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, give: give, travel: travel, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK };
+  for (var c in CURVES) AM[c] = CURVES[c];
 })();
 } catch (e) { console.error('motion.js', e); }

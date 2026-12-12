@@ -314,16 +314,6 @@ img {
   height: 20px;
   position: static;
 }
-.body-2 {
-  background-color: var(--_colours---grey--100);
-  cursor: none;
-  flex-direction: column;
-  align-items: center;
-  display: flex;
-}
-.body-2.dark {
-  background-color: #fff;
-}
 .body {
   background-color: var(--_colours---red--100);
   cursor: none;
@@ -1096,7 +1086,7 @@ img {
   font-weight: 600;
   line-height: 130%;
   text-decoration: none;
-  transition: background-color .3s;
+  transition: background-color .3s var(--am-ease);
   display: inline-flex;
 }
 .video-cell {
@@ -1357,14 +1347,6 @@ img {
 @media screen and (max-width: 479px) {
   .cursor-wrapper {
     z-index: -100;
-  }
-  .body-2 {
-    overflow: visible;
-  }
-  .body-2.dark {
-    background-color: #fff;
-    height: auto;
-    display: block;
   }
   .body {
     background-color: #fff;
