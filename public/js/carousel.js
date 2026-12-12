@@ -9,7 +9,8 @@
    - Opening a case study: the names close the picture to the middle, slide across to the corner titles,
      then part to the corners as the project's main image opens to the full screen (flyProject). Coming
      back plays it in reverse, with the project page itself as the window that closes.
-   - The pictures squash and stretch with their speed, as the cards on About do (strain). */
+   - The pictures squash and stretch like soft things with weight: reaching out the way they move, carrying
+     on a moment as they stop, then wobbling back (strain). */
 (function () {
   var root = document.querySelector('[data-fc]');
   if (!root) return;
@@ -147,38 +148,42 @@
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
 
-  // Squash and stretch, as on About: the pictures stretch a touch sideways with their speed (thinning a
-  // little, keeping their volume); as they lock onto a picture the stretch springs back with a small squash.
-  // (Only the pictures: the names stay as they are.)
-  var ST = { max: 0.025, per: 0.005, k: 300, z: 1, zGive: 0.45 };
-  var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, peak = 0, shown = '';
+  // Squash and stretch, as a soft thing with weight would: moving, a picture's leading edge reaches out the
+  // way it's going (the trailing edge stays put), more the faster it goes; braking, its weight carries that
+  // edge on further (inertia); stopped, it springs back past its shape (the other side bulging briefly) and
+  // wobbles still. It thins a little as it stretches, keeping its volume. (Only the pictures: the names
+  // stay as they are.)
+  // d: how far the edge reaches, as a share of the width; + right, - left
+  var ST = { max: 0.06, per: 0.008, inertia: 0.0016, k: 260, z: 0.6, zGive: 0.2 };
+  var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, acc = 0, shown = '', landed = false;
   function strain(now) {
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016; lastT = now;
     var inst = (pos - lastPos) / dt; lastPos = pos;
-    speed += (inst - speed) * Math.min(1, dt * 25);            // (smoothed: the wheel comes in steps)
-    peak = Math.max(peak, Math.abs(speed));
-    var moving = Math.abs(speed) > 0.3, target = moving ? Math.min(ST.max, Math.abs(speed) * ST.per) : 0, z = moving ? ST.z : ST.zGive;
+    var was = speed;
+    speed += (inst - speed) * Math.min(1, dt * 25);            // cards a second (smoothed: the wheel comes in steps)
+    acc += ((speed - was) / dt - acc) * Math.min(1, dt * 15);  // and how fast that's changing
+    var moving = !landed && (Math.abs(speed) > 0.3 || Math.abs(acc) > 2);   // (once it's visibly in place, let go)
+    // the pictures' speed on screen is -speed (pos going up: they go left); inertia pushes against the change
+    var target = moving ? Math.max(-ST.max, Math.min(ST.max, -speed * ST.per + acc * ST.inertia)) : 0;
+    var z = moving ? ST.z : ST.zGive;
     for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) { stv += (ST.k * (target - st) - 2 * z * Math.sqrt(ST.k) * stv) * h; st += stv * h; }
-    if (!moving && Math.abs(st) < 0.0004 && Math.abs(stv) < 0.005) st = stv = speed = 0;
-    var val = st ? (1 + st).toFixed(4) + ' ' + (1 - st * 0.6).toFixed(4) : '';
-    if (val !== shown) {
-      shown = val;
-      slides.forEach(function (sl) { var m = sl._m || (sl._m = sl.querySelector('.fc-media')); if (m) m.style.scale = val; });
+    if (!moving && Math.abs(st) < 0.0005 && Math.abs(stv) < 0.006) st = stv = speed = acc = 0;
+    var a = Math.abs(st), val = st ? (1 + a).toFixed(4) + ' ' + (1 - a * 0.5).toFixed(4) : '', origin = st >= 0 ? '0% 50%' : '100% 50%';
+    if (val + origin !== shown) {
+      shown = val + origin;
+      slides.forEach(function (sl) {
+        var m = sl._m || (sl._m = sl.querySelector('.fc-media'));
+        if (m) { m.style.scale = val; m.style.transformOrigin = val ? origin : ''; }
+      });
     }
     stRaf = st || stv || moving ? requestAnimationFrame(strain) : 0;
-  }
-  // locking onto a picture: a small squash, as hard as the pictures were going
-  function lockIn() {
-    if (reduce || peak < 1) { peak = 0; return; }
-    stv -= Math.min(0.55, peak * 0.09); peak = 0;
-    if (!stRaf) { lastPos = pos; lastT = 0; stRaf = requestAnimationFrame(strain); }
   }
   // Every movement that isn't your finger is a spring: it starts at once, and if it's interrupted (another
   // click, a key, a swipe) the next movement carries on from the speed it had, rather than starting again.
   var sv = 0, goal = 0;                            // the cards' speed while a spring moves them (cards per second), and where to
   function springTo(target, v, K) {
     if (offTween) offTween.stop = true;
-    smooth = false;
+    smooth = false; landed = false;
     if (reduce) { offset = target; kick(); return; }
     var C = 2 * Math.sqrt(K) * 1.05, last = 0, me = offTween = { stop: false };
     sv = v; goal = target;
@@ -186,7 +191,7 @@
       if (me.stop) return;
       var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
       for (var n = 3, h = dt / n; n--;) { sv += (K * (target - offset) - C * sv) * h; offset += sv * h; }
-      if (!me.locked && Math.abs(target - offset) < 0.03) { me.locked = true; lockIn(); }   // (visibly in place: the squash)
+      if (!landed && Math.abs(target - offset) < 0.16) landed = true;   // (visibly in place: the pictures spring back)
       if (Math.abs(target - offset) < 0.0015 && Math.abs(sv) < 0.02) { offset = target; sv = 0; kick(); if (offTween === me) offTween = null; return; }
       kick(); requestAnimationFrame(frame);
     })(performance.now());
@@ -307,7 +312,7 @@
     var d = e.deltaX;
     if (e.deltaMode === 1) d *= 32; else if (e.deltaMode === 2) d *= innerHeight;
     if (offTween) offTween.stop = true;
-    smooth = true;
+    smooth = true; landed = false;
     offset += Math.max(-0.6, Math.min(0.6, d / 160));
     kick();
     clearTimeout(wheelTimer);
@@ -322,7 +327,7 @@
     if (!stage.contains(e.target) && e.target.closest && e.target.closest('a, button, .title-row, .fc-toggle, .top-bar')) return;
     down = true; dragged = false; axis = ''; sx = lx = e.clientX; sy = ly = e.clientY; lt = performance.now(); vel = 0; startOff = offset;
     if (offTween) offTween.stop = true;             // (caught while moving: it stops under your finger)
-    smooth = false;
+    smooth = false; landed = false;
   });
   addEventListener('pointermove', function (e) {
     if (!down) return;
