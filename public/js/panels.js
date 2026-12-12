@@ -63,6 +63,7 @@
     H.classList.add('am-panels-moving');
     panels[to].classList.add('is-moving');
     return {
+      to: to,
       set: function (p) {
         var y = -p * h;
         panels[from].style.translate = '0 ' + y + 'px';
@@ -129,8 +130,8 @@
   function stop() { if (anim) { anim.stop = true; anim = null; } }
   // landed on a page (X a whole number): tidy up and update the address
   function land() {
-    if (seg) { seg.end(false); seg = null; }
     var page = at(Math.round(X));
+    if (seg) { seg.end(page === seg.to); seg = null; }            // (tidied straight onto the page it landed on)
     if (page !== current) { nav(page); show(page); }
     if (page !== start) {
       if (!(history.state && history.state.panel === page)) history.pushState({ panel: page }, '', panels[page].dataset.path);
@@ -138,10 +139,12 @@
     }
     start = page; X = 0; base = 0;
   }
-  // Landing: the pages carry on a little past the page the way they were going (more the faster, OV),
-  // then at their furthest turn and click back into place, stopping dead, with a tap. One rebound, the
-  // same as everything else (AM.click), and gentler than opening a project.
-  var OV = { base: 0.025, perSpeed: 0.006, max: 0.05, turn: 0.08, back: 180, pick: 0.025 };
+  // Landing: the pages carry on a little past the page the way they were going, then at their furthest turn
+  // and click back into place, stopping dead, with a tap. One rebound, the same as everything else
+  // (AM.click), and gentler than opening a project. The spring is a little loose (DAMP under 1) so it
+  // reaches the page still moving and swings past on its own, more the faster it came, and turns as it all
+  // but stops (OV.turn, pages a second; or at OV.max), rather than hanging there.
+  var OV = { max: 0.035, turn: 0.3, back: 180, pick: 0.025 }, K = 210, DAMP = 0.7;
   function back(me, target, now) {
     var k = Math.min(1, (now - me.back.t0) / OV.back);
     X = me.back.from + (target - me.back.from) * AM.click(k);
@@ -151,17 +154,17 @@
   // a spring from X to a page, starting at speed v (pages per second): never slower than your finger was going
   function springTo(target, v) {
     stop();
-    var dir = Math.sign(target - X) || Math.sign(v);
-    var over = AM.reduce || (Math.abs(target - X) < 0.02 && Math.abs(v) < 0.3) ? 0 : dir * Math.min(OV.max, OV.base + OV.perSpeed * Math.abs(v));
-    var aim = target + over, me = anim = { stop: false, target: target }, K = 210, C = 2 * Math.sqrt(K), last = 0;
+    var me = anim = { stop: false, target: target }, C = 2 * DAMP * Math.sqrt(K), last = 0, dir = Math.sign(target - X) || Math.sign(v);
+    if (AM.reduce) C = 2 * Math.sqrt(K);
     (function f(now) {
       if (me.stop) return;
       var dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016; last = now;
       if (!me.back) {
-        for (var n = 4, h = dt / n; n--;) { v += (K * (aim - X) - C * v) * h; X += v * h; }
-        var past = over && (X - target) * dir > 0;
-        if (past && (v * dir < OV.turn || (aim - X) * dir < 0.0015)) me.back = { from: X, t0: now };   // at its furthest: back
-        else if (!over && Math.abs(target - X) < 0.0008 && Math.abs(v) < 0.05) { X = target; render(X, true); anim = null; land(); return; }
+        for (var n = 4, h = dt / n; n--;) { v += (K * (target - X) - C * v) * h; X += v * h; }
+        var o = X - target, past = o * dir > 0;
+        if (past && v * dir < OV.turn) me.back = { from: X, t0: now };                       // (all but) at its furthest: back
+        else if (past && o * dir > OV.max) { X = target + dir * OV.max; me.back = { from: X, t0: now }; }
+        else if (Math.abs(o) < 0.0008 && Math.abs(v) < 0.05) { X = target; render(X, true); anim = null; land(); return; }
       }
       if (me.back && back(me, target, now)) return;
       render(X, Math.abs(target - X) < 0.3); requestAnimationFrame(f);
