@@ -156,10 +156,11 @@
     var wind = moving || AM.reduce || !box ? 0 : AM.PULL;
     var t0 = performance.now(), lastX = X, lastT = t0, dip = dir * DIP * innerHeight;
     (function f(now) {
-      if (me.stop) { if (box) box.style.translate = ''; return; }
+      if (me.stop) { if (box) box.style.translate = ''; if (wind && performance.now() - t0 < AM.GIVE) rows(0); return; }
       var ms = now - t0, off = wind ? AM.give(ms, dip) : 0;   // pages going up: a dip down, clicking back as they set off
       if (ms >= wind) X = from + (target - from) * ease(Math.min(1, (ms - wind) / D));
       if (box) box.style.translate = off ? '0 ' + off.toFixed(2) + 'px' : '';
+      if (wind && ms < AM.GIVE + 20) rows(AM.give(ms, dir * MENU * lineH()));   // the corner menus wind up with them
       var v = (X - lastX) / Math.max(0.001, (now - lastT) / 1000); lastX = X; lastT = now;
       render(X);
       if (ms >= wind) nearLand(me, target, v);
@@ -175,7 +176,23 @@
     contact: '.tz-wrap, .screen-contact .contact-text'
   };
   var FT = { px: 14, perSpeed: 4, max: 26, stagger: 22 };
+  // The corner menus do the same, as their reel reaches its place: on a little past (MENU lines, more the
+  // faster, up to MENU_MAX), then the click back; and a page picked from them winds them up first (tweenTo).
+  // They move as one block, the reel's window with them, so nothing jumps as the reel hands back.
+  var MENU = 0.3, MENU_MAX = 0.5;
+  function lineH() { var t = d.querySelector('.title-row > .title-style'); return t ? t.offsetHeight : 24; }
+  function rows(y) {
+    [].forEach.call(d.querySelectorAll('.title-row > .title-style, .title-row > .am-menu, .title-row > .am-turn-window'), function (el) {
+      el.style.translate = y ? '0 ' + y.toFixed(2) + 'px' : '';
+    });
+  }
   var fol = [], folRaf = 0;
+  function menus(dir, speed) {
+    if (AM.reduce) return;
+    fol = fol.filter(function (x) { return !x.rows; });
+    fol.push({ rows: true, amp: -dir * Math.min(MENU_MAX, MENU + Math.abs(speed) * 0.05) * lineH(), t0: performance.now() });
+    tick();
+  }
   function follow(page, dir, speed) {
     if (AM.reduce) return;
     var amp = -dir * Math.min(FT.max, FT.px + Math.abs(speed) * FT.perSpeed);   // thumb up, pages up: things carry on up
@@ -184,9 +201,13 @@
       fol = fol.filter(function (x) { return x.el !== el; });
       fol.push({ el: el, amp: amp, t0: now + i * FT.stagger, prop: el.matches('.fc-toggle') ? 'translate' : 'transform' });
     });
+    tick();
+  }
+  function tick() {
     if (!folRaf) folRaf = requestAnimationFrame(function step(t) {
       fol = fol.filter(function (f) {
         var ms = t - f.t0, y = AM.give(ms, f.amp);
+        if (f.rows) { rows(y); return ms < AM.GIVE; }
         f.el.style[f.prop] = !y ? '' : f.prop === 'translate' ? '0 ' + y.toFixed(2) + 'px' : 'translateY(' + y.toFixed(2) + 'px)';
         return ms < AM.GIVE;
       });
@@ -195,6 +216,7 @@
   }
   // called each frame of a movement: just before the pages land, hand the movement on
   function nearLand(me, target, v) {
+    if (!me.menus && Math.abs(target - X) < 0.012) { me.menus = true; menus(Math.sign(target - X) || Math.sign(v), v); }   // (the menus: right at the end)
     if (me.followed || Math.abs(target - X) > 0.06) return;
     me.followed = true;
     var dir = Math.sign(target - X) || Math.sign(v);
