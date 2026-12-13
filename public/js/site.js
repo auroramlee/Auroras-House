@@ -1905,9 +1905,11 @@ try {
       if (ms < dur) requestAnimationFrame(f); else { c.deg = to; turn(inner, to); }
     })(t0);
   }
-  cards.forEach(function (c) { c.deg = 180; turn(c.querySelector('.am-pcard-inner'), 180); });
+  // (on phones the card is simply face up from the start: a flip half-seen while scrolling looks like a glitch)
+  var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  cards.forEach(function (c) { c.deg = fine ? 180 : 0; c.dealt = !fine; turn(c.querySelector('.am-pcard-inner'), c.deg); });
   // pointing at a dealt card turns it back over to its picture; moving away turns it face up again
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) cards.forEach(function (c) {
+  if (fine) cards.forEach(function (c) {
     var hov = function (to) { if (c.dealt) flip(c, to, 700 * (c.seen ? .7 : 1)); c.seen = true; };
     c.addEventListener('mouseenter', function () { hov(180); });
     c.addEventListener('mouseleave', function () { hov(0); });
@@ -1923,8 +1925,9 @@ try {
       if (!e.isIntersecting) return;
       io.unobserve(e.target);
       var c = e.target;
-      c.dealt = true;
       if (next && next.contains(c)) warm();
+      if (c.dealt) return;                                     // (already face up: phones)
+      c.dealt = true;
       if (!c.matches(':hover')) flip(c, 0, 900 * A.pace('deal'));                // (dealt face up, unless you're already pointing at it)
     });
   }, { threshold: 0.45 });
