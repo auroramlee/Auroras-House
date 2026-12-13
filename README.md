@@ -36,6 +36,13 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 - `assets/` images and videos, `fonts/` PP Mori. The Adobe Fonts kit `wzm6vjt` loads from Adobe:
   the site's domain must be on the kit's allowed list.
 
+## Galleries
+`python3 tools/gallery.py` lays every project gallery out with one rhythm: rows of one or two pictures, each
+its own shape (nothing cropped): wide pictures go round full, half, set in, half; square and tall ones are
+small, alternating sides; two together sit at the same height. Captions go under their row. Spacing in three
+steps (gutter, middle, wide). After changing a gallery's layout, measure the sizes again
+(`tools/measure.py`, then `tools/images.py measurements.json`).
+
 ## Pictures
 `python3 tools/images.py [measurements.json]` (after `tools/nextcards.py`, before `tools/pages.py`):
 - every picture gets smaller copies (`-p-500.webp` …) in its `srcset`, with a `sizes` measured in a browser,

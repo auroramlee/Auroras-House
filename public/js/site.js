@@ -279,37 +279,6 @@ try {
         rootMargin: '200px'
       }) : null;
 
-    function snap(r, L) {
-      function A(x) {
-        return Math.abs(Math.log(r / x[0]))
-      }
-      var b = L[0];
-      L.forEach(function(x) {
-        if (A(x) < A(b)) b = x
-      });
-      return b
-    }
-
-    function fit(c, v) {
-      var r = v.videoWidth / v.videoHeight;
-      if (!r) return;
-      var row = c.parentElement,
-        n = row ? [].filter.call(row.children, function(e) {
-          return e.classList.contains('gallery-cell') && getComputedStyle(e).display != 'none'
-        }).length : 2;
-      if (n != 1) return;
-      var b = snap(r, [
-        [16 / 9, '16 / 9', 'w'],
-        [1.5, '3 / 2', 'w'],
-        [4 / 3, '4 / 3', 'w'],
-        [2, '2 / 1', 'w'],
-        [1, '1 / 1', 'c'],
-        [.8, '4 / 5', 'p']
-      ]);
-      c.style.aspectRatio = b[1];
-      c.setAttribute('data-span', b[2])
-    }
-
     function init() {
       d.querySelectorAll('[data-video]').forEach(function(c) {
         var u = (c.getAttribute('data-video') || '').trim();
@@ -324,7 +293,6 @@ try {
         if (img && (img.currentSrc || img.src)) v.poster = img.currentSrc || img.src;
         c.insertBefore(v, c.firstChild);
         if (img) img.style.visibility = 'hidden';
-        v.addEventListener('loadedmetadata', function () { fit(c, v); });
         io ? io.observe(v) : (v.autoplay = true, v.play())
       })
     }
