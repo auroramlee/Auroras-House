@@ -2027,54 +2027,75 @@ try {
   opened(function () { cards.forEach(function (c) { io.observe(c); }); });
 
   // Opening the next project from its card, like opening one from Works: the card closes to a line across
-  // its middle, and from that line the project's main image opens to the whole screen (it becomes the next
-  // page's, so nothing jumps), while the corner titles flip over to the next project's name
+  // its middle; on that line the next project's name appears, top and bottom, and the two ride the edges of
+  // its main image opening behind them out to the corners, pushing this page's corner titles off ahead of
+  // them, carrying a little past (never off the screen) and clicking into place. Then the next page takes
+  // over, the image as its main image and the names as its corner titles, so nothing jumps.
   var next = d.querySelector('.am-deal-next');
   if (next) next.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || next.dataset.going) return;
     e.preventDefault(); next.dataset.going = '1';
     var c = next.querySelector('.am-pcard'), inner = c.querySelector('.am-pcard-inner'), label = c.querySelector('.am-next-label');
-    var r = inner.getBoundingClientRect(), cy = r.top + r.height / 2, hero = next.dataset.hero;
+    var r = inner.getBoundingClientRect(), cy = r.top + r.height / 2, H = innerHeight, hero = next.dataset.hero;
     var name = (next.getAttribute('aria-label') || '').replace(/^Next project:\s*/, '');
-    var box = d.createElement('div');                          // the main image, opening from the line
-    box.style.cssText = 'position:fixed;inset:0;z-index:9500;pointer-events:none;visibility:hidden;background:' +
-      (hero ? 'var(--_colours---grey--900) url("' + hero + '") center / cover no-repeat' : getComputedStyle(c.querySelector('.am-pcard-face')).backgroundColor);
-    d.body.appendChild(box);
+    function fixed(el, z) { el.style.cssText += ';position:fixed;margin:0;z-index:' + z + ';pointer-events:none'; d.body.appendChild(el); return el; }
+    var box = fixed(d.createElement('div'), 9500);             // the main image, opening from the line
+    box.style.inset = '0'; box.style.visibility = 'hidden';
+    box.style.background = hero ? 'var(--_colours---grey--900) url("' + hero + '") center / cover no-repeat' : getComputedStyle(c.querySelector('.am-pcard-face')).backgroundColor;
     if (hero) new Image().src = hero;
     if (label) label.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
-    var P1 = 420, P3 = 820, flipped = false, t0 = performance.now();
+    // the corner titles now, and the names that will take their places
+    var rows = [d.querySelector('.title-row:not(.bottom)'), d.querySelector('.title-row.bottom')];
+    var names = rows.map(function (row, k) {
+      var t = row && row.querySelector(':scope > .title-style');
+      if (!t) return null;
+      var dr = t.getBoundingClientRect(), ts = getComputedStyle(t), el = fixed(d.createElement('div'), 9600);
+      el.className = 'title-style'; el.textContent = name; el.style.whiteSpace = 'nowrap'; el.style.visibility = 'hidden';
+      ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'textTransform', 'lineHeight', 'color'].forEach(function (p) { el.style[p] = ts[p]; });
+      el.style.transformOrigin = '0 0'; if (k) el.style.transform = 'rotate(180deg) translate(-100%,-100%)';
+      row.style.setProperty('z-index', '9550', 'important');   // (above the image, below the names)
+      return { el: el, row: row, rr: row.getBoundingClientRect(), d: dr, w: el.offsetWidth, h: el.offsetHeight };
+    });
+    function past(e, dist, room) { return e <= 1 ? 0 : (e - 1) / 0.05 * Math.max(0, Math.min(0.05 * Math.abs(dist), room - 4)); }
+    var P1 = 420, P3 = 820, t0 = performance.now();
     (function f(now) {
-      var ms = now - t0, e1 = A.travel(ms, P1, 0.14, 0), e3 = A.travel(ms - P1, P3, 0.05, 0);
+      var ms = now - t0, e1 = A.travel(ms, P1, 0.14, 0), e3 = A.travel(ms - P1, P3, 0.05, 0.05), c3 = Math.min(1, e3);
       // 1. the card closes to its middle (first swelling a touch: the wind-up)
       inner.style.clipPath = 'inset(' + Math.max(0, e1) * 50 + '% 0 ' + Math.max(0, e1) * 50 + '% 0)';
       inner.style.scale = e1 < 0 ? (1 - e1 * 0.12).toFixed(4) : '';
       if (e1 >= 1) c.style.visibility = 'hidden';
-      // 2. the image opens from that line (first narrowing a touch the other way), the titles flip over
+      // 2. the names ride out from the line to the corners, the image opening between them
       if (ms >= P1) {
         box.style.visibility = 'visible';
-        var k = Math.max(0, e3);
-        box.style.clipPath = 'inset(' + (cy * (1 - k)).toFixed(1) + 'px 0 ' + ((innerHeight - cy) * (1 - k)).toFixed(1) + 'px 0)';
-        if (!flipped && name) { flipped = true; [].forEach.call(d.querySelectorAll('.title-row > .title-style'), function (t) { retitle(t, name); }); }
+        var edges = [cy, cy], tail = Math.pow(Math.max(0, c3), 8);
+        names.forEach(function (n, k) {
+          if (!n) return;
+          n.el.style.visibility = 'visible';
+          var top = k ? cy + (n.d.top - cy) * c3 + past(e3, n.d.top - cy, H - n.d.top - n.h)
+                      : (cy - n.h) + (n.d.top - cy + n.h) * c3 - past(e3, cy - n.h - n.d.top, n.d.top);
+          n.el.style.left = (k ? n.d.right - n.w : n.d.left) + 'px'; n.el.style.top = top + 'px';
+          edges[k] = k ? top + (H - top) * tail : (top + n.h) * (1 - tail);
+          // this page's corner title is pushed ahead of the name, and on off the screen
+          var y = 0, rr = n.rr;
+          if (!k) { var reach = rr.bottom - top; if (reach > 0) y = -reach * (rr.bottom + 12) / Math.max(1, rr.bottom - n.d.top); }
+          else { var reach2 = (top + n.h) - rr.top; if (reach2 > 0) y = reach2 * (H - rr.top + 12) / Math.max(1, n.d.bottom - rr.top); }
+          n.row.style.translate = y ? '0 ' + y.toFixed(2) + 'px' : '';
+        });
+        if (!names[0]) edges[0] = cy * (1 - c3);
+        if (!names[1]) edges[1] = cy + (H - cy) * c3;
+        box.style.clipPath = 'inset(' + Math.max(0, edges[0]).toFixed(1) + 'px 0 ' + Math.max(0, H - edges[1]).toFixed(1) + 'px 0)';
       }
       if (ms < P1 + P3) { requestAnimationFrame(f); return; }
-      // hand over to the next page: this image is its main image
+      // hand over to the next page: this image is its main image, these names its corner titles (and this
+      // page's own main image and titles stand aside, or the browser gives up the handover and just loads)
       [].forEach.call(d.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
+      [].forEach.call(d.querySelectorAll('.hero-image, .title-row'), function (el) { el.style.viewTransitionName = 'none'; });
       box.style.viewTransitionName = 'am-hero';
+      if (names[0]) names[0].el.style.viewTransitionName = 'am-title-top';
+      if (names[1]) names[1].el.style.viewTransitionName = 'am-title-bottom';
       try { sessionStorage.setItem('am-vt', '1'); } catch (_) {}
       location.href = next.href;
     })(t0);
   });
-  // a corner title flipping over to another name: its letters turn away, the new ones turn in
-  function retitle(t, text) {
-    var cs = [].slice.call(t.querySelectorAll('.am-ch')), out = 160, step = 24;
-    if (!cs.length || !window.AMFlip) { t.textContent = text; return; }
-    cs.forEach(function (ch, i) { ch.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(90deg)' }], { duration: out, delay: i * step, easing: A.cssIn, fill: 'forwards' }); });
-    setTimeout(function () {
-      t.removeAttribute('data-am-split'); t.classList.remove('am-split'); t.textContent = text; AMFlip.split(t);
-      [].forEach.call(t.querySelectorAll('.am-ch'), function (ch, i) {
-        ch.animate([{ transform: 'perspective(600px) rotateX(-90deg)' }, { transform: 'perspective(600px) rotateX(0deg)' }], { duration: 260, delay: i * step, easing: A.cssOut, fill: 'backwards' });
-      });
-    }, out + (cs.length - 1) * step);
-  }
 })();
 } catch (e) { console.error('Project card', e); }
