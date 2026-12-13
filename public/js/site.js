@@ -787,7 +787,6 @@ try {
   var PANEL = { works: '/', about: '/about', contact: '/contact' };
   var shell = H.classList.contains('page-panels');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var E = function (t) { return window.AM ? AM.ease(t) : t; };
   var at, LIST;
   // the page showing, and the pages listed under its title (carrying on round from it)
   function setHere(path) {
@@ -899,23 +898,18 @@ try {
       if (tw) tw.stop = true;
       var from = u, ms = reduce ? 1 : 700 * Math.abs(target - from) + 1, t0 = performance.now(), me = tw = { stop: false };
       var wind = moving || reduce || Math.abs(target - from) < 0.5 ? 0 : AM.PULL;
+      // opening: the name lifts (a give) and the list sets off as it clicks back, carrying on a touch past
+      // open (pushing the name) and clicking back; shutting: one travel, sinking a touch first (its wind-up)
+      var over = target === 1 && from < 0.5 && !reduce ? 0.08 : 0, all = target === 1 ? wind + ms + (over ? AM.CLICK : 0) : wind + ms;
       (function f(now) {
         if (me.stop) return;
-        var t = now - t0, w = AM.pull(t / wind);
-        if (t < wind) {
-          if (target === 1) { apply(); title.style.translate = '0 ' + AM.give(t, -9).toFixed(2) + 'px'; }
-          else { u = 1 + 0.09 * w; apply(); }
-          requestAnimationFrame(f); return;
-        }
-        if (wind && !me.from) { me.from = true; from = u; }
-        // (opening from shut, the list carries on a touch past open, pushing the name, then clicks back)
-        var over = target === 1 && from < 0.5 && !reduce ? 0.08 : 0, k = Math.min(1, (t - wind) / (ms + (over ? AM.CLICK : 0)));
-        u = from + (target - from) * (over ? AM.travel(t - wind, ms + AM.CLICK, 0, over) : E(k)); apply();
-        if (target === 1 && wind && !title.style.translate) {     // (the lift clicks back as the list sets off)
-          var lift = AM.give(t, -9);
-          if (lift) title.style.translate = '0 ' + lift.toFixed(2) + 'px';
-        }
-        if (k < 1) requestAnimationFrame(f);
+        var t = now - t0;
+        if (target === 1) {
+          if (wind) { var lift = AM.give(t, -9); title.style.translate = lift ? '0 ' + lift.toFixed(2) + 'px' : ''; }
+          u = t <= wind ? from : from + (target - from) * AM.travel(t - wind, all - wind, 0, over);
+        } else u = from + (target - from) * AM.travel(t, all, wind ? 0.09 / Math.abs(target - from) : 0, 0);
+        apply();
+        if (t < all) requestAnimationFrame(f); else { u = target; apply(); }
       })(t0);
     }
     apply();
@@ -964,7 +958,8 @@ try {
       row.classList.add('is-spinning');
       // the whole spin as one travel: wound up a third of a line the wrong way, flung round, carried a third
       // of a line past, then clicked back onto the page's own lines
-      var y = 0, v = 0, DUR = 900, WIND = 0.3 / target, OVER = 0.3 / target, t0 = performance.now(), last = t0, ticks = 0, passed = 0;
+      // (shorter hops round are quicker: the nearest page about 15% less; and quicker again once seen this visit)
+      var y = 0, v = 0, DUR = 900 * AM.pace('spin') * (0.85 + 0.15 * k / Math.max(1, n - 1)), WIND = 0.3 / target, OVER = 0.3 / target, t0 = performance.now(), last = t0, ticks = 0, passed = 0;
       var loud = row === drops[0].row;                         // (one tick for both corners)
       (function f(now) {
         var ms = now - t0, y0 = y;
@@ -1155,10 +1150,10 @@ try {
       if (/\s/.test(ch)) return;
       var s = cs[k++];
       if (s.textContent === ch) return;
-      var a = s.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(90deg)' }], { duration: 160, delay: (k - 1) * 30, easing: AM.cssIn, fill: 'forwards' });
+      var a = s.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(90deg)' }], { duration: 210, delay: (k - 1) * 30, easing: AM.cssIn, fill: 'forwards' });
       a.onfinish = function () {
         s.textContent = ch; a.cancel();
-        s.animate([{ transform: 'perspective(600px) rotateX(-90deg)' }, { transform: 'perspective(600px) rotateX(0deg)' }], { duration: 260, easing: AM.cssOut });
+        s.animate([{ transform: 'perspective(600px) rotateX(-90deg)' }, { transform: 'perspective(600px) rotateX(0deg)' }], { duration: 210, easing: AM.cssOut });
       };
     });
     el.setAttribute('aria-label', text.trim());
@@ -1474,7 +1469,7 @@ try {
   // The cards: they lean with the colours passing through them, as hard as the colours are going, so most
   // at the start of a swipe (when your swipe is strongest) and less as it slows; when the last colour lands
   // they're knocked on a little the way it was going (squashed sideways), then click back into place
-  // (AM.pull / AM.click: heavy and sharp, no bounce). No wind-up: you're dragging them.
+  // (the same knock as AM.give, no bounce). No wind-up: you're dragging them.
   // swing: how hard you're swiping right now (each bit of scroll adds to it, and it dies away in ~0.2s)
   var PUSH = { k: 300, max: 24, gain: 0.3, fade: 5 };
   // ...stretched sideways a little with it (never up and down)
@@ -1637,6 +1632,11 @@ try {
       }
     }
 
+    // a knock: from a, out to b (fast at first), then back to rest at 0, the two meeting in G2 (like AM.give)
+    function knock(a, b, ms) {
+      var P = AM.PULL, s = (b - a) / (P * P);
+      return ms < P ? AM.q5(a, 0, 12 * s, b, 0, -6 * s, P)(ms) : AM.q5(b, 0, -6 * s, 0, 0, 0, AM.CLICK)(ms - P);
+    }
     // the cards: leaning with the colours moving through them, and stretched by the rubber band
     function move(dt, now) {
       if (now - lastIn > 90) { bandV += (-260 * band - 22 * bandV) * dt; band += bandV * dt; } else bandV = 0;
@@ -1645,9 +1645,8 @@ try {
       var moving = CARDS.some(function (C) { return C.sweeps.length; });
       if (S.slam && !moving) {
         // landed: knocked on the way the colour was going (the pull, squashed sideways), then the click back
-        var ms = now - S.slam.t0, P1 = AM.PULL, P2 = AM.CLICK;
-        if (ms < P1) { var e = AM.pull(ms / P1); S.p = S.slam.from + S.slam.amp * e; S.st = S.slam.from2 + (S.slam.sq - S.slam.from2) * e; }
-        else if (ms < P1 + P2) { var c = 1 - AM.click((ms - P1) / P2); S.p = (S.slam.from + S.slam.amp) * c; S.st = S.slam.sq * c; }
+        var ms = now - S.slam.t0;
+        if (ms < AM.GIVE) { S.p = knock(S.slam.from, S.slam.from + S.slam.amp, ms); S.st = knock(S.slam.from2, S.slam.sq, ms); }
         else { S.p = S.pv = S.st = S.sv = 0; S.slam = null; }
       } else {
         if (moving) S.slam = null;
@@ -1894,9 +1893,11 @@ try {
   var d = document, A = window.AM, cards = [].slice.call(d.querySelectorAll('.am-deal .am-pcard'));
   if (!cards.length || !A || A.reduce || !('IntersectionObserver' in window)) return;
   function turn(inner, deg) { inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : ''; }
-  // turn a card over to face up (to 0) or down (180), from wherever it is, with the site's travel
+  // turn a card over to face up (to 0) or down (180), from wherever it is, with the site's travel (part of
+  // the way round, caught mid-turn, takes less time)
   function flip(c, to, dur) {
     var inner = c.querySelector('.am-pcard-inner'), from = c.deg, t0 = performance.now(), id = c.flipId = (c.flipId || 0) + 1;
+    dur *= Math.max(0.5, Math.abs(to - from) / 180);
     (function f(now) {
       if (id !== c.flipId) return;                             // (turned the other way meanwhile)
       var ms = now - t0;
@@ -1907,8 +1908,9 @@ try {
   cards.forEach(function (c) { c.deg = 180; turn(c.querySelector('.am-pcard-inner'), 180); });
   // pointing at a dealt card turns it back over to its picture; moving away turns it face up again
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) cards.forEach(function (c) {
-    c.addEventListener('mouseenter', function () { if (c.dealt) flip(c, 180, 700); });
-    c.addEventListener('mouseleave', function () { if (c.dealt) flip(c, 0, 700); });
+    var hov = function (to) { if (c.dealt) flip(c, to, 700 * (c.seen ? .7 : 1)); c.seen = true; };
+    c.addEventListener('mouseenter', function () { hov(180); });
+    c.addEventListener('mouseleave', function () { hov(0); });
   });
   var D = d.documentElement;
   function opened(cb) {                                         // (not while the loading curtain is still up)
@@ -1923,7 +1925,7 @@ try {
       var c = e.target;
       c.dealt = true;
       if (next && next.contains(c)) warm();
-      if (!c.matches(':hover')) flip(c, 0, 900);                // (dealt face up, unless you're already pointing at it)
+      if (!c.matches(':hover')) flip(c, 0, 900 * A.pace('deal'));                // (dealt face up, unless you're already pointing at it)
     });
   }, { threshold: 0.45 });
   opened(function () { cards.forEach(function (c) { io.observe(c); }); });
@@ -1967,12 +1969,14 @@ try {
       row.style.setProperty('z-index', '9550', 'important');   // (above the image, below the names)
       return { el: el, row: row, rr: row.getBoundingClientRect(), d: dr, w: el.offsetWidth, h1: el.offsetHeight };
     });
-    var P1 = 420, P2 = 300, P3 = 520, P4 = 820, ALL = P1 + P2 + P3 + P4, T = A.travel;
+    // four stages, each starting as the one before is 70% through; quicker once seen this visit (AM.pace)
+    var pc = A.pace('next'), P1 = 420 * pc, P2 = 300 * pc, P3 = 520 * pc, P4 = 820 * pc, T = A.travel;
+    var S2 = P1 * A.OVERLAP, S3 = S2 + P2 * A.OVERLAP, S4 = S3 + P3 * A.OVERLAP, ALL = S4 + P4;
     function past(e, dist, room) { return A.past(e, 0.05, dist, room); }
     function lerp(a, b, t) { return a + (b - a) * t; }
     function draw(t) {
       var ms = t * ALL;
-      var e1 = T(ms, P1, 0.14, 0), e2 = T(ms - P1, P2, 0, 0.15), e3 = T(ms - P1 - P2, P3, 0, 0), e4 = T(ms - P1 - P2 - P3, P4, 0.05, 0.05);
+      var e1 = T(ms, P1, 0.14, 0), e2 = T(ms - S2, P2, 0, 0.15), e3 = T(ms - S3, P3, 0, 0), e4 = T(ms - S4, P4, 0.05, 0.05);
       var c4 = Math.min(1, e4), tail = Math.pow(Math.max(0, c4), 8), edges = [cy, cy];
       inner.style.clipPath = 'inset(' + Math.max(0, e1) * 50 + '% 0 ' + Math.max(0, e1) * 50 + '% 0)';
       inner.style.scale = e1 < 0 ? (1 - e1 * 0.12).toFixed(4) : '';
@@ -1981,11 +1985,11 @@ try {
       names.forEach(function (n, k) {
         if (!n) return;
         var el = n.el;
-        el.style.visibility = ms > P1 ? 'visible' : 'hidden';
+        el.style.visibility = ms > S2 ? 'visible' : 'hidden';
         var w = n.w, h = n.h1;
         var left = k ? lerp(r.right, n.d.right, e3) - w : lerp(r.left, n.d.left, e3);
         var top;
-        if (ms <= P1 + P2 + P3) {                              // popping up from the line, then side by side at it
+        if (ms <= S4) {                              // popping up from the line, then side by side at it
           var rise = h * e2;
           top = k ? cy + rise - h : cy - rise;
           var hidden = Math.max(0, h - rise);                  // (the part still behind the line)
@@ -2010,7 +2014,7 @@ try {
     }
     // where the opening's edges are at time t, without moving anything (for the page closing over it, coming back)
     function edgesAt(t) {
-      var ms = t * ALL, e4 = T(ms - P1 - P2 - P3, P4, 0.05, 0.05), c4 = Math.min(1, e4), tail = Math.pow(Math.max(0, c4), 8), out = [cy, cy];
+      var ms = t * ALL, e4 = T(ms - S4, P4, 0.05, 0.05), c4 = Math.min(1, e4), tail = Math.pow(Math.max(0, c4), 8), out = [cy, cy];
       if (e4 <= 0) return out;
       names.forEach(function (n, k) {
         if (!n) { out[k] = k ? lerp(cy, H, c4) : lerp(cy, 0, c4); return; }

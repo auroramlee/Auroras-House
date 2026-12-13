@@ -43,11 +43,10 @@ try {
     return bz(0, 1, u);
   }
   var CSS = 'cubic-bezier(.66, 0, .01, 1)';
-  // the rest of the family (the same in css/site.css as --am-in, --am-out, --am-inout, --am-pull, --am-click):
-  // a symmetrical in-and-out and its two halves (things that turn over: letters, the little loader), and
-  // the pull and click of AM.give as CSS curves (pressing and letting go)
-  var CURVES = { cssIn: 'cubic-bezier(.66, 0, 1, 1)', cssOut: 'cubic-bezier(0, 0, .34, 1)', 
-    cssPull: 'cubic-bezier(.5, 1, .89, 1)', cssClick: 'cubic-bezier(.32, 0, .67, 0)' };
+  // the rest of the family (the same in css/site.css as --am-in, --am-out, --am-inout): the symmetrical
+  // in-and-out and its two exact halves (split at its middle, so played one after the other in equal times
+  // they join in G2: things that turn over, like letters)
+  var CURVES = { cssIn: 'cubic-bezier(.66, 0, .83, .5)', cssOut: 'cubic-bezier(.17, .5, .34, 1)' };
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Page-to-page morphs (cross-document View Transitions) ----
@@ -134,35 +133,52 @@ try {
     });
   }
 
-  // The site's give: a pull (quick, easing out to its furthest) and a click back (accelerating into place
-  // and stopping dead: heavy and sharp, no bounce). AM.pull(t) / AM.click(t): 0..1 over each part's time.
-  // AM.give(ms, amount): the whole thing, ms after it started: how far out it is (0 when it's over).
+  // G2: wherever two pieces of a motion meet, they meet in place, in speed and in acceleration, so nothing
+  // jolts at the join. AM.q5(p0, v0, a0, p1, v1, a1, T): the smooth piece (a quintic) going from p0 at speed
+  // v0 and acceleration a0 to p1 at v1, a1, over T ms (speeds per ms): a function of ms.
+  function q5(p0, v0, a0, p1, v1, a1, T) {
+    v0 *= T; v1 *= T; a0 *= T * T; a1 *= T * T;
+    var dd = p1 - p0, c3 = 10 * dd - 6 * v0 - 4 * v1 - 1.5 * a0 + .5 * a1, c4 = -15 * dd + 8 * v0 + 7 * v1 + 1.5 * a0 - a1,
+      c5 = 6 * dd - 3 * v0 - 3 * v1 - .5 * a0 + .5 * a1;
+    return function (ms) { var t = Math.max(0, Math.min(1, ms / T)); return p0 + t * (v0 + t * (a0 / 2 + t * (c3 + t * (c4 + t * c5)))); };
+  }
+  // AM.land(x0, v0, a0, x1, T): from x0, moving (v0, a0: a spring, say), into place at x1, coming to rest
+  // over T ms: the click back after something has carried past
+  function land(x0, v0, a0, x1, T) { return q5(x0, v0, a0, x1, 0, 0, T); }
+
+  // The site's give: a pull out to its furthest (fast at first) and a click back into place, the two meeting
+  // in G2 and the click easing out to rest. AM.give(ms, amount): how far out it is ms after it started
+  // (0 when it's over).
   var PULL = 100, CLICK = 150;
-  function pull(t) { t = Math.max(0, Math.min(1, t)); return 1 - (1 - t) * (1 - t); }
-  function click(t) { t = Math.max(0, Math.min(1, t)); return t * t * t; }
+  var gOut = q5(0, 0, 12 / (PULL * PULL), 1, 0, -6 / (PULL * PULL), PULL), gBack = q5(1, 0, -6 / (PULL * PULL), 0, 0, 0, CLICK);
   function give(ms, amount) {
     if (reduce || ms <= 0 || ms >= PULL + CLICK) return 0;
-    return amount * (ms < PULL ? pull(ms / PULL) : 1 - click((ms - PULL) / CLICK));
+    return amount * (ms < PULL ? gOut(ms) : gBack(ms - PULL));
   }
   // AM.travel(ms, dur, wind, over): a whole triggered move as progress 0..1, the same shape everywhere:
-  // a wind-up the other way (to -wind, over PULL), the move itself on the site curve carrying on past its
-  // place (to 1 + over), then the click back (over CLICK), stopping dead. dur is all of it, start to end.
-  // CUT: where the move hands over to the click back when it carries past, as a fraction of the curve's
-  // time. 1 = the whole of 66/99, its long slow end included (a brief hang at the furthest point before the
-  // click); below 1 cuts that end off (0.8 is about where it's 97% there) for a sharper turn.
-  var CUT = 1;
+  // a wind-up the other way (to -wind, over PULL), the move itself on 66/99, untouched, carrying on past its
+  // place (to 1 + over), then the click back (over CLICK) easing into rest. dur is all of it. The pieces
+  // join in G2: the wind-up ends turning with 66/99's own starting acceleration, and the click back starts
+  // with its closing one (66/99: 6 / (3 x .66)^2 at the start, -6 / (3 x .99)^2 at the end, per its time^2).
+  var EA0 = 6 / (1.98 * 1.98), EA1 = -6 / (2.97 * 2.97);
   function travel(ms, dur, wind, over) {
     if (reduce) return ms > 0 ? 1 : 0;
-    var w = wind ? PULL : 0, c = over ? CLICK : 0, mid = Math.max(1, dur - w - c), cut = over ? CUT : 1;
+    var w = wind ? PULL : 0, c = over ? CLICK : 0, mid = Math.max(1, dur - w - c), span = 1 + over + wind;
     if (ms <= 0) return 0;
-    if (ms < w) return -wind * pull(ms / w);
+    if (ms < w) return q5(0, 0, 0, -wind, 0, span * EA0 / (mid * mid), w)(ms);
     ms -= w;
-    var span = 1 + over + wind;
-    if (ms < mid) return -wind + span * ease(cut * ms / mid) / ease(cut);
-    var top = 1 + over;                                        // its furthest
+    if (ms < mid) return -wind + span * ease(ms / mid);
     ms -= mid;
-    return ms < c ? top + (1 - top) * click(ms / c) : 1;
+    return ms < c ? q5(1 + over, 0, span * EA1 / (mid * mid), 1, 0, 0, c)(ms) : 1;
   }
+  // AM.pace(kind): how long a move takes this time, as a share of its full length: the first time in a
+  // visit it plays in full (1); seen before, it's quicker (.7)
+  function pace(kind) {
+    try { var k = 'am-seen-' + kind, seen = sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); return seen ? .7 : 1; } catch (_) { return 1; }
+  }
+  // the pull and click as CSS curves (pressing and letting go), written out from the same pieces
+  function lin(f) { for (var i = 0, o = []; i <= 24; i++) o.push(+f(i / 24).toFixed(3)); return 'linear(' + o.join(', ') + ')'; }
+  var cssPull = lin(function (t) { return gOut(t * PULL); }), cssClick = lin(function (t) { return 1 - gBack(t * CLICK); });
   // AM.past(e, over, dist, room): how far something travelling dist carries on past its place while its
   // progress e is over 1 (an AM.travel with that over): the overshoot's own shape, but never further than
   // the room it has (less a few pixels), so a name never goes off the screen
@@ -184,7 +200,8 @@ try {
     }, function () {});
     vt.finished.finally(function () { D.classList.remove('am-closing'); });
   }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, give: give, travel: travel, past: past, closeOver: closeOver, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK };
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, q5: q5, land: land, give: give, travel: travel, pace: pace, past: past, closeOver: closeOver,
+    cssPull: cssPull, cssClick: cssClick, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK, OVERLAP: .7 };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();
 } catch (e) { console.error('head: motion', e); }

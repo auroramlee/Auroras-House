@@ -153,11 +153,11 @@
   // Stretch, sideways only: moving, a picture's leading edge reaches out the way it's going (the trailing
   // edge stays put), more the faster it goes, up to 6%; let go, it eases off as it slows; as it's caught
   // as it turns back from just past its place (springTo), the rest clicks back
-  // to its shape: accelerating into place and stopping dead (AM.click), no bounce. (Only the pictures: the
+  // to its shape from just how it was moving, easing into rest (AM.land), no bounce. (Only the pictures: the
   // names stay as they are.)
   // st: how far the edge reaches, as a share of the width; + right, - left
   var ST = { max: 0.06, per: 0.011, k: 420, back: 180, fan: -200, depth: 900 };   // (fan: degrees of tilt per unit of stretch: 12deg at most; - leading edge towards you)
-  var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, shown = '', landed = false, snap = null, hold = 0;
+  var st = 0, stv = 0, stRaf = 0, lastPos = 0, lastT = 0, speed = 0, shown = '', landed = false, snap = null, hold = 0, sta = 0;
   function strain(now) {
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016; lastT = now;
     var inst = (pos - lastPos) / dt; lastPos = pos;
@@ -170,11 +170,11 @@
       // (let go and slowing, it eases off gradually rather than dropping with the speed; dragging: just your speed)
       if (!down && Math.sign(raw) === Math.sign(hold) && Math.abs(raw) < Math.abs(hold)) hold += (raw - hold) * Math.min(1, dt * 5); else hold = raw;
       var target = hold;
-      for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) { stv += (ST.k * (target - st) - 2 * Math.sqrt(ST.k) * stv) * h; st += stv * h; }
-    } else if (st) {                                           // landed: click back
-      if (!snap) snap = { from: st, t0: now };
+      for (var n = Math.ceil(dt / 0.008), h = dt / n; n--;) { sta = ST.k * (target - st) - 2 * Math.sqrt(ST.k) * stv; stv += sta * h; st += stv * h; }
+    } else if (st) {                                           // landed: click back (G2: from just how it was moving)
+      if (!snap) snap = { f: AM.land(st, stv / 1000, sta / 1e6, 0, ST.back), t0: now };
       var k = (now - snap.t0) / ST.back;
-      st = k >= 1 ? 0 : snap.from * (1 - AM.click(k)); stv = 0;
+      st = k >= 1 ? 0 : snap.f(now - snap.t0); stv = 0;
       if (!st) { snap = null; speed = 0; hold = 0; }
     }
     // drawn as one transform about the picture's centre: shifted by half the stretch (so the trailing edge
@@ -213,12 +213,14 @@
       if (!me.back) {
         for (var n = 3, h = dt / n; n--;) { sv += (K * (aim - offset) - C * sv) * h; offset += sv * h; }
         var past = over && (offset - target) * dir > 0;
-        if (past && (sv * dir < OVER.turn || (aim - offset) * dir < 0.008)) { me.back = { from: offset, t0: now }; landed = true; }   // at its furthest: back
+        if (past && (sv * dir < OVER.turn || (aim - offset) * dir < 0.008)) {   // at its furthest: back, joining in G2
+          me.back = { f: AM.land(offset, sv / 1000, (K * (aim - offset) - C * sv) / 1e6, target, OVER.back), t0: now }; landed = true;
+        }
         else if (!over && Math.abs(target - offset) < 0.0015 && Math.abs(sv) < 0.02) { offset = target; sv = 0; kick(); if (offTween === me) offTween = null; return; }
       }
       if (me.back) {
         var k = Math.min(1, (now - me.back.t0) / OVER.back);
-        offset = me.back.from + (target - me.back.from) * AM.click(k); sv = 0;
+        offset = me.back.f(now - me.back.t0); sv = 0;
         if (k >= 1) { offset = target; kick(); if (offTween === me) offTween = null; if (window.AMTap) AMTap(); return; }
       }
       kick(); requestAnimationFrame(frame);
@@ -326,14 +328,14 @@
     out.forEach(function (p) {
       var s = p[0], d = reduce ? 0 : p[1] * STEP;
       // once it's edge-on its job is done
-      s.animate(quarter(s.style.transform, 0, 90, true), { duration: F, delay: d, easing: IN, fill: 'forwards' })
+      s.animate(quarter(s.style.transform, 0, 90, true), { duration: F * 1.2, delay: d, easing: IN, fill: 'forwards' })
         .onfinish = function () { s.classList.add('fc-wait'); };
     });
     inn.forEach(function (p) {
       var s = p[0], d = (reduce ? 0 : p[1] * STEP) + F;
       // waiting edge-on for its turn, a card stays out of sight
       s.classList.add('fc-wait'); setTimeout(function () { s.classList.remove('fc-wait'); }, d);
-      var an = s.animate(quarter(s.style.transform, -90, 0), { duration: F * 1.4, delay: d, easing: OUT, fill: 'backwards' });
+      var an = s.animate(quarter(s.style.transform, -90, 0), { duration: F * 1.2, delay: d, easing: OUT, fill: 'backwards' });
       an.onfinish = function () { if (--left === 0) finish(); };
     });
     if (!inn.length) setTimeout(finish, F * 2);
@@ -442,7 +444,10 @@
     var labels = [s.querySelector('.card-corner .title-style'), s.querySelector('.card-corner-bottom .title-style')];
     var rowEls = [document.querySelector('.title-row:not(.bottom)'), document.querySelector('.title-row.bottom')];
     var rows = rowEls.map(function (r) { return r && r.querySelector(':scope > .title-style'); });
-    var P1 = reduce ? 1 : 420, P2 = reduce ? 1 : 520, P3 = reduce ? 1 : 820, ALL = P1 + P2 + P3, ease = AM.css;
+    // three stages, each starting as the one before it is 70% through (AM.OVERLAP), so it never waits on a
+    // tail; quicker once you've opened a project this visit (AM.pace)
+    var pc = AM.pace('project'), P1 = reduce ? 1 : 420 * pc, P2 = reduce ? 1 : 520 * pc, P3 = reduce ? 1 : 820 * pc;
+    var S2 = P1 * AM.OVERLAP, S3 = S2 + P2 * AM.OVERLAP, ALL = S3 + P3, ease = AM.css;
     // the others sliding away and the toggle fading (during the closing), as animations that can run backwards
     function run(el, kf, dur, delay) {
       var o = { duration: dur, delay: back ? ALL - dur - (delay || 0) : (delay || 0), easing: ease, fill: 'both' };
@@ -517,7 +522,7 @@
       // 2. across: they carry on a little past their corners, then click back
       // 3. out to the corners: a dip back towards the middle, then off, pushing the corner titles ahead,
       //    a little past the corner and a click back into it
-      var T = AM.travel, e1 = T(ms, P1, 0.14, 0), e2s = T(ms - P1, P2, 0, 0), e2 = T(ms - P1, P2, 0, OX), e3 = T(ms - P1 - P2, P3, 0.05, OY);
+      var T = AM.travel, e1 = T(ms, P1, 0.14, 0), e2s = T(ms - S2, P2, 0, 0), e2 = T(ms - S2, P2, 0, OX), e3 = T(ms - S3, P3, 0.05, OY);
       // 1. the mask closes to the middle
       var mt = lerp(mr.top, cy, e1), mb = lerp(mr.bottom, cy, e1);
       card.style.clipPath = 'inset(' + (mt - mr.top) + 'px 0 ' + (mr.bottom - mb) + 'px 0)';
@@ -533,7 +538,7 @@
         var left = k ? lerp(n.r.right, n.d.right, c2) - w + past(e2, OX, n.d.right - n.r.right, innerWidth - n.d.right)
                      : lerp(n.r.left, n.d.left, c2) - past(e2, OX, n.r.left - n.d.left, n.d.left);
         var top;
-        if (ms <= P1 + P2) top = k ? mb + g : mt - g - h;               // riding the mask's edges, then side by side at the middle
+        if (ms <= S3) top = k ? mb + g : mt - g - h;               // riding the mask's edges, then side by side at the middle
         else top = k ? lerp(cy, n.d.top, c3) + past(e3, OY, n.d.top - cy, innerHeight - n.d.top - h)
                      : lerp(cy - h, n.d.top, c3) - past(e3, OY, cy - h - n.d.top, n.d.top);
         el.style.left = left + 'px'; el.style.top = top + 'px';
@@ -560,7 +565,7 @@
     // where the opening's top and bottom edges are at time t, as a window onto the whole screen
     // (coming back, the project page itself closes like this: see 'pagereveal' below)
     function edgesAt(t) {
-      var e3 = AM.travel(t * ALL - P1 - P2, P3, 0.05, OY), tail = Math.pow(Math.max(0, Math.min(1, e3)), 8), out = [cy, cy];
+      var e3 = AM.travel(t * ALL - S3, P3, 0.05, OY), tail = Math.pow(Math.max(0, Math.min(1, e3)), 8), out = [cy, cy];
       if (e3 <= 0) return out;
       names.forEach(function (n, k) {
         if (!n) { out[k] = k ? lerp(cy, innerHeight, e3) : lerp(cy, 0, e3); return; }

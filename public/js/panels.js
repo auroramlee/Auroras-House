@@ -140,12 +140,12 @@
     start = page; X = 0; base = 0;
   }
   // Landing: the pages carry on a little past the page the way they were going (more the faster, OV),
-  // then at their furthest turn and click back into place, stopping dead, with a tap. One rebound, the
-  // same as everything else (AM.click), and gentler than opening a project.
+  // then at their furthest turn and click back into place, easing into rest (AM.land: G2 from the spring),
+  // with a tap. One rebound, the same as everything else, and gentler than opening a project.
   var OV = { base: 0.025, perSpeed: 0.006, max: 0.05, turn: 0.08, back: 180, pick: 0.025 };
   function back(me, target, now) {
     var k = Math.min(1, (now - me.back.t0) / OV.back);
-    X = me.back.from + (target - me.back.from) * AM.click(k);
+    X = me.back.f(now - me.back.t0);
     if (k < 1) return false;
     X = target; render(X, true); anim = null; land(); haptic(); return true;
   }
@@ -161,7 +161,8 @@
       if (!me.back) {
         for (var n = 4, h = dt / n; n--;) { v += (K * (aim - X) - C * v) * h; X += v * h; }
         var past = over && (X - target) * dir > 0;
-        if (past && (v * dir < OV.turn || (aim - X) * dir < 0.0015)) me.back = { from: X, t0: now };   // at its furthest: back
+        if (past && (v * dir < OV.turn || (aim - X) * dir < 0.0015))   // at its furthest: back, joining in G2
+          me.back = { f: AM.land(X, v / 1000, (K * (aim - X) - C * v) / 1e6, target, OV.back), t0: now };
         else if (!over && Math.abs(target - X) < 0.0008 && Math.abs(v) < 0.05) { X = target; render(X, true); anim = null; land(); return; }
       }
       if (me.back && back(me, target, now)) return;
@@ -177,7 +178,9 @@
     stop();
     var me = anim = { stop: false, target: target, page: current }, from = X, dir = Math.sign(target - from);
     var wind = moving || AM.reduce ? 0 : AM.PULL, over = AM.reduce || !dir ? 0 : OV.pick / Math.abs(target - from);
-    var t0 = performance.now(), dip = dir * DIP * innerHeight, ALL = D + (over ? AM.CLICK : 0);
+    // (one page along is quicker than two, and quicker again once seen this visit)
+    var hop = Math.min(2, Math.max(1, Math.abs(target - from))), dur = D * AM.pace('page') * (0.7 + 0.15 * hop);
+    var t0 = performance.now(), dip = dir * DIP * innerHeight, ALL = dur + (over ? AM.CLICK : 0);
     (function f(now) {
       if (me.stop) { if (wind && !me.wound) { windUp(me.page, 0); rows(0); } return; }
       var ms = now - t0;

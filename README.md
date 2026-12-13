@@ -38,7 +38,7 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 
 ## Motion
 The site curve is outgoing velocity 66%, incoming 99%: `cubic-bezier(.66, 0, .01, 1)` (`--am-ease` in
-CSS, `AM.ease` / `AM.css` in JS); its family (`--am-in/out/inout/pull/click`, `AM.css*`) covers the
+CSS, `AM.ease` / `AM.css` in JS); its family (`--am-inout` and its two exact halves `--am-in/out`, `AM.css*`) covers the
 rest. Anything your finger moves follows it exactly; letting go hands over to a spring that keeps your
 speed and can be caught again. Anything you trigger is one `AM.travel`: a wind-up the other way, the move
 on the curve carrying a little past its place, and a click back.
@@ -53,9 +53,15 @@ on the curve carrying a little past its place, and a click back.
 - Letters flip (`AMFlip` in `site.js`); everything you can tap sinks a little as you press it.
 
 The style: heavy and sharp. One axis per motion (sideways things stretch sideways only; nothing thins or
-moves on a second axis). A give is a pull and a click (`AM.pull` / `AM.click` in `head.js`): an exaggerated
-pull easing out to its furthest (~0.1s), then a click back, accelerating into place and stopping dead
-(~0.15s). No bounce after it.
+moves on a second axis). A give is a pull and a click (`AM.give` in `head.js`): an exaggerated
+pull out to its furthest (~0.1s), then a click back into place (~0.15s). No bounce after it.
+
+Every join is G2 (matched in place, speed and acceleration, `AM.q5`): the wind-up hands over to 66/99
+with its own starting acceleration, the click back takes over with its closing one, and a spring caught
+past its place lands from just how it was moving (`AM.land`). 66/99 itself is untouched in the middle.
+Multi-stage flights overlap (each stage starts when the one before is 70% through, `AM.OVERLAP`); a move
+seen before in the visit plays about 30% quicker (`AM.pace`); short hops (one page, the nearest spin, a
+card caught mid-turn) are quicker than long ones.
 
 Three rules run through all of it:
 - Follow-through: motion carries on past where it's going, then clicks back (the pages, the Works cards,
