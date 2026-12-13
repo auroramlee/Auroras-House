@@ -120,13 +120,6 @@ img {
   max-width: 100%;
   display: inline-block;
 }
-.w-inline-block {
-  max-width: 100%;
-  display: inline-block;
-}
-html[data-w-dynpage] [data-w-cloak] {
-  color: #0000 !important;
-}
 h1,
 h2 {
   margin-bottom: 10px;
@@ -540,12 +533,6 @@ img {
   line-height: 72px;
   text-decoration: none;
 }
-.body-style.next-project-text {
-  white-space: nowrap;
-  justify-content: flex-start;
-  align-items: center;
-  display: flex;
-}
 .caption-title {
   opacity: .5;
   color: var(--_colours---grey--900);
@@ -870,16 +857,6 @@ img {
   width: 100%;
   display: grid;
 }
-.next-project-link {
-  color: var(--_colours---grey--900);
-  grid-column: 2 / 7;
-  text-decoration: none;
-  display: block;
-}
-.next-project-name {
-  white-space: normal;
-  display: inline;
-}
 .nav-name-link {
   width: 100%;
   color: var(--_colours---grey--900);
@@ -1094,9 +1071,6 @@ img {
   .project-list-wide {
     grid-column: 1 / 7;
     grid-template-columns: 1fr 1fr;
-  }
-  .next-project-link {
-    grid-column-start: 1;
   }
   .nav-name-link {
     width: auto;

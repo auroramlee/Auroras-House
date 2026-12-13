@@ -63,9 +63,9 @@ try {
     D.classList.remove('am-ld', 'am-hold');
   }
 
+  // what grows into the next page's main image: the next project's card, or a link's own picture
   function cardMedia(a) {
-    var card = a.closest('.next-project,[data-next-project]') || a;
-    return card.querySelector('img,video');
+    return a.classList.contains('am-deal-next') ? a.querySelector('.am-pcard') : a.querySelector('img,video');
   }
 
   if (vt) {

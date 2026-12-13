@@ -390,9 +390,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .pn-dot { position: relative; padding-left: 12px; }
 .pn-dot::before { content: ""; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #e81900; }
 .pn-next::before { background: #778a79; }
-[data-next-project] svg { stroke-width: 1.36px; }
 .pn-num { margin-right: .35em; opacity: .5; }
-.next-project-name::before { content: "Next "; opacity: .33; }
 .project-list-wide a { white-space: nowrap; }
 /* projects not public yet: shown by name but not clickable (remove a line when one launches) */
 a[href$="-coming-soon"],
@@ -400,8 +398,9 @@ a[href="/nokia"] { pointer-events: none; cursor: default; }
 
 /* the project card (js: project card, and Colours for the swipe): the introduction as a playing card in the
    Works cards' shape (4:5), dealt onto a table; its colours are the project's own (data-pairs, the first
-   pair written into --am-pc-* so it's right before any script); its back is the project's Works card */
-.project.am-deal { background: var(--am-pc-table); min-height: 100svh; box-sizing: border-box;
+   pair written into --am-pc-* so it's right before any script); its back is the project's Works card.
+   The next project's card ends each page (.am-deal-next, a link; tools/nextcards.py writes it) */
+.am-deal { background: var(--am-pc-table); min-height: 100svh; box-sizing: border-box;
   padding: clamp(72px, 14vh, 160px) var(--_layout---grid-margin); display: flex; flex-direction: row; justify-content: center; align-items: center; }
 .am-pcard { width: clamp(300px, 34vw, 520px); max-width: 100%; aspect-ratio: 4 / 5; perspective: 1800px; }
 @media (max-width: 767px) { .am-pcard { width: min(88vw, 440px); } }
@@ -421,6 +420,8 @@ a[href="/nokia"] { pointer-events: none; cursor: default; }
   color: transparent; -webkit-background-clip: text; background-clip: text; background-repeat: no-repeat; }
 .am-inked .am-pcard-line { display: block; align-self: stretch; margin: auto 0; flex: 0 1 auto; }
 .am-pcard-back { transform: rotateY(180deg); background: var(--am-pc-card) center / cover no-repeat; }
+.am-deal-next { align-self: stretch; color: inherit; text-decoration: none; }
+.next-project:has(> .am-deal-next) { padding-top: 0; }
 
 /* the 404: a project page with nothing in it but a way back (corner titles, menus and top bar as usual) */
 .am-404-main { min-height: 100svh; display: flex; align-items: center; }

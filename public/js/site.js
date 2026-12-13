@@ -325,13 +325,15 @@ try {
       map[p[1]] = 1;
       if (p[1] === here) idx = i;
     });
-    var nx = idx >= 0 ? P[(idx + 1) % P.length] : null;
+    var SOON = ['/nokia'];                                     // (no page yet: never "next")
+    var nx = null;
+    if (idx >= 0) for (var k = 1; k < P.length && !nx; k++) { var c = P[(idx + k) % P.length]; if (SOON.indexOf(c[1]) < 0) nx = c; }
 
     function go() {
       var g = new Map(),
         L = [];
       [].forEach.call(Q('a[href]'), function(a) {
-        if (a.closest('[data-next-project],.top-bar,.fc')) return;
+        if (a.closest('.am-deal-next,.top-bar,.fc')) return;
         var u;
         try {
           u = new URL(a.href, location.href)
@@ -379,16 +381,6 @@ try {
       }
       cm();
       addEventListener('resize', cm);
-      [].forEach.call(Q('[data-next-project]'), function(n) {
-        var t = n.querySelector('.body-style'),
-          d = t && t.firstElementChild,
-          ar = t && t.lastElementChild;
-        if (!d || d === ar) return;
-        if (nx) {
-          n.href = nx[1];
-          d.textContent = nx[0]
-        }
-      });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
     else go();
@@ -2073,12 +2065,10 @@ try {
    and a click back into place). */
 try {
 (function () {
-  var d = document, sec = d.querySelector('.am-deal'), inner = sec && sec.querySelector('.am-pcard-inner');
-  if (!inner) return;
-  var A = window.AM;
-  if (!A || A.reduce || !('IntersectionObserver' in window)) return;
-  function turn(deg) { inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : ''; }
-  turn(180);
+  var d = document, A = window.AM, cards = [].slice.call(d.querySelectorAll('.am-deal .am-pcard'));
+  if (!cards.length || !A || A.reduce || !('IntersectionObserver' in window)) return;
+  function turn(inner, deg) { inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : ''; }
+  cards.forEach(function (c) { turn(c.firstElementChild, 180); });
   var D = d.documentElement;
   function opened(cb) {                                         // (not while the loading curtain is still up)
     if (!D.classList.contains('am-hold')) { cb(); return; }
@@ -2086,15 +2076,17 @@ try {
     mo.observe(D, { attributes: true, attributeFilter: ['class'] });
   }
   var io = new IntersectionObserver(function (es) {
-    if (!es[0].isIntersecting) return;
-    io.disconnect();
-    var t0 = performance.now(), DUR = 900;
-    (function f(now) {
-      var ms = now - t0;
-      turn(180 * (1 - A.travel(ms, DUR, 0.05, 0.04)));
-      if (ms < DUR) requestAnimationFrame(f); else turn(0);
-    })(t0);
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      var inner = e.target.firstElementChild, t0 = performance.now(), DUR = 900;
+      (function f(now) {
+        var ms = now - t0;
+        turn(inner, 180 * (1 - A.travel(ms, DUR, 0.05, 0.04)));
+        if (ms < DUR) requestAnimationFrame(f); else turn(inner, 0);
+      })(t0);
+    });
   }, { threshold: 0.45 });
-  opened(function () { io.observe(sec.querySelector('.am-pcard')); });
+  opened(function () { cards.forEach(function (c) { io.observe(c); }); });
 })();
 } catch (e) { console.error('Project card', e); }
