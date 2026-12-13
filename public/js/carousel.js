@@ -517,7 +517,7 @@
       // 2. across: they carry on a little past their corners, then click back
       // 3. out to the corners: a dip back towards the middle, then off, pushing the corner titles ahead,
       //    a little past the corner and a click back into it
-      var T = AM.travel, e1 = T(ms, P1, 0.14, 0), e2s = T(ms - P1, P2, 0, 0), e2 = T(ms - P1, P2, 0, 0.06), e3 = T(ms - P1 - P2, P3, 0.05, 0.05);
+      var T = AM.travel, e1 = T(ms, P1, 0.14, 0), e2s = T(ms - P1, P2, 0, 0), e2 = T(ms - P1, P2, 0, OX), e3 = T(ms - P1 - P2, P3, 0.05, OY);
       // 1. the mask closes to the middle
       var mt = lerp(mr.top, cy, e1), mb = lerp(mr.bottom, cy, e1);
       card.style.clipPath = 'inset(' + (mt - mr.top) + 'px 0 ' + (mr.bottom - mb) + 'px 0)';
@@ -529,10 +529,13 @@
         el.style.fontSize = lerp(n.fs0, n.fs1, e2s) + 'px';
         var w = el.offsetWidth, h = el.offsetHeight;
         // 2. across: the top name's left edge to the corner title's; the bottom name's right edge to its corner's
-        var left = k ? lerp(n.r.right, n.d.right, e2) - w : lerp(n.r.left, n.d.left, e2);
+        var c2 = Math.min(1, e2), c3 = Math.min(1, e3);
+        var left = k ? lerp(n.r.right, n.d.right, c2) - w + past(e2, OX, n.d.right - n.r.right, innerWidth - n.d.right)
+                     : lerp(n.r.left, n.d.left, c2) - past(e2, OX, n.r.left - n.d.left, n.d.left);
         var top;
         if (ms <= P1 + P2) top = k ? mb + g : mt - g - h;               // riding the mask's edges, then side by side at the middle
-        else top = k ? lerp(cy, n.d.top, e3) : lerp(cy - h, n.d.top, e3);
+        else top = k ? lerp(cy, n.d.top, c3) + past(e3, OY, n.d.top - cy, innerHeight - n.d.top - h)
+                     : lerp(cy - h, n.d.top, c3) - past(e3, OY, cy - h - n.d.top, n.d.top);
         el.style.left = left + 'px'; el.style.top = top + 'px';
         // the opening follows the name's inner edge, and right at the end runs on out to the screen's edge
         if (e3 > 0) { var tail = Math.pow(Math.min(1, e3), 8); edges[k] = k ? lerp(top, hr.bottom, tail) : lerp(top + h, hr.top, tail); }
@@ -550,14 +553,20 @@
       box.style.clipPath = 'inset(' + Math.max(0, edges[0] - hr.top) + 'px 0 ' + Math.max(0, hr.bottom - edges[1]) + 'px 0)';
       box.style.visibility = e3 > 0 ? 'visible' : 'hidden';
     }
+    // how far a name carries on past its place (e over 1): the overshoot's own shape, but never further than
+    // the room it has before the screen's edge (room, less a few pixels), so it never goes off the screen
+    var OX = 0.06, OY = 0.05;
+    function past(e, over, dist, room) { return e <= 1 ? 0 : (e - 1) / over * Math.max(0, Math.min(over * Math.abs(dist), room - 4)); }
     // where the opening's top and bottom edges are at time t, as a window onto the whole screen
     // (coming back, the project page itself closes like this: see 'pagereveal' below)
     function edgesAt(t) {
-      var e3 = AM.travel(t * ALL - P1 - P2, P3, 0.05, 0.05), tail = Math.pow(Math.max(0, Math.min(1, e3)), 8), out = [cy, cy];
+      var e3 = AM.travel(t * ALL - P1 - P2, P3, 0.05, OY), tail = Math.pow(Math.max(0, Math.min(1, e3)), 8), out = [cy, cy];
       if (e3 <= 0) return out;
       names.forEach(function (n, k) {
         if (!n) { out[k] = k ? lerp(cy, innerHeight, e3) : lerp(cy, 0, e3); return; }
-        var top = k ? lerp(cy, n.d.top, e3) : lerp(cy - n.h1, n.d.top, e3);
+        var c3 = Math.min(1, e3);
+        var top = k ? lerp(cy, n.d.top, c3) + past(e3, OY, n.d.top - cy, innerHeight - n.d.top - n.h1)
+                    : lerp(cy - n.h1, n.d.top, c3) - past(e3, OY, cy - n.h1 - n.d.top, n.d.top);
         out[k] = k ? lerp(top, innerHeight, tail) : lerp(top + n.h1, 0, tail);
       });
       return out;

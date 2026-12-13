@@ -6,7 +6,7 @@
      Custom cursor ........... the red dot
      Page background ......... the page colour follows the section on screen (project pages)
      Corner titles ........... kept on top, light on dark
-     Project list / Next ..... "next project" and the list of projects (project pages)
+     Project list ............ the order of the projects
      Top bar layering ........ links above the page, prefetch on hover
      Smooth scrolling ........ in-page links (project pages)
      Gallery videos .......... play only when on screen
@@ -278,7 +278,7 @@ try {
   console.error('Corner titles', e);
 }
 
-/* ---- Project list (order used by "next project") ---- */
+/* ---- Project list: the order of the projects (tools/nextcards.py reads it for each page's next card) ---- */
 try {
   window.AMProjects = [
     ["Burst", "/burst"],
@@ -301,92 +301,8 @@ try {
     ["Tuffnut", "/tuffnut"],
     ["Veillio", "/veillio"]
   ];
-  window.AMTop = ["/caterpilla-com", "/nokia", "/veillio"];
 } catch (e) {
   console.error('Project list', e);
-}
-
-/* ---- Next project + other projects links ---- */
-try {
-  (function() {
-    function Q(s) {
-      return document.querySelectorAll(s)
-    }
-    var P = window.AMProjects || [],
-      T = window.AMTop || [];
-
-    function clean(p) {
-      return p.replace(/\/+$/, '') || '/';
-    }
-    var here = clean(location.pathname),
-      idx = -1,
-      map = {};
-    P.forEach(function(p, i) {
-      map[p[1]] = 1;
-      if (p[1] === here) idx = i;
-    });
-    var SOON = ['/nokia'];                                     // (no page yet: never "next")
-    var nx = null;
-    if (idx >= 0) for (var k = 1; k < P.length && !nx; k++) { var c = P[(idx + k) % P.length]; if (SOON.indexOf(c[1]) < 0) nx = c; }
-
-    function go() {
-      var g = new Map(),
-        L = [];
-      [].forEach.call(Q('a[href]'), function(a) {
-        if (a.closest('.am-deal-next,.top-bar,.fc')) return;
-        var u;
-        try {
-          u = new URL(a.href, location.href)
-        } catch (e) {
-          return
-        }
-        if (u.origin !== location.origin || !map[clean(u.pathname)]) return;
-        var k = a.parentElement;
-        if (!g.has(k)) g.set(k, []);
-        g.get(k).push(a);
-      });
-      g.forEach(function(arr, par) {
-        if (arr.length < 6) return;
-        var f = document.createDocumentFragment();
-        P.forEach(function(p, i) {
-          var a = arr[0].cloneNode(false);
-          a.href = p[1];
-          a.textContent = p[0];
-          var ti = T.indexOf(p[1]);
-          if (ti >= 0) {
-            var sp = document.createElement('span');
-            sp.className = 'pn-num';
-            sp.textContent = '(' + (ti + 1) + ')';
-            a.insertBefore(sp, a.firstChild)
-          }
-          if (i === idx) a.classList.add('pn-dot');
-          else if (nx && p === nx) a.classList.add('pn-dot', 'pn-next');
-          f.appendChild(a);
-        });
-        par.insertBefore(f, arr[0]);
-        arr.forEach(function(a) {
-          a.remove()
-        });
-        L.push(par);
-      });
-
-      function cm() {
-        L.forEach(function(e) {
-          var c = getComputedStyle(e);
-          if (c.display !== 'grid') return;
-          var k = c.gridTemplateColumns.split(' ').length;
-          e.style.gridAutoFlow = 'column';
-          e.style.gridTemplateRows = 'auto repeat(' + Math.ceil(e.querySelectorAll(':scope>a').length / k) + ',auto)'
-        })
-      }
-      cm();
-      addEventListener('resize', cm);
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
-    else go();
-  })();
-} catch (e) {
-  console.error('Next project', e);
 }
 
 /* ---- Top bar layering (no fill behind it) ---- */
@@ -1739,7 +1655,11 @@ try {
       }
       return INK[c];
     }
-    function setBase(L, c) { L.base = c; if (L === P && showing()) { if (opt.ink) { if (window.AMTone) AMTone(); } else pageColour(c); } }
+    function setBase(L, c) {
+      L.base = c;
+      if (L === P && opt.ink) page.style.setProperty('--am-pc-tink', ink(c));   // (anything on the table reads too)
+      if (L === P && showing()) { if (opt.ink) { if (window.AMTone) AMTone(); } else pageColour(c); }
+    }
     // the page's colour, under everything and in the browser's own bars (Safari tints them from this)
     function pageColour(c) { H.style.backgroundColor = d.body.style.backgroundColor = c; H.style.setProperty('--am-page', c); var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
     ALL.forEach(function (L) { setBase(L, pairs[at][L.k]); paint(L); });
@@ -2063,13 +1983,28 @@ try {
    bottom (the main discipline in the corners). Its colours are the project's own (data-pairs: the table it's
    dealt on, and the card), and a swipe sideways sweeps through them like About and Contact (Colours, above).
    It lies face down, its back the project's Works card, until you reach it, then it's dealt: turned over with the site's travel (a pull back first, over on 66/99, on a little past,
-   and a click back into place). */
+   and a click back into place). Pointing at it turns it back over to the picture. */
 try {
 (function () {
   var d = document, A = window.AM, cards = [].slice.call(d.querySelectorAll('.am-deal .am-pcard'));
   if (!cards.length || !A || A.reduce || !('IntersectionObserver' in window)) return;
   function turn(inner, deg) { inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : ''; }
-  cards.forEach(function (c) { turn(c.firstElementChild, 180); });
+  // turn a card over to face up (to 0) or down (180), from wherever it is, with the site's travel
+  function flip(c, to, dur) {
+    var inner = c.querySelector('.am-pcard-inner'), from = c.deg, t0 = performance.now(), id = c.flipId = (c.flipId || 0) + 1;
+    (function f(now) {
+      if (id !== c.flipId) return;                             // (turned the other way meanwhile)
+      var ms = now - t0;
+      c.deg = from + (to - from) * A.travel(ms, dur, 0.05, 0.04); turn(inner, c.deg);
+      if (ms < dur) requestAnimationFrame(f); else { c.deg = to; turn(inner, to); }
+    })(t0);
+  }
+  cards.forEach(function (c) { c.deg = 180; turn(c.querySelector('.am-pcard-inner'), 180); });
+  // pointing at a dealt card turns it back over to its picture; moving away turns it face up again
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) cards.forEach(function (c) {
+    c.addEventListener('mouseenter', function () { if (c.dealt) flip(c, 180, 700); });
+    c.addEventListener('mouseleave', function () { if (c.dealt) flip(c, 0, 700); });
+  });
   var D = d.documentElement;
   function opened(cb) {                                         // (not while the loading curtain is still up)
     if (!D.classList.contains('am-hold')) { cb(); return; }
@@ -2080,12 +2015,9 @@ try {
     es.forEach(function (e) {
       if (!e.isIntersecting) return;
       io.unobserve(e.target);
-      var inner = e.target.firstElementChild, t0 = performance.now(), DUR = 900;
-      (function f(now) {
-        var ms = now - t0;
-        turn(inner, 180 * (1 - A.travel(ms, DUR, 0.05, 0.04)));
-        if (ms < DUR) requestAnimationFrame(f); else turn(inner, 0);
-      })(t0);
+      var c = e.target;
+      c.dealt = true;
+      if (!c.matches(':hover')) flip(c, 0, 900);                // (dealt face up, unless you're already pointing at it)
     });
   }, { threshold: 0.45 });
   opened(function () { cards.forEach(function (c) { io.observe(c); }); });

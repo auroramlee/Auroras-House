@@ -21,11 +21,22 @@ def card(slug):
     b = s.index('<div id="identity"', a)
     return table.group(1), table.group(2), s[a:b - len('</div>')]   # (the table's closing tag stays behind)
 
+def lum(h):
+    r, g, b = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+def ink(h):
+    """Near-white or near-black, whichever reads on h (the same rule as js/site.js)."""
+    L = lum(h)
+    return '#f8fbf8' if 1.05 / (L + 0.05) > (L + 0.05) / 0.056 else '#0f0f0f'
+
 START, END = '<!-- next card -->', '<!-- /next card -->'
 for i, (name, slug) in enumerate(order):
     nname, nslug = order[(i + 1) % len(order)]
     pairs, style, markup = card(nslug)
-    markup = markup.replace('<dl class="am-pcard-tags">', '<dl class="am-pcard-tags"><div><dt>Next</dt><dd>%s</dd></div>' % nname, 1)
+    markup = markup.replace('<div class="am-pcard">', '<div class="am-pcard"><p class="am-next-label"><span>Next project:</span> %s</p>' % nname, 1)
+    style += ';--am-pc-tink:%s' % ink(json.loads(pairs)[0][0])
     block = ('%s<a href="/%s" class="am-deal am-deal-next" data-bg-section="next-card" data-pairs=\'%s\' style="%s" aria-label="Next project: %s">%s</a>%s'
              % (START, nslug, pairs, style, nname, markup, END))
     p = os.path.join(ROOT, slug + '.html')

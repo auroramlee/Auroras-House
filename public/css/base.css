@@ -33,9 +33,6 @@ h1 {
 img {
   border: 0;
 }
-svg:not(:root) {
-  overflow: hidden;
-}
 button,
 input {
   color: inherit;
@@ -331,14 +328,6 @@ img {
   display: flex;
   overflow: hidden;
 }
-.footer-row {
-  justify-content: space-between;
-  align-items: flex-start;
-  width: 100%;
-  text-decoration: none;
-  display: flex;
-  overflow: hidden;
-}
 .title-row {
   z-index: 5000;
   height: 60px;
@@ -557,22 +546,6 @@ img {
   line-height: 135%;
   text-decoration: none;
 }
-.link-top {
-  color: var(--_colours---grey--900);
-  text-align: right;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  justify-content: flex-start;
-  align-items: center;
-  margin-top: 0;
-  margin-bottom: 0;
-  font-family: PP Mori, sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 130%;
-  text-decoration: none;
-  display: flex;
-}
 .page-wrapper {
   background-color: var(--_colours---grey--100);
   flex-direction: column;
@@ -631,19 +604,6 @@ img {
   display: flex;
   overflow: hidden;
 }
-.next-project {
-  grid-row-gap: 40px;
-  background-color: var(--_colours---yellow--200);
-  flex-direction: column;
-  justify-content: flex-start;
-  align-items: flex-start;
-  width: 100%;
-  padding-top: 12px;
-  padding-bottom: 160px;
-  text-decoration: none;
-  display: flex;
-  overflow: hidden;
-}
 .section-block {
   width: 100%;
   padding-right: var(--_layout---grid-margin);
@@ -654,18 +614,6 @@ img {
   align-items: flex-start;
   text-decoration: none;
   display: flex;
-}
-.footer {
-  width: 100%;
-  padding: 160px var(--_layout---grid-margin) 12px;
-  grid-row-gap: 8px;
-  background-color: var(--_colours---yellow--200);
-  flex-direction: column;
-  justify-content: flex-start;
-  align-items: flex-start;
-  text-decoration: none;
-  display: flex;
-  overflow: hidden;
 }
 .gallery-row {
   grid-column-gap: var(--_layout---grid-gutter);
@@ -770,40 +718,15 @@ img {
   margin-left: .25em;
   display: inline-flex;
 }
-.arrow-up {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
 .arrow-up:where(.w-variant-9f7c0793-4a4c-42ff-8264-d74e4a2472ab),
 .arrow-up:where(.w-variant-ef6952e7-046d-a437-e67b-158ccb3f298e) {
-  display: none;
-}
-.arrow-down {
-  width: 100%;
-  height: 100%;
   display: none;
 }
 .arrow-down:where(.w-variant-9f7c0793-4a4c-42ff-8264-d74e4a2472ab) {
   display: block;
 }
-.arrow-forward {
-  width: 100%;
-  height: 100%;
-  display: none;
-}
-.arrow-outward {
-  width: 100%;
-  height: 100%;
-  display: none;
-}
 .arrow-outward:where(.w-variant-ef6952e7-046d-a437-e67b-158ccb3f298e) {
   display: block;
-}
-.arrow-insert {
-  width: 100%;
-  height: 100%;
-  display: none;
 }
 .card-corner-bottom {
   grid-row-gap: 4px;
@@ -824,36 +747,12 @@ img {
   width: 100%;
   display: flex;
 }
-.list-heading {
-  opacity: .5;
-  color: var(--_colours---grey--900);
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  grid-column: 1 / -1;
-  margin-top: 0;
-  margin-bottom: 8px;
-  font-family: PP Mori, sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 130%;
-  text-decoration: none;
-}
 .nav-info {
   grid-column-gap: var(--_layout---grid-gutter);
   grid-column: 2 / 6;
   grid-template-rows: auto;
   grid-template-columns: 1fr 1fr 1fr 1fr;
   place-items: center start;
-  width: 100%;
-  display: grid;
-}
-.project-list-wide {
-  grid-column-gap: var(--_layout---grid-gutter);
-  grid-row-gap: 4px;
-  grid-column: 2 / 7;
-  grid-template-rows: auto;
-  grid-template-columns: 1fr 1fr 1fr 1fr 1fr;
-  place-items: start;
   width: 100%;
   display: grid;
 }
@@ -964,21 +863,10 @@ img {
   .identity {
     grid-row-gap: 160px;
   }
-  .next-project {
-    padding-bottom: 120px;
-  }
-  .footer {
-    padding-top: 120px;
-  }
 }
 @media screen and (max-width: 767px) {
   .pagination-column {
     grid-column: 1 / 7;
-  }
-  .footer-row {
-    grid-column-gap: 16px;
-    grid-row-gap: 8px;
-    flex-wrap: wrap;
   }
   .title-row {
     height: 60px;
@@ -1032,13 +920,6 @@ img {
   .gallery {
     grid-row-gap: var(--_layout---grid-gutter);
   }
-  .next-project {
-    min-height: calc(100vh - 72px);
-    padding-bottom: 80px;
-  }
-  .footer {
-    padding-top: 24px;
-  }
   .gallery-row {
     grid-row-gap: var(--_layout---grid-gutter);
   }
@@ -1067,10 +948,6 @@ img {
     align-items: flex-end;
     margin-top: 22px;
     display: flex;
-  }
-  .project-list-wide {
-    grid-column: 1 / 7;
-    grid-template-columns: 1fr 1fr;
   }
   .nav-name-link {
     width: auto;

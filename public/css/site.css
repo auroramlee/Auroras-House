@@ -381,20 +381,8 @@ html.am-ld .fc-toggle { z-index: 8900; }
   transform-origin: 50% 100%; animation: amPulse 1.4s var(--am-inout) infinite; transition: transform .7s var(--am-ease); }
 .am-sk.am-shown::after { transform: scaleY(0); animation: none; }
 @keyframes amPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-/* the footer keeps its last gap below its content (8px), and sits clear of the upside-down corner title */
-.footer::after { content: ""; }
-.footer { padding-bottom: 56px !important; }
 /* in-page links stop short of the top bar (js: smooth scrolling) */
 [id] { scroll-margin-top: 48px; }
-/* the list of projects and "next project" (js: project list) */
-.pn-dot { position: relative; padding-left: 12px; }
-.pn-dot::before { content: ""; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #e81900; }
-.pn-next::before { background: #778a79; }
-.pn-num { margin-right: .35em; opacity: .5; }
-.project-list-wide a { white-space: nowrap; }
-/* projects not public yet: shown by name but not clickable (remove a line when one launches) */
-a[href$="-coming-soon"],
-a[href="/nokia"] { pointer-events: none; cursor: default; }
 
 /* the project card (js: project card, and Colours for the swipe): the introduction as a playing card in the
    Works cards' shape (4:5), dealt onto a table; its colours are the project's own (data-pairs, the first
@@ -402,8 +390,8 @@ a[href="/nokia"] { pointer-events: none; cursor: default; }
    The next project's card ends each page (.am-deal-next, a link; tools/nextcards.py writes it) */
 .am-deal { background: var(--am-pc-table); min-height: 100svh; box-sizing: border-box;
   padding: clamp(72px, 14vh, 160px) var(--_layout---grid-margin); display: flex; flex-direction: row; justify-content: center; align-items: center; }
-.am-pcard { width: clamp(300px, 34vw, 520px); max-width: 100%; aspect-ratio: 4 / 5; perspective: 1800px; }
-@media (max-width: 767px) { .am-pcard { width: min(88vw, 440px); } }
+.am-pcard { position: relative; width: min(clamp(340px, 40vw, 620px), calc((100svh - 160px) * .8)); max-width: 100%; aspect-ratio: 4 / 5; perspective: 1800px; }
+@media (max-width: 767px) { .am-pcard { width: min(92vw, 480px); } }
 .am-pcard-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .am-pcard-face, .am-pcard-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-sizing: border-box; }
 .am-pcard-face { display: flex; flex-direction: column; padding: clamp(14px, 1.4vw, 22px); background: var(--am-pc-card); color: var(--am-pc-ink); }
@@ -411,7 +399,7 @@ a[href="/nokia"] { pointer-events: none; cursor: default; }
 .am-pcard-corner.is-bottom { align-self: flex-end; transform: rotate(180deg); }
 .am-pcard-line { flex: 1; display: flex; align-items: center; margin: 0; font: 400 clamp(20px, 2.1vw, 34px)/1.08 "PP Mori", sans-serif;
   letter-spacing: -.035em; text-wrap: balance; }
-.am-pcard-tags { display: grid; gap: 6px; margin: 0 0 clamp(14px, 1.6vw, 24px); font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.am-pcard-tags { display: grid; gap: 6px; margin: 0 0 clamp(30px, 3.4vw, 52px); font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 .am-pcard-tags > div { display: grid; grid-template-columns: 9em 1fr; gap: 8px; }
 .am-pcard-tags dt { opacity: .55; }
 .am-pcard-tags dd { margin: 0; }
@@ -421,7 +409,12 @@ a[href="/nokia"] { pointer-events: none; cursor: default; }
 .am-inked .am-pcard-line { display: block; align-self: stretch; margin: auto 0; flex: 0 1 auto; }
 .am-pcard-back { transform: rotateY(180deg); background: var(--am-pc-card) center / cover no-repeat; }
 .am-deal-next { align-self: stretch; color: inherit; text-decoration: none; }
-.next-project:has(> .am-deal-next) { padding-top: 0; }
+/* "Next project: …": outside the card, on the left, level with its top (above it on phones); in whichever
+   ink reads on the table (--am-pc-tink, kept up to date by the colour swipe) */
+.am-next-label { position: absolute; top: 0; right: calc(100% + 16px); margin: 0; white-space: nowrap; color: var(--am-pc-tink, #0f0f0f);
+  font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; transition: color .3s var(--am-ease); }
+.am-next-label span { opacity: .55; }
+@media (max-width: 991px) { .am-next-label { top: auto; right: auto; left: 0; bottom: calc(100% + 10px); } }
 
 /* the 404: a project page with nothing in it but a way back (corner titles, menus and top bar as usual) */
 .am-404-main { min-height: 100svh; display: flex; align-items: center; }
@@ -470,5 +463,4 @@ a[href="/nokia"] { pointer-events: none; cursor: default; }
   /* projects */
   .gallery-cell[data-span] { grid-column: 1 / 7 !important; }
   [data-hide-mobile] { display: none !important; }
-  .project-list-wide { grid-template-columns: 1fr 1fr !important; padding-left: 0 !important; }
 }
