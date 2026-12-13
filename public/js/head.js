@@ -1,10 +1,16 @@
 /* Aurora's House: scripts that must run before the page is drawn
    Built from small single-purpose scripts; each runs on its own, so one failing never stops the rest. */
 
-/* ---- Logo + red loader screen set-up (runs before the page draws) ---- */
+/* ---- The red loader (runs before the page draws) ---- */
 try {
-(function(){var d=document,D=d.documentElement,Y='#e81900',c=d.createElement('style');D.classList.add('am-ld','am-hold');var m=d.createElement('meta');m.name='theme-color';m.content='#e81900';d.head.appendChild(m);c.textContent='html.am-hold,.am-hold body{background-color:#e81900!important}html.am-ld body:before{content:"";position:fixed;inset:0;z-index:8950;background:'+Y+'}html.am-ld .title-row{visibility:hidden}.am-h{position:fixed;left:0;right:0;height:calc(50vh + 1px);z-index:8950;background:'+Y+';pointer-events:none}.am-h.t{top:0}.am-h.b{bottom:0}';d.head.appendChild(c);setTimeout(function(){D.classList.remove('am-ld')},8e3);})();
-} catch (e) { console.error('logocore-1.9.0.js', e); }
+(function () {
+  // the red loader: the page starts under red (styles: css/site.css, "the red loader"); js/site.js lifts it
+  var D = document.documentElement, m = document.createElement('meta');
+  D.classList.add('am-ld', 'am-hold');
+  m.name = 'theme-color'; m.content = '#e81900'; document.head.appendChild(m);
+  setTimeout(function () { D.classList.remove('am-ld'); }, 8e3);   // (never stuck under it)
+})();
+} catch (e) { console.error('head: loader and transitions', e); }
 
 /* ---- Motion: one easing curve, and page-to-page morphs ---- */
 try {
@@ -58,8 +64,8 @@ try {
   }
 
   function cardMedia(a) {
-    var card = a.closest('.featured-card,.mini-card,.random-card,.next-project,.project-card,[data-next-project]') || a;
-    return card.querySelector('.image-41,.mini-card-image,.next-project-image,img,video');
+    var card = a.closest('.next-project,[data-next-project]') || a;
+    return card.querySelector('img,video');
   }
 
   if (vt) {
@@ -142,4 +148,4 @@ try {
   window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, give: give, travel: travel, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();
-} catch (e) { console.error('motion.js', e); }
+} catch (e) { console.error('head: motion', e); }

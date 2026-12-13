@@ -38,11 +38,9 @@
   }
   // The pill sits behind the option that's showing; pointing at the other option slides it across
   // (a preview: moving away slides it back, clicking keeps it there). The words on the pill are white.
-  var pillOn = null;
   function placePill(on) {
     var t = on || tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
     if (!t || !pill) return;
-    pillOn = on || null;
     pill.style.width = t.offsetWidth + 'px';
     pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
     tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });

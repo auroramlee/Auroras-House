@@ -64,6 +64,15 @@ body .cursor { z-index: 9700 !important; }
 .title-row { z-index: 9000 !important; isolation: isolate; }
 body .top-bar { z-index: 8900 !important; background: none !important; }
 
+/* the red loader (js/head.js adds am-ld / am-hold before anything is drawn; js/site.js's loader lifts them):
+   the page starts under red, and the curtains (.am-h, top and bottom halves) open from the middle */
+html.am-hold, .am-hold body { background-color: #e81900 !important; }
+html.am-ld body::before { content: ""; position: fixed; inset: 0; z-index: 8950; background: #e81900; }
+html.am-ld .title-row { visibility: hidden; }
+.am-h { position: fixed; left: 0; right: 0; height: calc(50vh + 1px); z-index: 8950; background: #e81900; pointer-events: none; }
+.am-h.t { top: 0; }
+.am-h.b { bottom: 0; }
+
 /* 2. Page changes (browsers with cross-document View Transitions; js: head.js) ------------------------- */
 @view-transition { navigation: auto; }
 .hero-image { view-transition-name: am-hero; }

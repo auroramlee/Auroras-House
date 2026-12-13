@@ -9,7 +9,12 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
   addresses: `about.html` and `contact.html` are the same page with their own title and description.
   **After editing the page body in `index.html`, run `python3 tools/pages.py`** to copy it into
   `about.html` and `contact.html` (their `<head>` is kept).
-- `/works` redirects to `/`. One page per project (`mars.html` …).
+- `/works` redirects to `/`. One page per project (`mars.html` …). Each opens with its card: a playing card
+  in the Works cards' shape (4:5) with the main discipline in its corners, dealt over from its back (the
+  project's Works picture). Its colours are the project's own, in `data-pairs` on `#project` (table, card),
+  the first pair also written into `--am-pc-*`; a swipe sideways sweeps through them, the text's ink
+  (black or white, whichever reads) sweeping in with each colour.
+- `404.html` is a project page with nothing in it but the way back.
 - `drafts/` is not published. Nokia waits there: to launch it, move `drafts/nokia.html` into `public/`
   and point the Nokia links (`#nokia-coming-soon`) at `/nokia`.
 
@@ -17,25 +22,29 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 - `css/base.css` Webflow's base styles, trimmed to what the site uses.
 - `css/site.css` everything added since, in numbered sections listed at the top (foundations, page
   changes, letters, top bar, corner menus, panels, Works carousel, About/Contact, project pages, phones).
-- `js/head.js` runs before the page draws: loader set-up, the easing curve (`window.AM`) and the
+- `js/head.js` runs before the page draws: the red loader, the motion helpers (`window.AM`) and the
   page-to-page View Transitions.
 - `js/site.js` site behaviour, one commented block per feature; the contents are listed at the top.
 - `js/panels.js` Works/About/Contact as panels: the menus, the back button, swiping, dragging, scrolling
   and the up/down keys change panel (sideways belongs to the page: the Works pictures, the colours).
 - `js/carousel.js` the Works carousel, and opening a project from it (and coming back).
 - `tools/pages.py` keeps `about.html` and `contact.html` in step with `index.html`.
-- `archive/` (not published) Webflow's old runtime, jQuery and the web-font loader, no longer used.
+- `archive/` (not published) old files no longer used: Webflow's runtime, jQuery, GSAP, the web-font loader.
 - `assets/` images and videos, `fonts/` PP Mori. The Adobe Fonts kit `wzm6vjt` loads from Adobe:
   the site's domain must be on the kit's allowed list.
 
 ## Motion
 The site curve is outgoing velocity 66%, incoming 99%: `cubic-bezier(.66, 0, .01, 1)` (`--am-ease` in
-CSS, `AM.ease` / `AM.css` in JS). Anything your finger moves follows it exactly; letting go hands over to
-a spring that keeps your speed and can be caught again. Picking from a menu uses the curve.
-- Changing panel: the panels slide, the corner menus rolling in step (`AMNav.roll`).
+CSS, `AM.ease` / `AM.css` in JS); its family (`--am-in/out/inout/pull/click`, `AM.css*`) covers the
+rest. Anything your finger moves follows it exactly; letting go hands over to a spring that keeps your
+speed and can be caught again. Anything you trigger is one `AM.travel`: a wind-up the other way, the move
+on the curve carrying a little past its place, and a click back.
+- Changing panel: the panels slide, the corner menus rolling in step (`AMNav.roll`), and carry a little
+  past the page before clicking back (the menus with them).
 - Opening a project: the card's names close its picture to the middle, slide to the corner titles, then
   part as the project's main image opens; going back, the project page closes the same way.
-- Project pages: the corner menu drops in; picking a page spins the list to it.
+- Project pages: the corner menu drops in; picking a page spins the list to it. The card is dealt.
+- About, Contact and the project cards: swiping sideways sweeps the colours; the cards lean with your swipe.
 - Letters flip (`AMFlip` in `site.js`); everything you can tap sinks a little as you press it.
 
 The style: heavy and sharp. One axis per motion (sideways things stretch sideways only; nothing thins or
@@ -44,10 +53,10 @@ pull easing out to its furthest (~0.1s), then a click back, accelerating into pl
 (~0.15s). No bounce after it.
 
 Three rules run through all of it:
-- Follow-through: motion carries on into what arrives (a page's contents carry on a few pixels the way the
-  pages were going, then spring back, one after another).
+- Follow-through: motion carries on past where it's going, then clicks back (the pages, the Works cards,
+  a project's names, the dealt card, the colour cards knocked on as the last colour lands).
 - Anticipation: a motion you trigger (not one you drag) starts with a small wind-up the other way: the
-  panels dip, the Works row nudges back, the About cards lean against an arriving colour, a project's
-  names pull apart, the drop menu's name lifts, cards tip back before turning over.
+  page's contents dip, the Works row nudges back, a project's names pull apart, the drop menu's name
+  lifts, the menu spin dips, cards tip back before turning over.
 - Continuity: nothing pops in. The clock's places come out from its centre, the cursor's label grows out
   of the cursor, pictures are wiped in by their placeholder pulling away, shapes morph into shapes.
