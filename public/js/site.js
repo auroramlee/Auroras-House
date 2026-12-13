@@ -2026,66 +2026,103 @@ try {
   }, { threshold: 0.45 });
   opened(function () { cards.forEach(function (c) { io.observe(c); }); });
 
-  // Opening the next project from its card, like opening one from Works: the card closes to a line across
-  // its middle; on that line the next project's name appears, top and bottom, and the two ride the edges of
-  // its main image opening behind them out to the corners, pushing this page's corner titles off ahead of
-  // them, carrying a little past (never off the screen) and clicking into place. Then the next page takes
-  // over, the image as its main image and the names as its corner titles, so nothing jumps.
-  var next = d.querySelector('.am-deal-next');
-  if (next) next.addEventListener('click', function (e) {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || next.dataset.going) return;
-    e.preventDefault(); next.dataset.going = '1';
+  // Opening the next project from its card, the way a Works card opens a project (and coming back to this
+  // page plays it backwards). Everything at time t (0..1) of one timeline:
+  //   1. the card closes to a line across its middle (swelling a touch first: the wind-up);
+  //   2. as it reaches the line, the next project's name pops up from it, top and bottom, where a Works card's
+  //      names meet: the top one at the card's left edge, the bottom one (upside down) at its right;
+  //   3. they slide sideways to line up with the corner titles, growing to their size;
+  //   4. they go out to the corners, the main image opening between them, knocking this page's corner
+  //      titles off ahead of them, carrying a little past (never off the screen) and clicking into place.
+  // Then the next page takes over: the image becomes its main image, the names its corner titles. Coming
+  // back, this page plays it all backwards while the next one closes like a window onto the line, and this
+  // page's own titles come back into the corners.
+  var next = d.querySelector('.am-deal-next'), flight = null;
+  function openNext(back) {
     var c = next.querySelector('.am-pcard'), inner = c.querySelector('.am-pcard-inner'), label = c.querySelector('.am-next-label');
     var r = inner.getBoundingClientRect(), cy = r.top + r.height / 2, H = innerHeight, hero = next.dataset.hero;
     var name = (next.getAttribute('aria-label') || '').replace(/^Next project:\s*/, '');
-    function fixed(el, z) { el.style.cssText += ';position:fixed;margin:0;z-index:' + z + ';pointer-events:none'; d.body.appendChild(el); return el; }
-    var box = fixed(d.createElement('div'), 9500);             // the main image, opening from the line
-    box.style.inset = '0'; box.style.visibility = 'hidden';
+    var fs0 = parseFloat(getComputedStyle(c.querySelector('.am-pcard-corner')).fontSize);
+    function fixed(el, z) { el.setAttribute('data-am-next-fly', ''); el.style.cssText += ';position:fixed;margin:0;z-index:' + z + ';pointer-events:none'; d.body.appendChild(el); return el; }
+    var box = fixed(d.createElement('div'), 9500);
+    box.style.inset = '0';
     box.style.background = hero ? 'var(--_colours---grey--900) url("' + hero + '") center / cover no-repeat' : getComputedStyle(c.querySelector('.am-pcard-face')).backgroundColor;
     if (hero) new Image().src = hero;
-    if (label) label.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
-    // the corner titles now, and the names that will take their places
     var rows = [d.querySelector('.title-row:not(.bottom)'), d.querySelector('.title-row.bottom')];
     var names = rows.map(function (row, k) {
       var t = row && row.querySelector(':scope > .title-style');
       if (!t) return null;
       var dr = t.getBoundingClientRect(), ts = getComputedStyle(t), el = fixed(d.createElement('div'), 9600);
-      el.className = 'title-style'; el.textContent = name; el.style.whiteSpace = 'nowrap'; el.style.visibility = 'hidden';
-      ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'textTransform', 'lineHeight', 'color'].forEach(function (p) { el.style[p] = ts[p]; });
+      el.className = 'title-style'; el.textContent = name; el.style.whiteSpace = 'nowrap';
+      ['fontFamily', 'fontWeight', 'letterSpacing', 'textTransform', 'lineHeight', 'color'].forEach(function (p) { el.style[p] = ts[p]; });
       el.style.transformOrigin = '0 0'; if (k) el.style.transform = 'rotate(180deg) translate(-100%,-100%)';
       row.style.setProperty('z-index', '9550', 'important');   // (above the image, below the names)
-      return { el: el, row: row, rr: row.getBoundingClientRect(), d: dr, w: el.offsetWidth, h: el.offsetHeight };
+      el.style.fontSize = ts.fontSize; var h1 = el.offsetHeight;
+      return { el: el, row: row, rr: row.getBoundingClientRect(), d: dr, fs1: parseFloat(ts.fontSize), h1: h1 };
     });
+    var P1 = 420, P2 = 300, P3 = 520, P4 = 820, ALL = P1 + P2 + P3 + P4, T = A.travel;
     function past(e, dist, room) { return e <= 1 ? 0 : (e - 1) / 0.05 * Math.max(0, Math.min(0.05 * Math.abs(dist), room - 4)); }
-    var P1 = 420, P3 = 820, t0 = performance.now();
-    (function f(now) {
-      var ms = now - t0, e1 = A.travel(ms, P1, 0.14, 0), e3 = A.travel(ms - P1, P3, 0.05, 0.05), c3 = Math.min(1, e3);
-      // 1. the card closes to its middle (first swelling a touch: the wind-up)
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function draw(t) {
+      var ms = t * ALL;
+      var e1 = T(ms, P1, 0.14, 0), e2 = T(ms - P1, P2, 0, 0.15), e3 = T(ms - P1 - P2, P3, 0, 0), e4 = T(ms - P1 - P2 - P3, P4, 0.05, 0.05);
+      var c4 = Math.min(1, e4), tail = Math.pow(Math.max(0, c4), 8), edges = [cy, cy];
       inner.style.clipPath = 'inset(' + Math.max(0, e1) * 50 + '% 0 ' + Math.max(0, e1) * 50 + '% 0)';
       inner.style.scale = e1 < 0 ? (1 - e1 * 0.12).toFixed(4) : '';
-      if (e1 >= 1) c.style.visibility = 'hidden';
-      // 2. the names ride out from the line to the corners, the image opening between them
-      if (ms >= P1) {
-        box.style.visibility = 'visible';
-        var edges = [cy, cy], tail = Math.pow(Math.max(0, c3), 8);
-        names.forEach(function (n, k) {
-          if (!n) return;
-          n.el.style.visibility = 'visible';
-          var top = k ? cy + (n.d.top - cy) * c3 + past(e3, n.d.top - cy, H - n.d.top - n.h)
-                      : (cy - n.h) + (n.d.top - cy + n.h) * c3 - past(e3, cy - n.h - n.d.top, n.d.top);
-          n.el.style.left = (k ? n.d.right - n.w : n.d.left) + 'px'; n.el.style.top = top + 'px';
-          edges[k] = k ? top + (H - top) * tail : (top + n.h) * (1 - tail);
-          // this page's corner title is pushed ahead of the name, and on off the screen
-          var y = 0, rr = n.rr;
-          if (!k) { var reach = rr.bottom - top; if (reach > 0) y = -reach * (rr.bottom + 12) / Math.max(1, rr.bottom - n.d.top); }
-          else { var reach2 = (top + n.h) - rr.top; if (reach2 > 0) y = reach2 * (H - rr.top + 12) / Math.max(1, n.d.bottom - rr.top); }
-          n.row.style.translate = y ? '0 ' + y.toFixed(2) + 'px' : '';
-        });
-        if (!names[0]) edges[0] = cy * (1 - c3);
-        if (!names[1]) edges[1] = cy + (H - cy) * c3;
-        box.style.clipPath = 'inset(' + Math.max(0, edges[0]).toFixed(1) + 'px 0 ' + Math.max(0, H - edges[1]).toFixed(1) + 'px 0)';
-      }
-      if (ms < P1 + P3) { requestAnimationFrame(f); return; }
+      c.style.visibility = e1 >= 1 ? 'hidden' : '';
+      if (label) label.style.opacity = Math.max(0, 1 - Math.max(0, e1) * 2);
+      names.forEach(function (n, k) {
+        if (!n) return;
+        var el = n.el;
+        el.style.visibility = ms > P1 ? 'visible' : 'hidden';
+        el.style.fontSize = lerp(fs0, n.fs1, e3) + 'px';
+        var w = el.offsetWidth, h = el.offsetHeight;
+        var left = k ? lerp(r.right, n.d.right, e3) - w : lerp(r.left, n.d.left, e3);
+        var top;
+        if (ms <= P1 + P2 + P3) {                              // popping up from the line, then side by side at it
+          var rise = h * e2;
+          top = k ? cy + rise - h : cy - rise;
+          var hidden = Math.max(0, h - rise);                  // (the part still behind the line)
+          el.style.clipPath = hidden > 0.5 ? (k ? 'inset(0 0 ' + hidden + 'px 0)' : 'inset(0 0 ' + hidden + 'px 0)') : '';
+        } else {
+          el.style.clipPath = '';
+          top = k ? lerp(cy, n.d.top, c4) + past(e4, n.d.top - cy, H - n.d.top - n.h1)
+                  : lerp(cy - n.h1, n.d.top, c4) - past(e4, cy - n.h1 - n.d.top, n.d.top);
+        }
+        el.style.left = left + 'px'; el.style.top = top + 'px';
+        if (e4 > 0) edges[k] = k ? lerp(top, H, tail) : lerp(top + h, 0, tail);
+        var y = 0, rr = n.rr;                                  // this page's corner title, knocked off ahead
+        if (e4 > 0 && !k) { var reach = rr.bottom - top; if (reach > 0) y = -reach * (rr.bottom + 12) / Math.max(1, rr.bottom - n.d.top); }
+        if (e4 > 0 && k) { var reach2 = (top + h) - rr.top; if (reach2 > 0) y = reach2 * (H - rr.top + 12) / Math.max(1, n.d.bottom - rr.top); }
+        n.row.style.translate = y ? '0 ' + y.toFixed(2) + 'px' : '';
+      });
+      if (!names[0]) edges[0] = lerp(cy, 0, Math.max(0, c4));
+      if (!names[1]) edges[1] = lerp(cy, H, Math.max(0, c4));
+      box.style.clipPath = 'inset(' + Math.max(0, edges[0]).toFixed(1) + 'px 0 ' + Math.max(0, H - edges[1]).toFixed(1) + 'px 0)';
+      box.style.visibility = e4 > 0 ? 'visible' : 'hidden';
+      return edges;
+    }
+    // where the opening's edges are at time t, without moving anything (for the page closing over it, coming back)
+    function edgesAt(t) {
+      var ms = t * ALL, e4 = T(ms - P1 - P2 - P3, P4, 0.05, 0.05), c4 = Math.min(1, e4), tail = Math.pow(Math.max(0, c4), 8), out = [cy, cy];
+      if (e4 <= 0) return out;
+      names.forEach(function (n, k) {
+        if (!n) { out[k] = k ? lerp(cy, H, c4) : lerp(cy, 0, c4); return; }
+        var top = k ? lerp(cy, n.d.top, c4) + past(e4, n.d.top - cy, H - n.d.top - n.h1)
+                    : lerp(cy - n.h1, n.d.top, c4) - past(e4, cy - n.h1 - n.d.top, n.d.top);
+        out[k] = k ? lerp(top, H, tail) : lerp(top + n.h1, 0, tail);
+      });
+      return out;
+    }
+    draw(back ? 1 : 0);
+    var t0 = performance.now();
+    flight = { back: back, t0: t0, ALL: ALL, box: box, edgesAt: edgesAt };
+    (function frame(now) {
+      if (!flight || flight.t0 !== t0) return;
+      var k = Math.min(1, (now - t0) / ALL);
+      draw(back ? 1 - k : k);
+      if (k < 1) { requestAnimationFrame(frame); return; }
+      if (back) { settle(); return; }
       // hand over to the next page: this image is its main image, these names its corner titles (and this
       // page's own main image and titles stand aside, or the browser gives up the handover and just loads)
       [].forEach.call(d.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
@@ -2093,9 +2130,63 @@ try {
       box.style.viewTransitionName = 'am-hero';
       if (names[0]) names[0].el.style.viewTransitionName = 'am-title-top';
       if (names[1]) names[1].el.style.viewTransitionName = 'am-title-bottom';
-      try { sessionStorage.setItem('am-vt', '1'); } catch (_) {}
+      try { sessionStorage.setItem('am-vt', '1'); sessionStorage.setItem('am-next', next.getAttribute('href')); sessionStorage.setItem('am-next-from', location.pathname); } catch (_) {}
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';   // (coming back, the card's put back in view)
       location.href = next.href;
     })(t0);
+  }
+  // everything put back as it was
+  function settle() {
+    flight = null;
+    [].forEach.call(d.querySelectorAll('[data-am-next-fly]'), function (el) { el.remove(); });
+    if (!next) return;
+    var c = next.querySelector('.am-pcard'), inner = c.querySelector('.am-pcard-inner'), label = c.querySelector('.am-next-label');
+    inner.style.clipPath = inner.style.scale = c.style.visibility = ''; if (label) label.style.opacity = '';
+    [].forEach.call(d.querySelectorAll('.title-row'), function (r) { r.style.translate = ''; r.style.removeProperty('z-index'); r.style.viewTransitionName = ''; });
+    delete next.dataset.going;
+  }
+  if (next) next.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || next.dataset.going) return;
+    e.preventDefault(); next.dataset.going = '1';
+    openNext(false);
   });
+  // Coming back from the next project, opened here: put the card back in view and play it all backwards
+  function cameBack() {
+    try {
+      var to = sessionStorage.getItem('am-next'), from = sessionStorage.getItem('am-next-from'), left = sessionStorage.getItem('am-left');
+      if (!next || !to || from !== location.pathname || left !== to) return false;
+      sessionStorage.removeItem('am-next'); sessionStorage.removeItem('am-next-from');
+    } catch (_) { return false; }
+    var sec = next;
+    scrollTo(0, sec.getBoundingClientRect().top + scrollY - Math.max(0, (innerHeight - sec.offsetHeight) / 2));
+    cards.forEach(function (c) { if (next.contains(c)) { c.dealt = true; c.deg = 0; turn(c.querySelector('.am-pcard-inner'), 0); } });
+    openNext(true);
+    return true;
+  }
+  var backing = false;
+  // (the next project's page, just as you left it, is the window that closes onto the line: the browser
+  // hands over a picture of it as the page changes, cut to the opening's edges as they close)
+  addEventListener('pagereveal', function (e) {
+    if (!backing || !e.viewTransition) return;
+    var vt = e.viewTransition;
+    if (!flight || !flight.back) { try { vt.skipTransition(); } catch (_) {} return; }
+    var f = flight;
+    d.documentElement.classList.add('am-closing');
+    f.box.style.display = 'none';
+    [].forEach.call(d.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
+    vt.ready.then(function () {
+      var kf = [];
+      for (var i = 0; i <= 48; i++) { var k = i / 48, ed = f.edgesAt(1 - k); kf.push({ offset: k, clipPath: 'inset(' + Math.max(0, ed[0]).toFixed(1) + 'px 0 ' + Math.max(0, innerHeight - ed[1]).toFixed(1) + 'px 0)' }); }
+      var an = d.documentElement.animate(kf, { duration: f.ALL, easing: 'linear', fill: 'both', pseudoElement: '::view-transition-old(root)' });
+      an.currentTime = Math.max(0, performance.now() - f.t0);
+    }, function () {});
+    vt.finished.finally(function () { d.documentElement.classList.remove('am-closing'); });
+  });
+  addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    settle();
+    if (cameBack()) backing = true;
+  });
+  if (cameBack()) backing = true;
 })();
 } catch (e) { console.error('Project card', e); }

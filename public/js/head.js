@@ -71,6 +71,9 @@ try {
   // Remember which page we're leaving, so Works can tell when it's coming back from a project
   addEventListener('pagehide', function () { ss('am-left', location.pathname); });
   var backFromProject = location.pathname === '/' && ss('am-left') && ss('am-left') === ss('am-open') && !ss('am-menu');
+  // (or back on a project from the next one, opened from its card: js/site.js, project card, plays it backwards)
+  var backFromNext = ss('am-next-from') === location.pathname && ss('am-left') && ss('am-left') === ss('am-next');
+  if (backFromNext) backFromProject = true;
   if (backFromProject || (vt && (ss(KEY) || (cameFrom && cameFrom !== location.pathname)))) {
     D.classList.add('am-vt');
     D.classList.remove('am-ld', 'am-hold');
@@ -106,6 +109,12 @@ try {
       if (!e.viewTransition) return;
       try {
         var to = e.activation && e.activation.entry && new URL(e.activation.entry.url);
+        // back to the project this one was opened from by its next card: this whole page is the window
+        // that closes there, so its main image and corner titles stay part of it
+        if (to && ss('am-next') === location.pathname && ss('am-next-from') === to.pathname.replace(/\.html$/, '')) {
+          [].forEach.call(document.querySelectorAll('.hero-image,[style*="am-hero"],.title-row'), function (el) { el.style.viewTransitionName = 'none'; });
+          return;
+        }
         if (!to || !/^\/(about|contact)?(\.html)?$|^\/index(\.html)?$/.test(to.pathname)) return;
         [].forEach.call(document.querySelectorAll('.hero-image,[style*="am-hero"]'), function (el) { el.style.viewTransitionName = 'none'; });
       } catch (_) {}
