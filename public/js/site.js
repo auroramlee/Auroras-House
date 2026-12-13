@@ -1983,7 +1983,8 @@ try {
    bottom (the main discipline in the corners). Its colours are the project's own (data-pairs: the table it's
    dealt on, and the card), and a swipe sideways sweeps through them like About and Contact (Colours, above).
    It lies face down, its back the project's Works card, until you reach it, then it's dealt: turned over with the site's travel (a pull back first, over on 66/99, on a little past,
-   and a click back into place). Pointing at it turns it back over to the picture. */
+   and a click back into place). Pointing at it turns it back over to the picture. The next project's card
+   opens that project the way a Works card does. */
 try {
 (function () {
   var d = document, A = window.AM, cards = [].slice.call(d.querySelectorAll('.am-deal .am-pcard'));
@@ -2021,5 +2022,56 @@ try {
     });
   }, { threshold: 0.45 });
   opened(function () { cards.forEach(function (c) { io.observe(c); }); });
+
+  // Opening the next project from its card, like opening one from Works: the card closes to a line across
+  // its middle, and from that line the project's main image opens to the whole screen (it becomes the next
+  // page's, so nothing jumps), while the corner titles flip over to the next project's name
+  var next = d.querySelector('.am-deal-next');
+  if (next) next.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || next.dataset.going) return;
+    e.preventDefault(); next.dataset.going = '1';
+    var c = next.querySelector('.am-pcard'), inner = c.querySelector('.am-pcard-inner'), label = c.querySelector('.am-next-label');
+    var r = inner.getBoundingClientRect(), cy = r.top + r.height / 2, hero = next.dataset.hero;
+    var name = (next.getAttribute('aria-label') || '').replace(/^Next project:\s*/, '');
+    var box = d.createElement('div');                          // the main image, opening from the line
+    box.style.cssText = 'position:fixed;inset:0;z-index:9500;pointer-events:none;visibility:hidden;background:' +
+      (hero ? 'var(--_colours---grey--900) url("' + hero + '") center / cover no-repeat' : getComputedStyle(c.querySelector('.am-pcard-face')).backgroundColor);
+    d.body.appendChild(box);
+    if (hero) new Image().src = hero;
+    if (label) label.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    var P1 = 420, P3 = 820, flipped = false, t0 = performance.now();
+    (function f(now) {
+      var ms = now - t0, e1 = A.travel(ms, P1, 0.14, 0), e3 = A.travel(ms - P1, P3, 0.05, 0);
+      // 1. the card closes to its middle (first swelling a touch: the wind-up)
+      inner.style.clipPath = 'inset(' + Math.max(0, e1) * 50 + '% 0 ' + Math.max(0, e1) * 50 + '% 0)';
+      inner.style.scale = e1 < 0 ? (1 - e1 * 0.12).toFixed(4) : '';
+      if (e1 >= 1) c.style.visibility = 'hidden';
+      // 2. the image opens from that line (first narrowing a touch the other way), the titles flip over
+      if (ms >= P1) {
+        box.style.visibility = 'visible';
+        var k = Math.max(0, e3);
+        box.style.clipPath = 'inset(' + (cy * (1 - k)).toFixed(1) + 'px 0 ' + ((innerHeight - cy) * (1 - k)).toFixed(1) + 'px 0)';
+        if (!flipped && name) { flipped = true; [].forEach.call(d.querySelectorAll('.title-row > .title-style'), function (t) { retitle(t, name); }); }
+      }
+      if (ms < P1 + P3) { requestAnimationFrame(f); return; }
+      // hand over to the next page: this image is its main image
+      [].forEach.call(d.querySelectorAll('[style*="view-transition-name"]'), function (el) { el.style.viewTransitionName = ''; });
+      box.style.viewTransitionName = 'am-hero';
+      try { sessionStorage.setItem('am-vt', '1'); } catch (_) {}
+      location.href = next.href;
+    })(t0);
+  });
+  // a corner title flipping over to another name: its letters turn away, the new ones turn in
+  function retitle(t, text) {
+    var cs = [].slice.call(t.querySelectorAll('.am-ch')), out = 160, step = 24;
+    if (!cs.length || !window.AMFlip) { t.textContent = text; return; }
+    cs.forEach(function (ch, i) { ch.animate([{ transform: 'perspective(600px) rotateX(0deg)' }, { transform: 'perspective(600px) rotateX(90deg)' }], { duration: out, delay: i * step, easing: A.cssIn, fill: 'forwards' }); });
+    setTimeout(function () {
+      t.removeAttribute('data-am-split'); t.classList.remove('am-split'); t.textContent = text; AMFlip.split(t);
+      [].forEach.call(t.querySelectorAll('.am-ch'), function (ch, i) {
+        ch.animate([{ transform: 'perspective(600px) rotateX(-90deg)' }, { transform: 'perspective(600px) rotateX(0deg)' }], { duration: 260, delay: i * step, easing: A.cssOut, fill: 'backwards' });
+      });
+    }, out + (cs.length - 1) * step);
+  }
 })();
 } catch (e) { console.error('Project card', e); }

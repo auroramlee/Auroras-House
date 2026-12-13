@@ -389,8 +389,8 @@ html.am-ld .fc-toggle { z-index: 8900; }
    The next project's card ends each page (.am-deal-next, a link; tools/nextcards.py writes it) */
 .am-deal { background: var(--am-pc-table); min-height: 100svh; box-sizing: border-box;
   padding: clamp(72px, 14vh, 160px) var(--_layout---grid-margin); display: flex; flex-direction: row; justify-content: center; align-items: center; }
-.am-pcard { position: relative; width: min(clamp(340px, 40vw, 620px), calc((100svh - 160px) * .8)); max-width: 100%; aspect-ratio: 4 / 5; perspective: 1800px; }
-@media (max-width: 767px) { .am-pcard { width: min(92vw, 480px); } }
+.am-pcard { position: relative; width: min(clamp(320px, 36vw, 560px), calc((100svh - 200px) * .8)); max-width: 100%; aspect-ratio: 4 / 5; perspective: 1800px; }
+@media (max-width: 767px) { .am-pcard { width: min(88vw, 450px); } }
 .am-pcard-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .am-pcard-face, .am-pcard-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-sizing: border-box; }
 .am-pcard-face { display: flex; flex-direction: column; padding: clamp(14px, 1.4vw, 22px); background: var(--am-pc-card); color: var(--am-pc-ink); }

@@ -19,7 +19,9 @@ def card(slug):
     table = re.search(r'<div id="project" data-bg-section="project" class="project am-deal" data-pairs=\'([^\']*)\' style="([^"]*)">', s)
     a = s.index('<div class="am-pcard">', table.end())
     b = s.index('<div id="identity"', a)
-    return table.group(1), table.group(2), s[a:b - len('</div>')]   # (the table's closing tag stays behind)
+    # its main image: a picture, or a video's poster (Logofolio has none: the card opens onto its colour)
+    hero = re.search(r'<img class="hero-image[^"]*" src="([^"]+)"', s) or re.search(r'data-poster-url="([^"]+)"[^>]*class="hero-image', s)
+    return table.group(1), table.group(2), s[a:b - len('</div>')], hero.group(1) if hero else ''   # (the table's closing tag stays behind)
 
 def lum(h):
     r, g, b = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -34,11 +36,11 @@ def ink(h):
 START, END = '<!-- next card -->', '<!-- /next card -->'
 for i, (name, slug) in enumerate(order):
     nname, nslug = order[(i + 1) % len(order)]
-    pairs, style, markup = card(nslug)
+    pairs, style, markup, hero = card(nslug)
     markup = markup.replace('<div class="am-pcard">', '<div class="am-pcard"><p class="am-next-label"><span>Next project:</span> %s</p>' % nname, 1)
     style += ';--am-pc-tink:%s' % ink(json.loads(pairs)[0][0])
-    block = ('%s<a href="/%s" class="am-deal am-deal-next" data-bg-section="next-card" data-pairs=\'%s\' style="%s" aria-label="Next project: %s">%s</a>%s'
-             % (START, nslug, pairs, style, nname, markup, END))
+    block = ('%s<a href="/%s" class="am-deal am-deal-next" data-bg-section="next-card" data-hero="%s" data-pairs=\'%s\' style="%s" aria-label="Next project: %s">%s</a>%s'
+             % (START, nslug, hero, pairs, style, nname, markup, END))
     p = os.path.join(ROOT, slug + '.html')
     s = open(p).read()
     if START in s:
