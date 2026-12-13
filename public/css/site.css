@@ -66,6 +66,10 @@ body .cursor { z-index: 9700 !important; }
 .title-row.bottom { bottom: calc(0px - var(--am-vv-gap, 0px)) !important; }
 body .top-bar { z-index: 8900 !important; background: none !important; }
 
+/* the brand's colours: grey for everything, red for the signature moments (the loader, the cursor, the
+   current page), pale yellow as the soft light accent, used sparingly: here, words you select */
+::selection { background: var(--_colours---yellow--200); color: var(--_colours---grey--900); }
+
 /* the red loader (js/head.js adds am-ld / am-hold before anything is drawn; js/site.js's loader lifts them):
    the page starts under red, and the curtains (.am-h, top and bottom halves) open from the middle */
 html.am-hold, .am-hold body { background-color: #e81900 !important; }
