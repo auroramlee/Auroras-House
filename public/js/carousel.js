@@ -556,7 +556,7 @@
     // how far a name carries on past its place (e over 1): the overshoot's own shape, but never further than
     // the room it has before the screen's edge (room, less a few pixels), so it never goes off the screen
     var OX = 0.06, OY = 0.05;
-    function past(e, over, dist, room) { return e <= 1 ? 0 : (e - 1) / over * Math.max(0, Math.min(over * Math.abs(dist), room - 4)); }
+    var past = AM.past;
     // where the opening's top and bottom edges are at time t, as a window onto the whole screen
     // (coming back, the project page itself closes like this: see 'pagereveal' below)
     function edgesAt(t) {
@@ -628,23 +628,7 @@
   // that closes, in place of the main image. The browser hands over a picture of it as the page changes
   // (a view transition): that picture is cut to the opening's edges as they close. Without view
   // transitions the main image does it instead.
-  addEventListener('pagereveal', function (e) {
-    if (!backing || !e.viewTransition) return;
-    var vt = e.viewTransition;
-    if (!flight || !flight.back) { try { vt.skipTransition(); } catch (_) {} return; }
-    var f = flight;
-    H.classList.add('am-closing');
-    f.box.style.display = 'none';
-    // (the corner titles here are part of the live page, so they can be pulled back in during it)
-    [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
-    vt.ready.then(function () {
-      var kf = [];
-      for (var i = 0; i <= 48; i++) { var k = i / 48, ed = f.edgesAt(1 - k); kf.push({ offset: k, clipPath: 'inset(' + Math.max(0, ed[0]).toFixed(1) + 'px 0 ' + Math.max(0, innerHeight - ed[1]).toFixed(1) + 'px 0)' }); }
-      var an = document.documentElement.animate(kf, { duration: f.ALL, easing: 'linear', fill: 'both', pseudoElement: '::view-transition-old(root)' });
-      an.currentTime = Math.max(0, performance.now() - f.t0);
-    }, function () {});
-    vt.finished.finally(function () { H.classList.remove('am-closing'); });
-  });
+  addEventListener('pagereveal', function (e) { if (backing && e.viewTransition) AM.closeOver(e.viewTransition, flight && flight.back ? flight : null); });
   addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
     var wasOpen = opening;

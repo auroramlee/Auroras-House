@@ -1,17 +1,36 @@
 """Put the next project's card at the end of each project page.
 
 Each project page ends with the next project's intro card (its colours, swiped through like the intro's, its
-Works picture on the back, dealt as you reach it), linking to it, in place of a "Next" link. The order is window.AMProjects in js/site.js;
-projects without a page yet are skipped. Run after changing any project's card:
+Works picture on the back, dealt as you reach it), linking to it, in place of a "Next" link. The order is ORDER below; projects without a page yet are skipped. Run after changing any project's card:
 
     python3 tools/nextcards.py
 """
 import json, os, re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
-site = open(os.path.join(ROOT, 'js', 'site.js')).read()
-order = re.findall(r'\["([^"]+)", "/([^"]+)"\]', site[site.index('window.AMProjects'):site.index('];', site.index('window.AMProjects'))])
-order = [(name, slug) for name, slug in order if os.path.exists(os.path.join(ROOT, slug + '.html'))]
+# the order of the projects (each page's next card is the one after it; after the last, the first)
+ORDER = [
+    ('Burst', 'burst'),
+    ('Caterpilla', 'caterpilla-com'),
+    ('Form', 'form'),
+    ('Gucci Quest', 'gucciquest'),
+    ('House of Joy', 'hoj'),
+    ('Jellyfied', 'jellyfied'),
+    ('Kiri', 'kiri'),
+    ('Lintara', 'lintara'),
+    ('Logofolio', 'logofolio'),
+    ('Mars', 'mars'),
+    ('Mothers', 'mothers'),
+    ('Nokia', 'nokia'),
+    ('OCA', 'oca'),
+    ('Regen', 'regen'),
+    ('RIDC', 'ride'),
+    ('Sabic', 'sabic'),
+    ('Shroomlab', 'shroomlab'),
+    ('Tuffnut', 'tuffnut'),
+    ('Veillio', 'veillio'),
+]
+order = [(name, slug) for name, slug in ORDER if os.path.exists(os.path.join(ROOT, slug + '.html'))]
 
 def card(slug):
     """The intro card of a project page: (attributes for its table, the card's own markup)."""

@@ -46,7 +46,7 @@ try {
   // the rest of the family (the same in css/site.css as --am-in, --am-out, --am-inout, --am-pull, --am-click):
   // a symmetrical in-and-out and its two halves (things that turn over: letters, the little loader), and
   // the pull and click of AM.give as CSS curves (pressing and letting go)
-  var CURVES = { cssIn: 'cubic-bezier(.66, 0, 1, 1)', cssOut: 'cubic-bezier(0, 0, .34, 1)', cssInOut: 'cubic-bezier(.66, 0, .34, 1)',
+  var CURVES = { cssIn: 'cubic-bezier(.66, 0, 1, 1)', cssOut: 'cubic-bezier(0, 0, .34, 1)', 
     cssPull: 'cubic-bezier(.5, 1, .89, 1)', cssClick: 'cubic-bezier(.32, 0, .67, 0)' };
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -120,10 +120,6 @@ try {
       } catch (_) {}
     });
 
-    // other scripts can wait for the page to be revealed (and its swipe to start): AMReveal.then(...)
-    window.AMReveal = new Promise(function (res) {
-      addEventListener('pagereveal', function (e) { if (e.viewTransition) e.viewTransition.ready.then(res, res); else res(); }, { once: true });
-    });
     addEventListener('pagereveal', function (e) {
       var swipe = ss('am-swipe'); ss('am-swipe', null);
       if (!e.viewTransition) { D.classList.remove('am-vt'); ss(KEY, null); return; }
@@ -167,7 +163,28 @@ try {
     ms -= mid;
     return ms < c ? top + (1 - top) * click(ms / c) : 1;
   }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, give: give, travel: travel, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK };
+  // AM.past(e, over, dist, room): how far something travelling dist carries on past its place while its
+  // progress e is over 1 (an AM.travel with that over): the overshoot's own shape, but never further than
+  // the room it has (less a few pixels), so a name never goes off the screen
+  function past(e, over, dist, room) { return e <= 1 ? 0 : (e - 1) / over * Math.max(0, Math.min(over * Math.abs(dist), room - 4)); }
+  // AM.closeOver(viewTransition, flight): coming back to a page whose opening plays backwards (Works from a
+  // project, a project from its next one): the page being left, as the browser hands over a picture of it,
+  // is the window that closes, cut to the opening's edges (flight.edgesAt) as they close; flight.box, the
+  // image that would otherwise do it, is hidden meanwhile. No flight: no morph.
+  function closeOver(vt, f) {
+    if (!f) { try { vt.skipTransition(); } catch (_) {} return; }
+    D.classList.add('am-closing');
+    f.box.style.display = 'none';
+    [].forEach.call(document.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });   // (pulled back in live)
+    vt.ready.then(function () {
+      var kf = [];
+      for (var i = 0; i <= 48; i++) { var k = i / 48, ed = f.edgesAt(1 - k); kf.push({ offset: k, clipPath: 'inset(' + Math.max(0, ed[0]).toFixed(1) + 'px 0 ' + Math.max(0, innerHeight - ed[1]).toFixed(1) + 'px 0)' }); }
+      var an = D.animate(kf, { duration: f.ALL, easing: 'linear', fill: 'both', pseudoElement: '::view-transition-old(root)' });
+      an.currentTime = Math.max(0, performance.now() - f.t0);
+    }, function () {});
+    vt.finished.finally(function () { D.classList.remove('am-closing'); });
+  }
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, pull: pull, click: click, give: give, travel: travel, past: past, closeOver: closeOver, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();
 } catch (e) { console.error('head: motion', e); }

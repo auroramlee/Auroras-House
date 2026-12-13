@@ -6,9 +6,7 @@
      Custom cursor ........... the red dot
      Page background ......... the page colour follows the section on screen (project pages)
      Corner titles ........... kept on top, light on dark
-     Project list ............ the order of the projects
-     Top bar layering ........ links above the page, prefetch on hover
-     Smooth scrolling ........ in-page links (project pages)
+     Links ................... pages fetched as you point at them
      Gallery videos .......... play only when on screen
      Red curtain loader ...... first visit
      Shorten / Line up ....... corner titles vs the top bar
@@ -16,10 +14,11 @@
      Corner menus ............ always open on Works/About/Contact (roll); drop and spin on projects
      Flips ................... letters flipping (AMFlip), the peek hover
      Contact clock ........... the places round the clock panel; pointing in: the place it's that time
-     About and Contact colours  scrolling / swiping sideways changes the colours
+     Colours ................. About, Contact and the project cards: swiping sideways sweeps the colours
      About cards ............. the question cards
      Pressing ................ everything you can tap sinks as you press it
      Sound ................... the click (AMClick)
+     Project card ............ dealt, turned, and the next project's opening it (and coming back)
    Works/About/Contact changing panel: js/panels.js. The Works carousel: js/carousel.js. */
 
 /* ---- Live UK clock in the top bar ---- */
@@ -297,47 +296,8 @@ try {
   console.error('Corner titles', e);
 }
 
-/* ---- Project list: the order of the projects (tools/nextcards.py reads it for each page's next card) ---- */
+/* ---- Links: pages fetched as you point at them; leaving for a page without a morph, the bar goes red ---- */
 try {
-  window.AMProjects = [
-    ["Burst", "/burst"],
-    ["Caterpilla", "/caterpilla-com"],
-    ["Form", "/form"],
-    ["Gucci Quest", "/gucciquest"],
-    ["House of Joy", "/hoj"],
-    ["Jellyfied", "/jellyfied"],
-    ["Kiri", "/kiri"],
-    ["Lintara", "/lintara"],
-    ["Logofolio", "/logofolio"],
-    ["Mars", "/mars"],
-    ["Mothers", "/mothers"],
-    ["Nokia", "/nokia"],
-    ["OCA", "/oca"],
-    ["Regen", "/regen"],
-    ["RIDC", "/ride"],
-    ["Sabic", "/sabic"],
-    ["Shroomlab", "/shroomlab"],
-    ["Tuffnut", "/tuffnut"],
-    ["Veillio", "/veillio"]
-  ];
-} catch (e) {
-  console.error('Project list', e);
-}
-
-/* ---- Top bar layering (no fill behind it) ---- */
-try {
-  (function() {
-    function go() {
-      [].forEach.call(document.querySelectorAll('a,button,[role="link"],[role="button"],[data-scroll-to]'), function(el) {
-        if (el.closest('.top-bar,.title-row')) return;
-        var c = getComputedStyle(el);
-        if (c.position === 'static') el.style.position = 'relative';
-        if (c.zIndex === 'auto') el.style.zIndex = '600';
-      });
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
-    else go();
-  })();
   document.addEventListener('mouseover', function(e) {
     var a = e.target.closest && e.target.closest('a[href]');
     if (!a || a.dataset.pf) return;
@@ -347,98 +307,20 @@ try {
     var k = document.createElement('link');
     k.rel = 'prefetch';
     k.href = u.pathname;
-    document.head.appendChild(k)
-  }, {
-    passive: true
-  });
+    document.head.appendChild(k);
+  }, { passive: true });
+  // (only where the next page opens under the red loader: with morphs, it doesn't)
   document.addEventListener('click', function(e) {
     var a = e.target.closest && e.target.closest('a[href]');
-    if (!a || e.defaultPrevented || a.closest('.am-menu') && document.documentElement.classList.contains('page-panels')) return;
+    if (!a || e.defaultPrevented || (window.AM && AM.vt)) return;
     var u = new URL(a.href, location.href);
     if (u.origin == location.origin && u.pathname != location.pathname) {
       var m = document.querySelector('meta[name=theme-color]');
-      if (m) m.content = '#e81900'
+      if (m) m.content = '#e81900';
     }
   });
 } catch (e) {
-  console.error('Top bar layering', e);
-}
-
-/* ---- Smooth scrolling to #sections ---- */
-try {
-  (function() {
-    var H = document.documentElement,
-      raf = 0;
-
-    function ez(t) {
-      return AM.ease(t)
-    }
-
-    function stop() {
-      if (raf) {
-        cancelAnimationFrame(raf);
-        raf = 0
-      }
-    }
-
-    function to(y) {
-      stop();
-      var s = scrollY,
-        d = y - s;
-      if (Math.abs(d) < 2) return;
-      var dur = Math.min(2400, Math.max(1000, Math.abs(d) * .7)),
-        t0 = performance.now();
-      H.style.scrollBehavior = 'auto';
-      (function f(n) {
-        var t = Math.min(1, (n - t0) / dur);
-        scrollTo(0, s + d * ez(t));
-        raf = t < 1 ? requestAnimationFrame(f) : 0
-      })(t0);
-    }
-
-    function top(el) {
-      return el.getBoundingClientRect().top + scrollY
-    }
-
-    function dest(el) {
-      var v = el.getAttribute('data-scroll-to');
-      if (v) {
-        if (v === 'top') return 0;
-        if (v === 'bottom') return H.scrollHeight - innerHeight;
-        var q = document.querySelector(v);
-        return q ? top(q) : null
-      }
-      var h = el.getAttribute('href');
-      if (!h || h.indexOf('#') < 0) return null;
-      var u;
-      try {
-        u = new URL(h, location.href)
-      } catch (e) {
-        return null
-      }
-      if (u.origin !== location.origin || u.pathname.replace(/\/+$/, '') !== location.pathname.replace(/\/+$/, '')) return null;
-      if (!u.hash || u.hash === '#') return 0;
-      var t = document.getElementById(decodeURIComponent(u.hash.slice(1)));
-      return t ? top(t) - 48 : null
-    }
-    addEventListener('click', function(e) {
-      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
-      var el = e.target.closest && e.target.closest('[data-scroll-to],a[href*="#"]');
-      if (!el) return;
-      var y = dest(el);
-      if (y == null) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      to(Math.max(0, Math.min(y, H.scrollHeight - innerHeight)));
-    }, true);
-    ['wheel', 'touchstart', 'keydown'].forEach(function(k) {
-      addEventListener(k, stop, {
-        passive: true
-      })
-    });
-  })();
-} catch (e) {
-  console.error('Smooth scrolling', e);
+  console.error('Links', e);
 }
 
 /* ---- Project gallery videos play only when on screen ---- */
@@ -2000,13 +1882,13 @@ try {
 } catch (e) { console.error('Sound', e); }
 
 /* ---- Project pages: the card ----
-   Each project's introduction is a playing card: its name in the top corner and upside down in the bottom
-   one (like the corner titles, and the Works cards), the line about it in the middle, what it is along the
-   bottom (the main discipline in the corners). Its colours are the project's own (data-pairs: the table it's
-   dealt on, and the card), and a swipe sideways sweeps through them like About and Contact (Colours, above).
-   It lies face down, its back the project's Works card, until you reach it, then it's dealt: turned over with the site's travel (a pull back first, over on 66/99, on a little past,
-   and a click back into place). Pointing at it turns it back over to the picture. The next project's card
-   opens that project the way a Works card does. */
+   A project's introduction is a playing card in the Works cards' shape: its main discipline in the top
+   corner and upside down in the bottom one, the line about it in the middle, where and what along the
+   bottom. Its colours are the project's own (data-pairs: the table it's dealt on, and the card), swept
+   through by swiping sideways (Colours, above). It lies face down, its back the project's Works card, until
+   you reach it; then it's dealt with the site's travel (a pull back, over on 66/99, a little past, a click
+   back). Pointing at it turns it back to the picture. The next project's card ends the page and opens that
+   project the way a Works card does (tools/nextcards.py writes it). */
 try {
 (function () {
   var d = document, A = window.AM, cards = [].slice.call(d.querySelectorAll('.am-deal .am-pcard'));
@@ -2086,7 +1968,7 @@ try {
       return { el: el, row: row, rr: row.getBoundingClientRect(), d: dr, w: el.offsetWidth, h1: el.offsetHeight };
     });
     var P1 = 420, P2 = 300, P3 = 520, P4 = 820, ALL = P1 + P2 + P3 + P4, T = A.travel;
-    function past(e, dist, room) { return e <= 1 ? 0 : (e - 1) / 0.05 * Math.max(0, Math.min(0.05 * Math.abs(dist), room - 4)); }
+    function past(e, dist, room) { return A.past(e, 0.05, dist, room); }
     function lerp(a, b, t) { return a + (b - a) * t; }
     function draw(t) {
       var ms = t * ALL;
@@ -2107,7 +1989,7 @@ try {
           var rise = h * e2;
           top = k ? cy + rise - h : cy - rise;
           var hidden = Math.max(0, h - rise);                  // (the part still behind the line)
-          el.style.clipPath = hidden > 0.5 ? (k ? 'inset(0 0 ' + hidden + 'px 0)' : 'inset(0 0 ' + hidden + 'px 0)') : '';
+          el.style.clipPath = hidden > 0.5 ? 'inset(0 0 ' + hidden + 'px 0)' : '';   // (its own bottom: for the turned one, the side by the line)
         } else {
           el.style.clipPath = '';
           top = k ? lerp(cy, n.d.top, c4) + past(e4, n.d.top - cy, H - n.d.top - n.h1)
@@ -2188,24 +2070,8 @@ try {
     return true;
   }
   var backing = false;
-  // (the next project's page, just as you left it, is the window that closes onto the line: the browser
-  // hands over a picture of it as the page changes, cut to the opening's edges as they close)
-  addEventListener('pagereveal', function (e) {
-    if (!backing || !e.viewTransition) return;
-    var vt = e.viewTransition;
-    if (!flight || !flight.back) { try { vt.skipTransition(); } catch (_) {} return; }
-    var f = flight;
-    d.documentElement.classList.add('am-closing');
-    f.box.style.display = 'none';
-    [].forEach.call(d.querySelectorAll('.title-row'), function (r) { r.style.viewTransitionName = 'none'; });
-    vt.ready.then(function () {
-      var kf = [];
-      for (var i = 0; i <= 48; i++) { var k = i / 48, ed = f.edgesAt(1 - k); kf.push({ offset: k, clipPath: 'inset(' + Math.max(0, ed[0]).toFixed(1) + 'px 0 ' + Math.max(0, innerHeight - ed[1]).toFixed(1) + 'px 0)' }); }
-      var an = d.documentElement.animate(kf, { duration: f.ALL, easing: 'linear', fill: 'both', pseudoElement: '::view-transition-old(root)' });
-      an.currentTime = Math.max(0, performance.now() - f.t0);
-    }, function () {});
-    vt.finished.finally(function () { d.documentElement.classList.remove('am-closing'); });
-  });
+  // (the next project's page, just as you left it, is the window that closes onto the line)
+  addEventListener('pagereveal', function (e) { if (backing && e.viewTransition) A.closeOver(e.viewTransition, flight && flight.back ? flight : null); });
   addEventListener('pageshow', function (e) {
     if (!e.persisted) return;
     settle();

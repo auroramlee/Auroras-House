@@ -21,15 +21,17 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 - `css/base.css` Webflow's base styles, trimmed to what the site uses.
 - `css/site.css` everything added since, in numbered sections listed at the top (foundations, page
   changes, letters, top bar, corner menus, panels, Works carousel, About/Contact, project pages, phones).
-- `js/head.js` runs before the page draws: the red loader, the motion helpers (`window.AM`) and the
+- `js/head.js` runs before the page draws: the red loader, the screen height (`--am-vh`), the motion
+  helpers (`window.AM`: the curve, `travel`, `give`, `past`, and `closeOver` for coming back) and the
   page-to-page View Transitions.
 - `js/site.js` site behaviour, one commented block per feature; the contents are listed at the top.
 - `js/panels.js` Works/About/Contact as panels: the menus, the back button, swiping, dragging, scrolling
   and the up/down keys change panel (sideways belongs to the page: the Works pictures, the colours).
 - `js/carousel.js` the Works carousel, and opening a project from it (and coming back).
 - `tools/pages.py` keeps `about.html` and `contact.html` in step with `index.html`.
-- `tools/nextcards.py` puts the next project's card at the end of each project page: **run it after
-  changing any project's card** (its text, colours or picture).
+- `tools/nextcards.py` puts the next project's card at the end of each project page, in the order listed
+  at its top (add a new project there): **run it after changing any project's card** (its text, colours
+  or picture).
 - `archive/` (not published) old files no longer used: Webflow's runtime, jQuery, GSAP, the web-font loader.
 - `assets/` images and videos, `fonts/` PP Mori. The Adobe Fonts kit `wzm6vjt` loads from Adobe:
   the site's domain must be on the kit's allowed list.
@@ -45,6 +47,8 @@ on the curve carrying a little past its place, and a click back.
 - Opening a project: the card's names close its picture to the middle, slide to the corner titles, then
   part as the project's main image opens; going back, the project page closes the same way.
 - Project pages: the corner menu drops in; picking a page spins the list to it. The card is dealt.
+  The next project's card opens it like a Works card (the name pops up from the closing card, slides
+  across, then out to the corners); coming back plays it backwards.
 - About, Contact and the project cards: swiping sideways sweeps the colours; the cards lean with your swipe.
 - Letters flip (`AMFlip` in `site.js`); everything you can tap sinks a little as you press it.
 

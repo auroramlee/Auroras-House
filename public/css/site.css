@@ -382,8 +382,6 @@ html.am-ld .fc-toggle { z-index: 8900; }
   transform-origin: 50% 100%; animation: amPulse 1.4s var(--am-inout) infinite; transition: transform .7s var(--am-ease); }
 .am-sk.am-shown::after { transform: scaleY(0); animation: none; }
 @keyframes amPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-/* in-page links stop short of the top bar (js: smooth scrolling) */
-[id] { scroll-margin-top: 48px; }
 
 /* (heights here use --am-vh, the screen's height when the page opened: js/head.js) */
 /* the project card (js: project card, and Colours for the swipe): the introduction as a playing card in the
