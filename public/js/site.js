@@ -1955,7 +1955,10 @@ try {
       var ms = t * ALL;
       var e1 = T(ms, P1, 0.14, 0), e2 = T(ms - S2, P2, 0, 0.15), e3 = T(ms - S3, P3, 0, 0), e4 = T(ms - S4, P4, 0.05, 0.05);
       var c4 = Math.min(1, e4), tail = Math.pow(Math.max(0, c4), 8), edges = [cy, cy];
-      inner.style.clipPath = 'inset(' + Math.max(0, e1) * 50 + '% 0 ' + Math.max(0, e1) * 50 + '% 0)';
+      // (the mask is on the card's two sides, not the card: masking the card itself flattens its turn and
+      // the side showing vanishes)
+      var cut = 'inset(' + Math.max(0, e1) * 50 + '% 0 ' + Math.max(0, e1) * 50 + '% 0)';
+      [].forEach.call(inner.children, function (f) { f.style.clipPath = cut; });
       inner.style.scale = e1 < 0 ? (1 - e1 * 0.12).toFixed(4) : '';
       c.style.visibility = e1 >= 1 ? 'hidden' : '';
       if (label) label.style.opacity = Math.max(0, 1 - Math.max(0, e1) * 2);
@@ -2028,7 +2031,8 @@ try {
     [].forEach.call(d.querySelectorAll('[data-am-next-fly]'), function (el) { el.remove(); });
     if (!next) return;
     var c = next.querySelector('.am-pcard'), inner = c.querySelector('.am-pcard-inner'), label = c.querySelector('.am-next-label');
-    inner.style.clipPath = inner.style.scale = c.style.visibility = ''; if (label) label.style.opacity = '';
+    [].forEach.call(inner.children, function (f) { f.style.clipPath = ''; });
+    inner.style.scale = c.style.visibility = ''; if (label) label.style.opacity = '';
     [].forEach.call(d.querySelectorAll('.title-row'), function (r) { r.style.translate = ''; r.style.removeProperty('z-index'); r.style.viewTransitionName = ''; });
     delete next.dataset.going;
   }
