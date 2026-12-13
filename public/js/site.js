@@ -1362,7 +1362,7 @@ try {
   function target(node) {
     var el = node && node.closest && node.closest(HOVER);
     if (!el) return null;
-    if (el.closest('.fc-slide') || el.querySelector('img,video')) return null;      // pictures
+    if (el.closest('.fc-slide, .am-deal-next') || el.querySelector('img,video')) return null;   // pictures, cards
     if (el.closest('.fc-toggle')) return null;                                     // the toggle: its pill slides to whatever you point at instead
     if (el.classList.contains('am-menu-link') && !el.closest('.is-open')) return null;
     return el;
@@ -1662,9 +1662,10 @@ try {
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function init() {
-    var pc = d.querySelector('.am-deal[data-pairs]');
-    if (pc) setup(pc, 'project', [[pc.querySelector('.am-pcard-face')]], null,
-      { pairs: JSON.parse(pc.dataset.pairs), ink: [].slice.call(pc.querySelectorAll('.am-pcard-corner, .am-pcard-line, .am-pcard-tags dt, .am-pcard-tags dd')) });
+    [].forEach.call(d.querySelectorAll('.am-deal[data-pairs]'), function (pc, i) {   // a project's card, and the next project's
+      setup(pc, 'card' + i, [[pc.querySelector('.am-pcard-face')]], null,
+        { pairs: JSON.parse(pc.dataset.pairs), ink: [].slice.call(pc.querySelectorAll('.am-pcard-corner, .am-pcard-line, .am-pcard-tags dt, .am-pcard-tags dd')) });
+    });
     var sq = d.querySelector('.screen-contact [data-tz-square]'), cards = d.querySelectorAll('.screen-about .faq-card');
     if (sq) setup(d.querySelector('.screen-contact'), 'contact', [[sq]], ['#fff59e', '#e81900']);
     if (cards.length) setup(d.querySelector('.screen-about'), 'about',

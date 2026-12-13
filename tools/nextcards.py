@@ -1,7 +1,7 @@
 """Put the next project's card at the end of each project page.
 
-Each project page ends with the next project's intro card (its colours, its Works picture on the back, dealt
-as you reach it), linking to it, in place of a "Next" link. The order is window.AMProjects in js/site.js;
+Each project page ends with the next project's intro card (its colours, swiped through like the intro's, its
+Works picture on the back, dealt as you reach it), linking to it, in place of a "Next" link. The order is window.AMProjects in js/site.js;
 projects without a page (Nokia, still in drafts/) are skipped. Run after changing any project's card:
 
     python3 tools/nextcards.py
@@ -19,15 +19,15 @@ def card(slug):
     table = re.search(r'<div id="project" data-bg-section="project" class="project am-deal" data-pairs=\'([^\']*)\' style="([^"]*)">', s)
     a = s.index('<div class="am-pcard">', table.end())
     b = s.index('<div id="identity"', a)
-    return table.group(2), s[a:b - len('</div>')]          # (the table's closing tag stays behind)
+    return table.group(1), table.group(2), s[a:b - len('</div>')]   # (the table's closing tag stays behind)
 
 START, END = '<!-- next card -->', '<!-- /next card -->'
 for i, (name, slug) in enumerate(order):
     nname, nslug = order[(i + 1) % len(order)]
-    style, markup = card(nslug)
+    pairs, style, markup = card(nslug)
     markup = markup.replace('<dl class="am-pcard-tags">', '<dl class="am-pcard-tags"><div><dt>Next</dt><dd>%s</dd></div>' % nname, 1)
-    block = ('%s<a href="/%s" class="am-deal am-deal-next" data-bg-section="next-card" style="%s" aria-label="Next project: %s">%s</a>%s'
-             % (START, nslug, style, nname, markup, END))
+    block = ('%s<a href="/%s" class="am-deal am-deal-next" data-bg-section="next-card" data-pairs=\'%s\' style="%s" aria-label="Next project: %s">%s</a>%s'
+             % (START, nslug, pairs, style, nname, markup, END))
     p = os.path.join(ROOT, slug + '.html')
     s = open(p).read()
     if START in s:
