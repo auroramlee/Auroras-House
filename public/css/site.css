@@ -357,7 +357,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 
 /* 9. Project pages ----------------------------------------------------------------------------------- */
 /* they open on their main image, framed by the corner titles; the intro follows */
-.project-hero { width: 100%; align-self: stretch; flex: none; height: 100vh; height: 100svh; padding: var(--hero-y) var(--hero-x);
+.project-hero { width: 100%; align-self: stretch; flex: none; height: 100vh; height: calc(var(--am-vh, 1svh) * 100); padding: var(--hero-y) var(--hero-x);
   box-sizing: border-box; display: flex; background-color: var(--_colours---grey--100); }
 .project-hero > .hero-image { flex: 1 1 auto; width: 100%; height: 100%; max-width: none; margin: 0; aspect-ratio: auto !important; object-fit: cover; }
 .project-hero > .hero-video { position: relative; overflow: hidden; }
@@ -383,13 +383,14 @@ html.am-ld .fc-toggle { z-index: 8900; }
 /* in-page links stop short of the top bar (js: smooth scrolling) */
 [id] { scroll-margin-top: 48px; }
 
+/* (heights here use --am-vh, the screen's height when the page opened: js/head.js) */
 /* the project card (js: project card, and Colours for the swipe): the introduction as a playing card in the
    Works cards' shape (4:5), dealt onto a table; its colours are the project's own (data-pairs, the first
    pair written into --am-pc-* so it's right before any script); its back is the project's Works card.
    The next project's card ends each page (.am-deal-next, a link; tools/nextcards.py writes it) */
-.am-deal { background: var(--am-pc-table); min-height: 100svh; box-sizing: border-box;
-  padding: clamp(72px, 14vh, 160px) var(--_layout---grid-margin); display: flex; flex-direction: row; justify-content: center; align-items: center; }
-.am-pcard { position: relative; width: min(clamp(320px, 36vw, 560px), calc((100svh - 200px) * .8)); max-width: 100%; aspect-ratio: 4 / 5; perspective: 1800px; }
+.am-deal { background: var(--am-pc-table); min-height: calc(var(--am-vh, 1svh) * 100); box-sizing: border-box;
+  padding: clamp(72px, calc(var(--am-vh, 1svh) * 14), 160px) var(--_layout---grid-margin); display: flex; flex-direction: row; justify-content: center; align-items: center; }
+.am-pcard { position: relative; width: min(clamp(320px, 36vw, 560px), calc((var(--am-vh, 1svh) * 100 - 200px) * .8)); max-width: 100%; aspect-ratio: 4 / 5; perspective: 1800px; }
 @media (max-width: 767px) { .am-pcard { width: min(88vw, 450px); } }
 .am-pcard-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .am-pcard-face, .am-pcard-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-sizing: border-box; }
@@ -416,7 +417,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 @media (max-width: 991px) { .am-next-label { top: auto; right: auto; left: 0; bottom: calc(100% + 10px); } }
 
 /* the 404: a project page with nothing in it but a way back (corner titles, menus and top bar as usual) */
-.am-404-main { min-height: 100svh; display: flex; align-items: center; }
+.am-404-main { min-height: calc(var(--am-vh, 1svh) * 100); display: flex; align-items: center; }
 .am-404-main .section-block { width: 100%; }
 
 /* 10. Phones ----------------------------------------------------------------------------------------- */

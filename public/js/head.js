@@ -12,6 +12,19 @@ try {
 })();
 } catch (e) { console.error('head: loader and transitions', e); }
 
+/* ---- The screen's height, measured once ----
+   --am-vh is 1% of the screen's height when the page opened, in pixels. Things on scrolling pages sized by
+   the screen (a project's main image, its card) use it instead of vh/svh: on phones the browser's bars
+   sliding away as you scroll can change those, resizing everything above you, so the page jumps. It's
+   measured again only when the width changes (turning the phone), not when the bars come and go. */
+try {
+(function () {
+  var D = document.documentElement, w = 0;
+  function set() { if (innerWidth === w) return; w = innerWidth; D.style.setProperty('--am-vh', (innerHeight / 100).toFixed(3) + 'px'); }
+  set(); addEventListener('resize', set);
+})();
+} catch (e) { console.error('head: screen height', e); }
+
 /* ---- Motion: one easing curve, and page-to-page morphs ---- */
 try {
 /* One curve for the site's movements: outgoing velocity 66%, incoming 99% (After Effects influence),

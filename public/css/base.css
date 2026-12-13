@@ -911,9 +911,6 @@ img {
     font-size: 32px;
     line-height: 36px;
   }
-  .project {
-    min-height: 100vh;
-  }
   .identity {
     grid-row-gap: 80px;
   }
