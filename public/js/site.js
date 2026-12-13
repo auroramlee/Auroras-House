@@ -233,8 +233,11 @@ try {
     }
     /* (a colour still fading in, or none yet as the page arrives, never counts as dark: it used to read as
        black for a moment, turning the titles white) */
-    function dark(m) {
-      return m && !red(m) && (.2126 * m[0] + .7152 * m[1] + .0722 * m[2]) < 90
+    function dark(m) {                                         // (white reads better than black on it)
+      if (!m || red(m)) return false;
+      var l = [0, 1, 2].map(function(i) { var v = m[i] / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+      var L = .2126 * l[0] + .7152 * l[1] + .0722 * l[2];
+      return 1.05 / (L + .05) > (L + .05) / .056;
     }
 
     function red(m) {
