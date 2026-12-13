@@ -109,7 +109,7 @@ function dark(m){return m&&!red(m)&&(.2126*m[0]+.7152*m[1]+.0722*m[2])<90}
 function red(m){return m&&+m[0]>170&&+m[1]<90&&+m[2]<90}
 var q=0;function up(){q=0;var E=R.concat([].slice.call(d.querySelectorAll('.top-bar .nav-info>*,.top-bar .nav-links')));E.forEach(function(e){e.classList.toggle('on-dark',dark(bg(e)))})}
 function sch(){if(!q)q=requestAnimationFrame(up)}
-addEventListener('scroll',sch,{passive:true});addEventListener('resize',sch);addEventListener('load',sch);setTimeout(sch,600);sch();
+addEventListener('scroll',sch,{passive:true});addEventListener('resize',sch);addEventListener('load',sch);setTimeout(sch,600);sch();window.AMTone=sch;   // (and when a page's colour changes under them: js Colours)
 if(matchMedia('(hover:hover)').matches)R.forEach(function(r){r.addEventListener('mouseenter',function(){var m=bg(r);r.classList.add(red(m)?'lh-white':'lh-red')});r.addEventListener('mouseleave',function(){r.classList.remove('lh-white','lh-red')})});})();
 } catch (e) { console.error('titlelayer-1.4.0.js', e); }
 
@@ -889,7 +889,6 @@ try {
     ['#ffefae', '#a1a39a'],   // 76  Pale Lemon Yellow / Warm Gray
     ['#f58e84', '#00978d']    // 92  Coral Red / Benzol Green
   ];
-  window.AMPairs = PAIRS;                                     // (the project card picks from them too)
   var STEP = 110;              // scroll (px) between one colour and the next
   var SPAN = 520;              // scroll (px) that drags a colour all the way across
   // Following the scroll; then, once you let go, a spring aimed a little past the edge (OVER), so a colour
@@ -906,39 +905,83 @@ try {
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function init() {
+    var pc = d.querySelector('.am-deal[data-pairs]');
+    if (pc) setup(pc, 'project', [[pc.querySelector('.am-pcard-face')]], null,
+      { pairs: JSON.parse(pc.dataset.pairs), ink: [].slice.call(pc.querySelectorAll('.am-pcard-corner, .am-pcard-line, .am-pcard-tags dt, .am-pcard-tags dd')) });
     var sq = d.querySelector('.screen-contact [data-tz-square]'), cards = d.querySelectorAll('.screen-about .faq-card');
     if (sq) setup(d.querySelector('.screen-contact'), 'contact', [[sq]], ['#fff59e', '#e81900']);
     if (cards.length) setup(d.querySelector('.screen-about'), 'about',
       [].map.call(cards, function (c) { return [].slice.call(c.querySelectorAll('.faq-face')); }), null);   // About: only Wada's pairs
   }
   // (About and Contact are panels of one page: each one only takes the scroll while it's the one showing)
-  function setup(page, name, panels, start) {
-    function showing() { return (H.dataset.panel || name) === name && !H.classList.contains('am-panels-moving'); }
-    var pairs = (start ? [start] : []).concat(PAIRS), N = pairs.length;
+  // opt (a project's card): pairs = its own colours; ink = the text on the card, which takes the right ink
+  // for each colour inside the same moving edge; the colours stay on the card's section (not the page),
+  // and it only takes a swipe while it's on the screen
+  function setup(page, name, panels, start, opt) {
+    opt = opt || {};
+    var seen = !opt.ink;
+    if (opt.ink) new IntersectionObserver(function (es) { seen = es[0].intersectionRatio > 0.4; }, { threshold: [0, 0.4, 1] }).observe(page);
+    function showing() { return seen && (H.dataset.panel || name) === name && !H.classList.contains('am-panels-moving') && !H.classList.contains('am-hold'); }
+    var pairs = opt.pairs || (start ? [start] : []).concat(PAIRS), N = pairs.length;
 
     // a layer: the page, or one card / the panel. faces[0] is what you see; a card's back gets the colour
     // only once a sweep is done (repainting a hidden back every frame makes Chrome flash it through)
-    function layer(faces, k, lag) { return { faces: faces, box: faces[0].closest('.faq-card') || faces[0], k: k, lag: lag, base: '', sweeps: [] }; }
+    function layer(faces, k, lag) { return { faces: faces, box: faces[0].closest('.faq-card, .am-pcard') || faces[0], k: k, lag: lag, base: '', sweeps: [] }; }
     var P = layer([page], 0, 0);
     var CARDS = panels.map(function (f, i) { return layer(f, 1, 0.06 + i * 0.07); });
     var ALL = [P].concat(CARDS);
+    if (opt.ink) {
+      // each bit of text gets a background the size of the card, placed where the card's is, so the edges
+      // line up across all of them (the upside-down corner: mirrored)
+      var face = CARDS[0].faces[0];
+      CARDS[0].ink = opt.ink.map(function (el) { return { el: el, flip: el.classList.contains('is-bottom') }; });
+      var place = function () {
+        var W = face.offsetWidth, Ht = face.offsetHeight;
+        CARDS[0].ink.forEach(function (t) {
+          var x = 0, y = 0, e = t.el;
+          while (e && e !== face) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+          if (t.flip) { x = W - x - t.el.offsetWidth; y = Ht - y - t.el.offsetHeight; }
+          t.el.style.backgroundSize = W + 'px ' + Ht + 'px';
+          t.el.style.backgroundPosition = -x + 'px ' + -y + 'px';
+        });
+      };
+      place(); addEventListener('resize', place); if (d.fonts) d.fonts.ready.then(place);
+      page.classList.add('am-inked');
+    }
 
-    var at = Math.floor(Math.random() * N);   // which pair is showing (a random one each visit)
+    var at = opt.pairs ? 0 : Math.floor(Math.random() * N);   // which pair is showing (a random one each visit; a project starts on its first)
     var count = 0;                            // how far along from where the visit started
     var acc = 0, lastIn = 0, raf = 0, lastT = 0;
     var streak = 0, lastLand = 0, band = 0, bandV = 0, swing = 0;
     // the cards move as one (so the rows and columns stay lined up): one lean, one stretch, one knock
     var S = { p: 0, pv: 0, st: 0, sv: 0, slam: null };
 
-    function paint(L) {
-      var img = L.sweeps.map(function (s) {
+    function sweep(L, flip, colour) {
+      return L.sweeps.map(function (s) {
         var w = (Math.max(0, Math.min(1, s.x)) * 100).toFixed(3) + '%';
-        return 'linear-gradient(' + (s.dir > 0 ? 'to left' : 'to right') + ', ' + s.c + ' ' + w + ', transparent ' + w + ')';
+        return 'linear-gradient(' + ((s.dir > 0) !== flip ? 'to left' : 'to right') + ', ' + colour(s.c) + ' ' + w + ', transparent ' + w + ')';
       }).reverse().join(',') || 'none';
-      L.faces[0].style.backgroundImage = img;
-      L.faces.forEach(function (f, j) { if (!j || !L.sweeps.length) f.style.backgroundColor = L.base; });
     }
-    function setBase(L, c) { L.base = c; if (L === P && showing()) pageColour(c); }
+    function same(c) { return c; }
+    function paint(L) {
+      L.faces[0].style.backgroundImage = sweep(L, false, same);
+      L.faces.forEach(function (f, j) { if (!j || !L.sweeps.length) f.style.backgroundColor = L.base; });
+      if (L.ink) {                                             // the text: the same edges, in each colour's ink
+        var a = sweep(L, false, ink), b = sweep(L, true, ink), c = ink(L.base);
+        L.ink.forEach(function (t) { t.el.style.backgroundImage = t.flip ? b : a; t.el.style.backgroundColor = c; });
+      }
+    }
+    // the ink that reads on a colour: near-black, or near-white on a dark one
+    var INK = {};
+    function ink(c) {
+      if (!INK[c]) {
+        var l = [1, 3, 5].map(function (i) { var v = parseInt(c.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        var L = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+        INK[c] = 1.05 / (L + 0.05) > (L + 0.05) / 0.056 ? '#f8fbf8' : '#0f0f0f';
+      }
+      return INK[c];
+    }
+    function setBase(L, c) { L.base = c; if (L === P && showing()) { if (opt.ink) { if (window.AMTone) AMTone(); } else pageColour(c); } }
     // the page's colour, under everything and in the browser's own bars (Safari tints them from this)
     function pageColour(c) { H.style.backgroundColor = d.body.style.backgroundColor = c; H.style.setProperty('--am-page', c); var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
     ALL.forEach(function (L) { setBase(L, pairs[at][L.k]); paint(L); });
@@ -1259,16 +1302,14 @@ try {
 /* ---- Project pages: the card ----
    Each project's introduction is a playing card: its name in the top corner and upside down in the bottom
    one (like the corner titles, and the Works cards), the line about it in the middle, what it is along the
-   bottom. Its colours are a pair from the same book as About and Contact, a different one each visit (the
-   lighter for the table it's dealt on, the stronger for the card). It lies face down until you reach it,
-   then it's dealt: turned over with the site's travel (a pull back first, over on 66/99, on a little past,
+   bottom (the main discipline in the corners). Its colours are the project's own (data-pairs: the table it's
+   dealt on, and the card), and a swipe sideways sweeps through them like About and Contact (Colours, above).
+   It lies face down, its back the project's Works card, until you reach it, then it's dealt: turned over with the site's travel (a pull back first, over on 66/99, on a little past,
    and a click back into place). */
 try {
 (function () {
   var d = document, sec = d.querySelector('.am-deal'), inner = sec && sec.querySelector('.am-pcard-inner');
   if (!inner) return;
-  var P = window.AMPairs || [['#f2e8d0', '#b5decc']], pair = P[Math.floor(Math.random() * P.length)];
-  sec.style.setProperty('--am-pc-table', pair[0]); sec.style.setProperty('--am-pc-card', pair[1]);
   var A = window.AM;
   if (!A || A.reduce || !('IntersectionObserver' in window)) return;
   function turn(deg) { inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : ''; }
