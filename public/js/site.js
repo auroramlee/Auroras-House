@@ -1071,7 +1071,10 @@ try {
         v = (y - y0) / Math.max(0.001, (now - last) / 1000); last = now;
         var shut = Math.max(0, Math.min(1, (y - n) / (target - n)));
         col.style.translate = '0 ' + (-y * pitch).toFixed(2) + 'px';
-        win.style.clipPath = 'inset(' + Math.max(0, G.ty - 3).toFixed(2) + 'px -100vw ' + (shut * pitch).toFixed(2) + 'px -100vw)';
+        // (the mask gives way exactly as far as the words carry past their lines, at the top as they overshoot
+        // and at the bottom in the wind-up, so the bounce is never cropped)
+        var past = Math.max(0, y - target) * pitch, back = Math.max(0, -y) * pitch;
+        win.style.clipPath = 'inset(' + (G.ty - 3 - past).toFixed(2) + 'px -100vw ' + (shut * pitch - back).toFixed(2) + 'px -100vw)';
         var top = Math.floor(y + 0.5);
         if (top > passed && top <= target) { passed = top; ticks++; if (loud && window.AMClick) AMClick(0.28 + 0.1 * Math.min(1, Math.abs(v) / 12), 1 + ticks * 0.035); }
         if (ms >= DUR) { col.style.translate = '0 ' + (-target * pitch).toFixed(2) + 'px'; if (loud && window.AMTap) AMTap(); done(); return; }
