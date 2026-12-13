@@ -14,10 +14,8 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
   project's Works picture). Its colours are the project's own, in `data-pairs` on `#project` (table, card),
   the first pair also written into `--am-pc-*`; a swipe sideways sweeps through them, the text's ink
   (black or white, whichever reads) sweeping in with each colour.
-- Each project page ends with the next project's card, linking to it (skipping Nokia).
+- Each project page ends with the next project's card, linking to it.
 - `404.html` is a project page with nothing in it but the way back.
-- `drafts/` is not published. Nokia waits there: to launch it, move `drafts/nokia.html` into `public/`
-  and point the Nokia links (`#nokia-coming-soon`) at `/nokia`.
 
 ## Code
 - `css/base.css` Webflow's base styles, trimmed to what the site uses.

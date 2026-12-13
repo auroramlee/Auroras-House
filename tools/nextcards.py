@@ -2,7 +2,7 @@
 
 Each project page ends with the next project's intro card (its colours, swiped through like the intro's, its
 Works picture on the back, dealt as you reach it), linking to it, in place of a "Next" link. The order is window.AMProjects in js/site.js;
-projects without a page (Nokia, still in drafts/) are skipped. Run after changing any project's card:
+projects without a page yet are skipped. Run after changing any project's card:
 
     python3 tools/nextcards.py
 """
@@ -10,7 +10,7 @@ import json, os, re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
 site = open(os.path.join(ROOT, 'js', 'site.js')).read()
-order = re.findall(r'\["([^"]+)", "/([^"]+)"\]', site[site.index('window.AMProjects'):site.index('window.AMTop')])
+order = re.findall(r'\["([^"]+)", "/([^"]+)"\]', site[site.index('window.AMProjects'):site.index('];', site.index('window.AMProjects'))])
 order = [(name, slug) for name, slug in order if os.path.exists(os.path.join(ROOT, slug + '.html'))]
 
 def card(slug):

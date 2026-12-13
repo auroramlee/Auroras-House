@@ -263,7 +263,6 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .fc-set { position: absolute; inset: 0; }
 .fc-slide { position: absolute; top: 50%; left: 50%; width: var(--fc-w); display: flex; flex-direction: column;
   will-change: transform; text-decoration: none; outline: none; }
-.fc-slide.is-soon { cursor: default; }
 .fc-media { position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; isolation: isolate; clip-path: inset(0);
   background: var(--_colours---grey--200) center / cover no-repeat; }
 /* a hair larger than the frame: some videos carry a dark pixel row at their edges, and a moving, scaled
