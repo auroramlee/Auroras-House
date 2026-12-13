@@ -178,13 +178,15 @@ try {
   }
   // AM.heroPic(el): the picture an element grows into a project's main image with (its data-hero), as an
   // image picking its size from the same list as the project's main image (data-hero-set / -sizes, written
-  // by tools/images.py), so it's the very file the project page shows. Fetched (and decoded) straight away.
+  // by tools/images.py; data-hero-phone... on tall screens), so it's the very file the project page shows. Fetched (and decoded) straight away.
   function heroPic(el) {
-    var src = el && el.getAttribute('data-hero'), im;
+    // (tall screens: the project's tall main image, where it has one: the same choice as its <picture>)
+    var k = el && el.getAttribute('data-hero-phone') && matchMedia('(max-aspect-ratio: 4/5)').matches ? 'data-hero-phone' : 'data-hero';
+    var src = el && el.getAttribute(k), im;
     if (!src) return null;
-    if (el.amPic) return el.amPic;                             // (once per element)
-    im = el.amPic = new Image();
-    if (el.getAttribute('data-hero-set')) { im.sizes = el.getAttribute('data-hero-sizes') || '100vw'; im.srcset = el.getAttribute('data-hero-set'); }
+    if (el.amPic && el.amPic.k === k) return el.amPic;          // (once per element)
+    im = el.amPic = new Image(); im.k = k;
+    if (el.getAttribute(k + '-set')) { im.sizes = el.getAttribute(k + '-sizes') || '100vw'; im.srcset = el.getAttribute(k + '-set'); }
     im.src = src; im.alt = ''; im.decoding = 'sync';
     if (im.decode) im.decode().catch(function () {});
     return im;

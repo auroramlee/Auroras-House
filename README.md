@@ -36,6 +36,18 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 - `assets/` images and videos, `fonts/` PP Mori. The Adobe Fonts kit `wzm6vjt` loads from Adobe:
   the site's domain must be on the kit's allowed list.
 
+## Pictures
+`python3 tools/images.py [measurements.json]` (after `tools/nextcards.py`, before `tools/pages.py`):
+- every picture gets smaller copies (`-p-500.webp` …) in its `srcset`, with a `sizes` measured in a browser,
+  so phones download phone-sized files; videos get their first frame as a poster;
+- each project has a wide main image (computers, landscape screens) and a tall one (phones, portrait
+  screens), picked from its own pictures with room round the subject (`HEROES` in the tool); the page gets a
+  `<picture>` choosing between them;
+- Works cards and next-project cards carry the same lists (`data-hero-*`), so the picture that grows into the
+  main image is the very file the project page shows (`AM.heroPic` in `head.js`).
+Pages (and their main images) are got ready in the background when you point at or touch a link (`AM.ready`).
+While a picture loads, a grey band sweeps down its placeholder; loaded, it wipes in the way you're scrolling.
+
 ## Motion
 The site curve is outgoing velocity 66%, incoming 99%: `cubic-bezier(.66, 0, .01, 1)` (`--am-ease` in
 CSS, `AM.ease` / `AM.css` in JS); its family (`--am-inout` and its two exact halves `--am-in/out`, `AM.css*`) covers the

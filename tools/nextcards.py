@@ -7,7 +7,7 @@ Works picture on the back, dealt as you reach it), linking to it, in place of a 
 """
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from images import hero_attrs  # (the same picture list as the project's main image)
+from images import hero_attrs, hero_for  # (the same picture list as the project's main image)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
 # the order of the projects (each page's next card is the one after it; after the last, the first)
@@ -58,10 +58,12 @@ START, END = '<!-- next card -->', '<!-- /next card -->'
 for i, (name, slug) in enumerate(order):
     nname, nslug = order[(i + 1) % len(order)]
     pairs, style, markup, hero = card(nslug)
+    wide, tall = hero_for(nslug)
+    hero = wide or hero
     markup = markup.replace('<div class="am-pcard">', '<div class="am-pcard"><p class="am-next-label"><span>Next project:</span> %s</p>' % nname, 1)
     style += ';--am-pc-tink:%s' % ink(json.loads(pairs)[0][0])
     block = ('%s<a href="/%s" class="am-deal am-deal-next" data-bg-section="next-card" data-hero="%s"%s data-pairs=\'%s\' style="%s" aria-label="Next project: %s">%s</a>%s'
-             % (START, nslug, hero, hero_attrs(hero), pairs, style, nname, markup, END))
+             % (START, nslug, hero, hero_attrs(hero, tall), pairs, style, nname, markup, END))
     p = os.path.join(ROOT, slug + '.html')
     s = open(p).read()
     if START in s:
