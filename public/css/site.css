@@ -383,6 +383,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
    cover pulls away the way you're scrolling, wiping the picture in: from the top going down the page, from
    the bottom coming back up (.am-up) */
 .am-sk { isolation: isolate; }
+.am-fill { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover !important; }   /* (a picture filling its box: js) */
 .am-sk::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; transform-origin: 50% 100%;
   background: linear-gradient(var(--_colours---grey--300) 0 35%, var(--_colours---grey--400) 50%, var(--_colours---grey--300) 65% 100%) 0 0 / 100% 300% no-repeat var(--_colours---grey--300);
   background-position-y: 100%; transition: transform .7s var(--am-ease); }
@@ -415,7 +416,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .am-inked .am-pcard-corner, .am-inked .am-pcard-line, .am-inked .am-pcard-tags dt, .am-inked .am-pcard-tags dd {
   color: transparent; -webkit-background-clip: text; background-clip: text; background-repeat: no-repeat; }
 .am-inked .am-pcard-line { display: block; align-self: stretch; margin: auto 0; flex: 0 1 auto; }
-.am-pcard-back { transform: rotateY(180deg); background: var(--am-pc-card) center / cover no-repeat; }
+.am-pcard-back { visibility: hidden; transform: rotateY(180deg); background: var(--am-pc-card) center / cover no-repeat; }
 .am-deal-next { align-self: stretch; color: inherit; text-decoration: none; }
 /* "Next project: …": outside the card, on the left, level with its top (above it on phones); in whichever
    ink reads on the table (--am-pc-tink, kept up to date by the colour swipe) */

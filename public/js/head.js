@@ -48,6 +48,8 @@ try {
   // they join in G2: things that turn over, like letters)
   var CURVES = { cssIn: 'cubic-bezier(.66, 0, .83, .5)', cssOut: 'cubic-bezier(.17, .5, .34, 1)' };
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // a mouse or trackpad (hovering works): hover effects; without one (touch), taps instead
+  var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   // ---- Page-to-page morphs (cross-document View Transitions) ----
   var vt = false;
@@ -176,6 +178,14 @@ try {
   function pace(kind) {
     try { var k = 'am-seen-' + kind, seen = sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); return seen ? .7 : 1; } catch (_) { return 1; }
   }
+  // AM.darkOn(colour): whether white reads better than black on a colour ('#rrggbb', 'rgb(...)' or [r, g, b])
+  function darkOn(c) {
+    var m = typeof c === 'string' ? (c[0] === '#' ? [1, 3, 5].map(function (i) { return parseInt(c.substr(i, 2), 16); }) : c.match(/[\d.]+/g)) : c;
+    if (!m || m.length < 3) return false;
+    var l = [0, 1, 2].map(function (i) { var v = m[i] / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+    var L = .2126 * l[0] + .7152 * l[1] + .0722 * l[2];
+    return 1.05 / (L + .05) > (L + .05) / .056;
+  }
   // AM.heroPic(el): the picture an element grows into a project's main image with (its data-hero), as an
   // image picking its size from the same list as the project's main image (data-hero-set / -sizes, written
   // by tools/images.py; data-hero-phone... on tall screens), so it's the very file the project page shows. Fetched (and decoded) straight away.
@@ -231,7 +241,7 @@ try {
     }, function () {});
     vt.finished.finally(function () { D.classList.remove('am-closing'); });
   }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, q5: q5, land: land, give: give, travel: travel, pace: pace, heroPic: heroPic, ready: ready, past: past, closeOver: closeOver,
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver,
     cssPull: cssPull, cssClick: cssClick, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK, OVERLAP: .7 };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();

@@ -18,8 +18,7 @@
   var stage = root.querySelector('.fc-stage');
   var tabs = [].slice.call(root.querySelectorAll('[data-fc-show]'));
   var pill = root.querySelector('.fc-toggle-pill');
-  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var AM = window.AM;
+  var AM = window.AM, reduce = AM.reduce;
 
   var set, slides, n;
   var pos = 0, offset = 0, raf = 0, prevPos = 0, clickedAt = 0, active = -1, booted = false, W = 400;
@@ -47,7 +46,7 @@
   }
   // (pointing only where there's a real pointer: on a phone a first tap would count as pointing, and an iPhone
   // then holds back the tap itself)
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) tabs.forEach(function (x) { x.addEventListener('mouseenter', function () { placePill(x); }); });
+  if (AM.fine) tabs.forEach(function (x) { x.addEventListener('mouseenter', function () { placePill(x); }); });
   var toggleBar = root.querySelector('.fc-toggle');
   if (toggleBar) toggleBar.addEventListener('mouseleave', function () { placePill(); });
 
@@ -473,7 +472,7 @@
     var hr = heroRect(), pic = AM.heroPic(s);
     var box = fixed(document.createElement('div'), hr, 9500);
     box.style.background = 'var(--_colours---grey--900)';
-    if (pic) { pic.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;'; box.appendChild(pic); }
+    if (pic) { pic.className = 'am-fill'; box.appendChild(pic); }
     var cy = mr.top + mr.height / 2;                            // where the names meet
 
     // the names: typographically identical to the corner titles they turn into

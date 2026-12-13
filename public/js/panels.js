@@ -42,7 +42,7 @@
       var b = getComputedStyle(el).backgroundColor;
       if (b && b !== 'transparent' && !/,\s*0\)$/.test(b)) { c = b; break; }
     }
-    H.style.backgroundColor = d.body.style.backgroundColor = c; H.style.setProperty('--am-page', c);
+    H.style.backgroundColor = d.body.style.backgroundColor = c;
     var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c;
   }
 
@@ -357,5 +357,5 @@
   }, { capture: true });
 
   show(current);
-  window.AMPanels = { go: function (path) { go(path); }, current: function () { return current; } };
+  window.AMPanels = { go: go };
 })();

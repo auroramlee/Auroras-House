@@ -54,6 +54,23 @@ def ink(h):
     L = lum(h)
     return '#f8fbf8' if 1.05 / (L + 0.05) > (L + 0.05) / 0.056 else '#0f0f0f'
 
+# Each intro card's back: the project's own Works picture (its card's poster or picture, from index.html).
+# Where a Works video starts on a blank frame, the back shows a frame from later on (BACKS).
+BACKS = {
+    'jellyfied': '/assets/6af1e6bb43638c08d6e32fe0_jellyfied_rating_v004_card.jpg',
+    'veillio': '/assets/6af5d12039d0afc87223b930_viellio_card_v003_card.jpg',
+}
+works = open(os.path.join(ROOT, 'index.html')).read()
+for name, slug in order:
+    sl = re.search(r'<a class="fc-slide"[^>]*href="/%s"[^>]*>(.*?)</a>' % re.escape(slug), works, re.S)
+    pic = BACKS.get(slug) or (sl and re.search(r'(/assets/[^"\')\s]+\.(?:jpg|webp|png))', sl.group(1)).group(1))
+    if not pic:
+        continue
+    p = os.path.join(ROOT, slug + '.html')
+    s = open(p).read()
+    s = re.sub(r'(<div class="am-pcard-back" aria-hidden="true" style="background-image:url\(\')[^\']*', lambda m: m.group(1) + pic, s, count=1)
+    open(p, 'w').write(s)
+
 START, END = '<!-- next card -->', '<!-- /next card -->'
 for i, (name, slug) in enumerate(order):
     nname, nslug = order[(i + 1) % len(order)]

@@ -1,16 +1,17 @@
 /* Aurora's House: site behaviour
    Built from small single-purpose scripts; each runs on its own, so one failing never stops the rest.
+   It's loaded at the end of every page, so the page is all there when it runs.
 
    Contents (search for the name)
      Live UK clock ........... the time in the top bar
      Custom cursor ........... the red dot
      Page background ......... the page colour follows the section on screen (project pages)
      Corner titles ........... kept on top, light on dark
-     Links ................... pages fetched as you point at them
+     Links ................... pages got ready as you point at or touch them
      Gallery videos .......... play only when on screen
      Red curtain loader ...... first visit
      Shorten / Line up ....... corner titles vs the top bar
-     Grey placeholder ........ while pictures load
+     Grey placeholder ........ while pictures load (the sweep), then wiped in the way you scroll
      Corner menus ............ always open on Works/About/Contact (roll); drop and spin on projects
      Flips ................... letters flipping (AMFlip), the peek hover
      Contact clock ........... the places round the clock panel; pointing in: the place it's that time
@@ -18,86 +19,35 @@
      About cards ............. the question cards
      Pressing ................ everything you can tap sinks as you press it
      Sound ................... the click (AMClick)
-     Project card ............ dealt, turned, and the next project's opening it (and coming back)
+     Project card ............ dealt, turned (tapped on phones), the first-time nudge, and the next project's opening it (and coming back)
    Works/About/Contact changing panel: js/panels.js. The Works carousel: js/carousel.js. */
 
-/* ---- Live UK clock in the top bar ---- */
+/* ---- Live UK clock in the top bar ("UK — 14:05 GMT", BST in summer), ticking on the minute ---- */
 try {
-  (function() {
+  (function () {
+    var fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' });
     function now() {
-      var d = new Date();
-      var t = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/London',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      }).format(d);
-      var z = 'GMT';
-      try {
-        var p = new Intl.DateTimeFormat('en-GB', {
-          timeZone: 'Europe/London',
-          timeZoneName: 'short'
-        }).formatToParts(d);
-        for (var i = 0; i < p.length; i++) {
-          if (p[i].type === 'timeZoneName') {
-            z = p[i].value;
-          }
-        }
-      } catch (e) {}
-      if (z === 'GMT+1') {
-        z = 'BST';
-      }
-      return 'UK — ' + t + ' ' + z;
+      var o = {};
+      fmt.formatToParts(new Date()).forEach(function (x) { o[x.type] = x.value; });
+      return 'UK — ' + o.hour + ':' + o.minute + ' ' + (o.timeZoneName === 'GMT+1' ? 'BST' : o.timeZoneName);
     }
-
-    function targets() {
-      var out = [];
-      var all = document.querySelectorAll('.top-bar *');
-      for (var i = 0; i < all.length; i++) {
-        var el = all[i];
-        if (el.children.length === 0 && /^\s*UK\s*—/.test(el.textContent)) {
-          out.push(el);
-        }
-      }
-      return out;
-    }
-    var els = [];
-
+    var els = [].filter.call(document.querySelectorAll('.top-bar *'), function (el) { return !el.children.length && /^\s*UK\s*—/.test(el.textContent); });
     function tick() {
-      var s = now();
-      for (var i = 0; i < els.length; i++) {
-        if (window.AMFlip && els[i].querySelector('.am-ch')) AMFlip.to(els[i], s);
-        else els[i].textContent = s;
-      }
+      var t = now();
+      els.forEach(function (el) { if (window.AMFlip && el.querySelector('.am-ch')) AMFlip.to(el, t); else el.textContent = t; });
     }
-
-    function start() {
-      els = targets();
-      if (!els.length) {
-        return;
-      }
-      tick();
-      var ms = 60000 - (Date.now() % 60000);
-      setTimeout(function() {
-        tick();
-        setInterval(tick, 60000);
-      }, ms);
-    }
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', start);
-    } else {
-      start();
-    }
+    if (!els.length) return;
+    tick();
+    setTimeout(function () { tick(); setInterval(tick, 60000); }, 60000 - Date.now() % 60000);
   })();
 } catch (e) {
   console.error('Live UK clock', e);
 }
 
-
 /* ---- Custom cursor: the red dot follows the pointer (white over red), and grows over links ---- */
 try {
 (function () {
-  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  if (!AM.fine) return;
   var d = document, cur, x = -100, y = -100, cx = -100, cy = -100, raf = 0, tgt = null, seen = false;
   function bgOf(el) { var m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) return 0; var p = m[1].split(',').map(parseFloat); return p.length > 3 && !p[3] ? 0 : p; }
   function look() {
@@ -131,7 +81,7 @@ try {
     } catch (_) {}
     addEventListener('scroll', function () { if (seen) { tgt = d.elementFromPoint(x, y); look(); } }, { passive: true });
   }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start); else start();
+  start();
 })();
 } catch (e) { console.error('Custom cursor', e); }
 
@@ -195,8 +145,7 @@ try {
         pick();
       });
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
-    else go();
+    go();
   })();
 } catch (e) {
   console.error('Page background', e);
@@ -232,12 +181,7 @@ try {
     }
     /* (a colour still fading in, or none yet as the page arrives, never counts as dark: it used to read as
        black for a moment, turning the titles white) */
-    function dark(m) {                                         // (white reads better than black on it)
-      if (!m || red(m)) return false;
-      var l = [0, 1, 2].map(function(i) { var v = m[i] / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
-      var L = .2126 * l[0] + .7152 * l[1] + .0722 * l[2];
-      return 1.05 / (L + .05) > (L + .05) / .056;
-    }
+    function dark(m) { return !!m && !red(m) && AM.darkOn(m); }   // (white reads better than black on it)
 
     function red(m) {
       return m && +m[0] > 170 && +m[1] < 90 && +m[2] < 90
@@ -282,7 +226,7 @@ try {
       vv.addEventListener('resize', q2); vv.addEventListener('scroll', q2); addEventListener('scroll', q2, { passive: true });
       fit();
     }
-    if (matchMedia('(hover:hover)').matches) R.forEach(function(r) {
+    if (AM.fine) R.forEach(function(r) {
       r.addEventListener('mouseenter', function() {
         var m = bg(r);
         r.classList.add(red(m) ? 'lh-white' : 'lh-red')
@@ -370,29 +314,21 @@ try {
       d.querySelectorAll('[data-video]').forEach(function(c) {
         var u = (c.getAttribute('data-video') || '').trim();
         if (!u || c.querySelector('video')) return;
-        var img = c.querySelector('img'),
-          v = d.createElement('video');
-        v.muted = true;
-        v.loop = true;
-        v.playsInline = true;
+        var img = c.querySelector('img'), v = d.createElement('video');
+        v.muted = v.loop = v.playsInline = true;
         v.setAttribute('playsinline', '');
         v.preload = 'metadata';
         v.src = u;
-        if (img) {
-          v.className = img.className.replace(/\bam-\w+/g, '');
-          var s = img.currentSrc || img.src;
-          if (s) v.poster = s
-        }
-        v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+        // (it takes the picture's place: its classes and, as its poster, the picture itself)
+        v.className = (img ? img.className.replace(/\bam-\w+/g, '') : '') + ' am-fill';
+        if (img && (img.currentSrc || img.src)) v.poster = img.currentSrc || img.src;
         c.insertBefore(v, c.firstChild);
         if (img) img.style.visibility = 'hidden';
-        v.addEventListener('loadedmetadata', function() {
-          fit(c, v)
-        });
+        v.addEventListener('loadedmetadata', function () { fit(c, v); });
         io ? io.observe(v) : (v.autoplay = true, v.play())
       })
     }
-    d.readyState == 'loading' ? d.addEventListener('DOMContentLoaded', init) : init();
+    init();
   })();
 } catch (e) {
   console.error('Gallery videos', e);
@@ -638,8 +574,7 @@ try {
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
       addEventListener('resize', q)
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
-    else go();
+    go();
   })();
 } catch (e) {
   console.error('Shorten corner titles', e);
@@ -701,7 +636,7 @@ try {
       setTimeout(al, 3000)
     });
     if (d.fonts && d.fonts.ready) d.fonts.ready.then(al);
-    d.readyState == 'loading' ? d.addEventListener('DOMContentLoaded', al) : al()
+    al()
   })();
 } catch (e) {
   console.error('Line up the top bar', e);
@@ -769,7 +704,7 @@ try {
         hold(b, v && vis(v) ? v : i)
       })
     }
-    d.readyState == 'loading' ? d.addEventListener('DOMContentLoaded', go) : go()
+    go()
   })();
 } catch (e) {
   console.error('Grey placeholder', e);
@@ -789,7 +724,7 @@ try {
   var PAGES = [['Works', '/'], ['About', '/about'], ['Contact', '/contact']];
   var PANEL = { works: '/', about: '/about', contact: '/contact' };
   var shell = H.classList.contains('page-panels');
-  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reduce = AM.reduce;
   var at, LIST;
   // the page showing, and the pages listed under its title (carrying on round from it)
   function setHere(path) {
@@ -1067,7 +1002,7 @@ try {
     [].forEach.call(d.querySelectorAll('.title-row'), build);
     window.AMNav = { roll: roll, set: setPage };
   }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+  init();
 })();
 } catch (e) { console.error('Corner menus', e); }
 
@@ -1079,7 +1014,7 @@ try {
    any split text over to new words. */
 try {
 (function () {
-  var d = document, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var d = document, reduce = AM.reduce;
   // Split an element's words into one span per letter. Works through nested markup (a label with an
   // arrow next to it, say), leaving icons alone. Links and buttons keep their name for screen readers.
   function split(el) {
@@ -1161,7 +1096,7 @@ try {
     });
     el.setAttribute('aria-label', text.trim());
   }
-  window.AMFlip = { split: split, spin: spin, to: to };
+  window.AMFlip = { split: split, to: to };
 
   /* ONE HOVER, everywhere. Anything you can click that's made of words (links, buttons, the corner
      titles and their menus, labels, the email, the toggle) does the same thing when you point at it:
@@ -1266,7 +1201,7 @@ try {
     [].forEach.call(d.querySelectorAll('.am-menu-link, .fc-toggle button'), split);
     // the clock: split so its digits can flip as the minutes change
     [].forEach.call(d.querySelectorAll('.top-bar *'), function (el) { if (!el.children.length && /^\s*UK\s*—/.test(el.textContent)) split(el); });
-    if (!matchMedia('(hover: hover)').matches) return;
+    if (!AM.fine) return;
     d.addEventListener('mouseover', function (e) {
       var el = target(e.target);
       if (el === current) return;
@@ -1287,7 +1222,7 @@ try {
       if (b && b.getAttribute('aria-selected') !== 'true') { leave(); [].forEach.call(b.parentNode.querySelectorAll('button'), spin); }
     }, true);
   }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+  init();
 })();
 } catch (e) { console.error('Flips', e); }
 
@@ -1395,7 +1330,7 @@ try {
     ['Auckland', 'Pacific/Auckland'], ['Tonga', 'Pacific/Tongatapu'], ['Kiritimati', 'Pacific/Kiritimati']
   ];
   function pointer(sq) {
-    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    if (!AM.fine) return;
     var tip = d.createElement('div'); tip.className = 'tz-label tz-cursor'; tip.setAttribute('aria-hidden', 'true');
     tip.innerHTML = '<span class="tz-time"></span><span class="tz-city"></span>';
     sq.appendChild(tip);
@@ -1426,9 +1361,8 @@ try {
     sq.addEventListener('mouseleave', function () { tip.classList.remove('is-on'); });
     setTimeout(function () { if (window.AMFlip) { time.textContent = '00:00'; AMFlip.split(time); shown = ''; } }, 60);
   }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', function () { var sq = d.querySelector('[data-tz-square]'); if (sq) pointer(sq); });
-  else { var sq0 = d.querySelector('[data-tz-square]'); if (sq0) pointer(sq0); }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+  var sq0 = d.querySelector('[data-tz-square]'); if (sq0) pointer(sq0);
+  init();
 })();
 } catch (e) { console.error('Contact clock', e); }
 
@@ -1477,7 +1411,7 @@ try {
   var PUSH = { k: 300, max: 24, gain: 0.3, fade: 5 };
   // ...stretched sideways a little with it (never up and down)
   var STRETCH = { max: 0.05, k: 420 };
-  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reduce = AM.reduce;
 
   function init() {
     [].forEach.call(d.querySelectorAll('.am-deal[data-pairs]'), function (pc, i) {   // a project's card, and the next project's
@@ -1549,21 +1483,14 @@ try {
     }
     // the ink that reads on a colour: near-black, or near-white on a dark one
     var INK = {};
-    function ink(c) {
-      if (!INK[c]) {
-        var l = [1, 3, 5].map(function (i) { var v = parseInt(c.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
-        var L = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
-        INK[c] = 1.05 / (L + 0.05) > (L + 0.05) / 0.056 ? '#f8fbf8' : '#0f0f0f';
-      }
-      return INK[c];
-    }
+    function ink(c) { return INK[c] || (INK[c] = AM.darkOn(c) ? '#f8fbf8' : '#0f0f0f'); }
     function setBase(L, c) {
       L.base = c;
       if (L === P && opt.ink) page.style.setProperty('--am-pc-tink', ink(c));   // (anything on the table reads too)
       if (L === P && showing()) { if (opt.ink) { if (window.AMTone) AMTone(); } else pageColour(c); }
     }
     // the page's colour, under everything and in the browser's own bars (Safari tints them from this)
-    function pageColour(c) { H.style.backgroundColor = d.body.style.backgroundColor = c; H.style.setProperty('--am-page', c); var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
+    function pageColour(c) { H.style.backgroundColor = d.body.style.backgroundColor = c; var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = c; }
     ALL.forEach(function (L) { setBase(L, pairs[at][L.k]); paint(L); });
 
     // a new pair starts sweeping in (each layer a beat after the one before, each sweep a little different)
@@ -1753,7 +1680,7 @@ try {
       kick();
     }, { passive: true, capture: true });
   }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+  init();
 })();
 } catch (e) { console.error('Colours', e); }
 
@@ -1771,7 +1698,7 @@ try {
     d.addEventListener('touchmove', function (e) { var p = e.touches[0]; if (Math.abs(p.clientX - sx) + Math.abs(p.clientY - sy) > 10) swiped = true; }, { passive: true, capture: true });
     cards.forEach(function (c) {
       c.addEventListener('click', function () {
-        if (!matchMedia('(hover: none)').matches || swiped) return;   // a swipe that ends on a card isn't a tap
+        if (AM.fine || swiped) return;   // a swipe that ends on a card isn't a tap
         var on = !c.classList.contains('is-flipped');
         cards.forEach(function (o) { o.classList.remove('is-flipped'); });
         c.classList.toggle('is-flipped', on);
@@ -1784,7 +1711,7 @@ try {
       if (d.activeElement && d.activeElement.classList && d.activeElement.classList.contains('faq-card')) d.activeElement.blur();
     });
   }
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', init); else init();
+  init();
 })();
 } catch (e) { console.error('About cards', e); }
 
@@ -1795,7 +1722,7 @@ try {
 (function () {
   var SEL = 'a[href], button, [role=tab], .faq-card, .fc-slide';
   var on = null, x0 = 0, y0 = 0, a = null;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) return;
+  if (AM.reduce || !Element.prototype.animate) return;
   function press(e) {
     if (e.button) return;
     var el = e.target.closest && e.target.closest(SEL);
@@ -1895,7 +1822,14 @@ try {
 (function () {
   var d = document, A = window.AM, cards = [].slice.call(d.querySelectorAll('.am-deal .am-pcard'));
   if (!cards.length || !A || A.reduce || !('IntersectionObserver' in window)) return;
-  function turn(inner, deg) { inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : ''; }
+  // (only the side facing you is shown: hiding the other one too, rather than trusting backface-visibility,
+  // which some browsers drop for a moment, showing the picture through the card, mirrored)
+  function turn(inner, deg) {
+    inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : '';
+    var back = deg > 90;
+    inner.querySelector('.am-pcard-back').style.visibility = back ? 'visible' : '';
+    inner.querySelector('.am-pcard-face').style.visibility = back ? 'hidden' : '';
+  }
   // turn a card over to face up (to 0) or down (180), from wherever it is, with the site's travel (part of
   // the way round, caught mid-turn, takes less time)
   function flip(c, to, dur) {
@@ -1909,7 +1843,7 @@ try {
     })(t0);
   }
   // (on phones the card is simply face up from the start: a flip half-seen while scrolling looks like a glitch)
-  var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var fine = A.fine;
   cards.forEach(function (c) { c.deg = fine ? 180 : 0; c.dealt = !fine; turn(c.querySelector('.am-pcard-inner'), c.deg); });
   // pointing at a dealt card turns it back over to its picture; moving away turns it face up again
   if (fine) cards.forEach(function (c) {
@@ -1994,15 +1928,20 @@ try {
     box.style.inset = '0';
     box.style.background = hero ? 'var(--_colours---grey--900)' : getComputedStyle(c.querySelector('.am-pcard-face')).backgroundColor;
     var pic = hero && A.heroPic(next);
-    if (pic) { pic.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;'; box.appendChild(pic); }
+    if (pic) { pic.className = 'am-fill'; box.appendChild(pic); }
     if (hero) new Image().src = hero;
     var rows = [d.querySelector('.title-row:not(.bottom)'), d.querySelector('.title-row.bottom')];
+    // (both names one colour: the one that reads on the table they rise from, whatever the corners were)
+    var under = getComputedStyle(next).backgroundColor;
+    if (/^rgba\(.*,\s*0\)$|transparent/.test(under)) under = getComputedStyle(d.documentElement).backgroundColor;
+    var tone = A.darkOn(under) ? 'var(--_colours---grey--100)' : 'var(--_colours---grey--900)';
     var names = rows.map(function (row, k) {
       var t = row && row.querySelector(':scope > .title-style');
       if (!t) return null;
       var dr = t.getBoundingClientRect(), ts = getComputedStyle(t), el = fixed(d.createElement('div'), 9600);
       el.className = 'title-style'; el.textContent = name; el.style.whiteSpace = 'nowrap';
-      ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'textTransform', 'lineHeight', 'color'].forEach(function (p) { el.style[p] = ts[p]; });
+      ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'textTransform', 'lineHeight'].forEach(function (p) { el.style[p] = ts[p]; });
+      el.style.color = tone;
       el.style.transformOrigin = '0 0'; if (k) el.style.transform = 'rotate(180deg) translate(-100%,-100%)';
       row.style.setProperty('z-index', '9550', 'important');   // (above the image, below the names)
       return { el: el, row: row, rr: row.getBoundingClientRect(), d: dr, w: el.offsetWidth, h1: el.offsetHeight };
