@@ -264,6 +264,25 @@ try {
     setTimeout(sch, 600);
     sch();
     window.AMTone = sch; // (and when a page's colour changes under them: js Colours)
+    // Phones: when the browser's bar slides away, some browsers leave things fixed to the bottom of the
+    // screen where they were, short of the new bottom. A probe fixed to the bottom shows where that is; the
+    // gap between it and the bottom of what you can see (window.visualViewport) moves the bottom title down.
+    // Where the browser moves fixed things itself, the gap is nothing.
+    if (window.visualViewport) {
+      var probe = d.createElement('div'), vv = visualViewport, gq = 0, gap = 0;
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;pointer-events:none;visibility:hidden';
+      d.body.appendChild(probe);
+      var fit = function () {
+        gq = 0;
+        var g = Math.round(Math.max(0, vv.offsetTop + vv.height - probe.getBoundingClientRect().top));
+        if (g > 200) g = 0;                                    // (a keyboard or pinch-zoom: leave it)
+        if (g !== gap) { gap = g; d.documentElement.style.setProperty('--am-vv-gap', g + 'px'); }
+      };
+      var q2 = function () { if (!gq) gq = requestAnimationFrame(fit); };
+      vv.addEventListener('resize', q2); vv.addEventListener('scroll', q2); addEventListener('scroll', q2, { passive: true });
+      fit();
+    }
     if (matchMedia('(hover:hover)').matches) R.forEach(function(r) {
       r.addEventListener('mouseenter', function() {
         var m = bg(r);
@@ -2021,6 +2040,7 @@ try {
       io.unobserve(e.target);
       var c = e.target;
       c.dealt = true;
+      if (next && next.contains(c)) warm();
       if (!c.matches(':hover')) flip(c, 0, 900);                // (dealt face up, unless you're already pointing at it)
     });
   }, { threshold: 0.45 });
@@ -2037,7 +2057,14 @@ try {
   // Then the next page takes over: the image becomes its main image, the names its corner titles. Coming
   // back, this page plays it all backwards while the next one closes like a window onto the line, and this
   // page's own titles come back into the corners.
-  var next = d.querySelector('.am-deal-next'), flight = null;
+  var next = d.querySelector('.am-deal-next'), flight = null, warmed = false;
+  // once the next card's in view, fetch its page and its main image (decoded), so by the time it's opened
+  // they're already here: the new page then draws with its picture at once, instead of a moment without it
+  function warm() {
+    if (warmed || !next) return; warmed = true;
+    var l = d.createElement('link'); l.rel = 'prefetch'; l.href = next.getAttribute('href'); d.head.appendChild(l);
+    if (next.dataset.hero) { var im = new Image(); im.src = next.dataset.hero; if (im.decode) im.decode().catch(function () {}); }
+  }
   function openNext(back) {
     var c = next.querySelector('.am-pcard'), inner = c.querySelector('.am-pcard-inner'), label = c.querySelector('.am-next-label');
     var r = inner.getBoundingClientRect(), cy = r.top + r.height / 2, H = innerHeight, hero = next.dataset.hero;
@@ -2148,7 +2175,7 @@ try {
   if (next) next.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || next.dataset.going) return;
     e.preventDefault(); next.dataset.going = '1';
-    openNext(false);
+    warm(); openNext(false);
   });
   // Coming back from the next project, opened here: put the card back in view and play it all backwards
   function cameBack() {

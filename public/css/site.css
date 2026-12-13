@@ -62,6 +62,8 @@ body .cursor-wrapper,
 body .cursor { z-index: 9700 !important; }
 /* the corner titles above the page; the top bar above the page with no fill behind it */
 .title-row { z-index: 9000 !important; isolation: isolate; }
+/* (on phones whose browser doesn't move fixed things down as its bar slides away: js corner titles) */
+.title-row.bottom { bottom: calc(0px - var(--am-vv-gap, 0px)) !important; }
 body .top-bar { z-index: 8900 !important; background: none !important; }
 
 /* the red loader (js/head.js adds am-ld / am-hold before anything is drawn; js/site.js's loader lifts them):

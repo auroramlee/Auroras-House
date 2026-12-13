@@ -20,7 +20,7 @@ def card(slug):
     a = s.index('<div class="am-pcard">', table.end())
     b = s.index('<div id="identity"', a)
     # its main image: a picture, or a video's poster (Logofolio has none: the card opens onto its colour)
-    hero = re.search(r'<img class="hero-image[^"]*" src="([^"]+)"', s) or re.search(r'data-poster-url="([^"]+)"[^>]*class="hero-image', s)
+    hero = re.search(r'<img[^>]* class="hero-image[^"]*" src="([^"]+)"', s) or re.search(r'data-poster-url="([^"]+)"[^>]*class="hero-image', s)
     return table.group(1), table.group(2), s[a:b - len('</div>')], hero.group(1) if hero else ''   # (the table's closing tag stays behind)
 
 def lum(h):
