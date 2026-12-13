@@ -377,13 +377,18 @@ html.am-ld .fc-toggle { z-index: 8900; }
   .gallery-row:has(> :nth-child(2):last-child) > :first-child { grid-area: 1 / 1 / 2 / 4; }
   .gallery-row:has(> :nth-child(2):last-child) > :last-child { grid-area: 1 / 4 / 2 / 7; }
 }
-/* grey covers while pictures load (js: grey placeholder): they pulse, then pull away top to bottom,
-   wiping the picture in */
+/* grey covers while pictures load (js: grey placeholder). Still loading after a moment (.am-slow), a darker
+   band sweeps down through the grey: one firm sweep on the site curve, then a pause, and again. Loaded, the
+   cover pulls away the way you're scrolling, wiping the picture in: from the top going down the page, from
+   the bottom coming back up (.am-up) */
 .am-sk { isolation: isolate; }
-.am-sk::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--_colours---grey--300, #e5ebe5);
-  transform-origin: 50% 100%; animation: amPulse 1.4s var(--am-inout) infinite; transition: transform .7s var(--am-ease); }
+.am-sk::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; transform-origin: 50% 100%;
+  background: linear-gradient(var(--_colours---grey--300) 0 35%, var(--_colours---grey--400) 50%, var(--_colours---grey--300) 65% 100%) 0 0 / 100% 300% no-repeat var(--_colours---grey--300);
+  background-position-y: 100%; transition: transform .7s var(--am-ease); }
+.am-sk.am-slow::after { animation: amSweep 1.6s infinite; }
+.am-sk.am-up::after { transform-origin: 50% 0; }
 .am-sk.am-shown::after { transform: scaleY(0); animation: none; }
-@keyframes amPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes amSweep { 0% { background-position-y: 100%; animation-timing-function: var(--am-ease); } 60%, 100% { background-position-y: 0%; } }
 
 /* (heights here use --am-vh, the screen's height when the page opened: js/head.js) */
 /* the project card (js: project card, and Colours for the swipe): the introduction as a playing card in the

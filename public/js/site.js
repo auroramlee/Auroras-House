@@ -296,19 +296,15 @@ try {
   console.error('Corner titles', e);
 }
 
-/* ---- Links: pages fetched as you point at them; leaving for a page without a morph, the bar goes red ---- */
+/* ---- Links: pages got ready as you point at them or touch them; leaving for a page without a morph, the
+   bar goes red ---- */
 try {
-  document.addEventListener('mouseover', function(e) {
+  var intent = function (e) {
     var a = e.target.closest && e.target.closest('a[href]');
-    if (!a || a.dataset.pf) return;
-    a.dataset.pf = 1;
-    var u = new URL(a.href, location.href);
-    if (u.origin != location.origin || u.pathname == location.pathname) return;
-    var k = document.createElement('link');
-    k.rel = 'prefetch';
-    k.href = u.pathname;
-    document.head.appendChild(k);
-  }, { passive: true });
+    if (a && window.AM) { AM.ready(a.href); if (a.hasAttribute('data-hero')) AM.heroPic(a); }
+  };
+  document.addEventListener('mouseover', intent, { passive: true });
+  document.addEventListener('touchstart', intent, { passive: true });
   // (only where the next page opens under the red loader: with morphs, it doesn't)
   document.addEventListener('click', function(e) {
     var a = e.target.closest && e.target.closest('a[href]');
@@ -723,19 +719,26 @@ try {
       return e && getComputedStyle(e).display != 'none'
     }
 
+    // which way the page was last scrolled (the cover pulls away that way)
+    var lastY = scrollY, up = false;
+    addEventListener('scroll', function () { var y = scrollY; if (y !== lastY) up = y < lastY; lastY = y; }, { passive: true });
+
     function hold(box, m) {
       if (!box || !vis(m) || box.classList.contains('am-sk')) return;
       if (getComputedStyle(box).position == 'static') box.style.position = 'relative';
       box.classList.add('am-sk');
       var done = 0;
+      // (the sweep only if it's taking a moment: a quick load just wipes in)
+      var slow = setTimeout(function () { if (!done) box.classList.add('am-slow'); }, 300);
 
       function show() {
         if (done) return;
-        done = 1;
+        done = 1; clearTimeout(slow);
         requestAnimationFrame(function() {
+          box.classList.toggle('am-up', up);
           box.classList.add('am-shown');
           setTimeout(function() {
-            box.classList.remove('am-sk', 'am-shown')
+            box.classList.remove('am-sk', 'am-shown', 'am-slow', 'am-up')
           }, 800)
         })
       }
@@ -1914,6 +1917,36 @@ try {
     c.addEventListener('mouseenter', function () { hov(180); });
     c.addEventListener('mouseleave', function () { hov(0); });
   });
+  // on phones a tap turns the introduction's card over to its picture, and another tap back again
+  if (!fine) cards.forEach(function (c) {
+    if (c.closest('.am-deal-next')) return;                    // (the next card is a link: a tap opens it)
+    c.addEventListener('click', function () { flip(c, c.deg > 90 ? 0 : 180, 700 * (c.seen ? .7 : 1)); c.seen = true; });
+  });
+  // The first time ever, once the introduction's card is down, it nudges sideways (a give: out and click
+  // back), to show it can be swiped through its colours. Touching it or swiping it first: no nudge.
+  var hinted = false, hintCard = cards.filter(function (c) { return !c.closest('.am-deal-next'); })[0];
+  try { hinted = !!localStorage.getItem('am-hint'); } catch (_) { hinted = true; }
+  var table = hintCard && hintCard.closest('.am-deal');
+  if (table) {
+    var tx = 0, ty = 0;                                        // (a swipe sideways counts; scrolling past doesn't)
+    table.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') hinted = true; tx = e.clientX; ty = e.clientY; }, { passive: true });
+    table.addEventListener('pointermove', function (e) { if (e.buttons && Math.abs(e.clientX - tx) > Math.abs(e.clientY - ty) + 8) hinted = true; }, { passive: true });
+    table.addEventListener('wheel', function (e) { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) hinted = true; }, { passive: true });
+  }
+  function hint(c) {
+    if (hinted || !c) return;
+    setTimeout(function () {
+      if (hinted) return;
+      hinted = true;
+      try { localStorage.setItem('am-hint', '1'); } catch (_) {}
+      var inner = c.querySelector('.am-pcard-inner'), t0 = performance.now();
+      (function f(now) {
+        var x = A.give(now - t0, -0.06 * c.offsetWidth);
+        inner.style.translate = x ? x.toFixed(2) + 'px 0' : '';
+        if (now - t0 < A.GIVE) requestAnimationFrame(f);
+      })(t0);
+    }, fine ? 1100 : 600);                                     // (after the deal, where there is one)
+  }
   var D = d.documentElement;
   function opened(cb) {                                         // (not while the loading curtain is still up)
     if (!D.classList.contains('am-hold')) { cb(); return; }
@@ -1926,6 +1959,7 @@ try {
       io.unobserve(e.target);
       var c = e.target;
       if (next && next.contains(c)) warm();
+      if (c === hintCard) hint(c);
       if (c.dealt) return;                                     // (already face up: phones)
       c.dealt = true;
       if (!c.matches(':hover')) flip(c, 0, 900 * A.pace('deal'));                // (dealt face up, unless you're already pointing at it)
@@ -1949,8 +1983,7 @@ try {
   // they're already here: the new page then draws with its picture at once, instead of a moment without it
   function warm() {
     if (warmed || !next) return; warmed = true;
-    var l = d.createElement('link'); l.rel = 'prefetch'; l.href = next.getAttribute('href'); d.head.appendChild(l);
-    if (next.dataset.hero) { var im = new Image(); im.src = next.dataset.hero; if (im.decode) im.decode().catch(function () {}); }
+    A.ready(next.getAttribute('href')); A.heroPic(next);
   }
   function openNext(back) {
     var c = next.querySelector('.am-pcard'), inner = c.querySelector('.am-pcard-inner'), label = c.querySelector('.am-next-label');
@@ -1959,7 +1992,9 @@ try {
     function fixed(el, z) { el.setAttribute('data-am-next-fly', ''); el.style.cssText += ';position:fixed;margin:0;z-index:' + z + ';pointer-events:none'; d.body.appendChild(el); return el; }
     var box = fixed(d.createElement('div'), 9500);
     box.style.inset = '0';
-    box.style.background = hero ? 'var(--_colours---grey--900) url("' + hero + '") center / cover no-repeat' : getComputedStyle(c.querySelector('.am-pcard-face')).backgroundColor;
+    box.style.background = hero ? 'var(--_colours---grey--900)' : getComputedStyle(c.querySelector('.am-pcard-face')).backgroundColor;
+    var pic = hero && A.heroPic(next);
+    if (pic) { pic.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;'; box.appendChild(pic); }
     if (hero) new Image().src = hero;
     var rows = [d.querySelector('.title-row:not(.bottom)'), d.querySelector('.title-row.bottom')];
     var names = rows.map(function (row, k) {

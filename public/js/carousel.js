@@ -73,22 +73,13 @@
     }
   }
 
-  // Get the centre project's page ready in the background, so opening it is instant
-  var readied = {};
+  // Get the centre project's page ready in the background, so opening it is instant (and its main image)
+  var heroed = {};
   function ready(href) {
-    if (!href || readied[href]) return;
-    readied[href] = 1;
-    if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
-      var sr = document.createElement('script');
-      sr.type = 'speculationrules';
-      sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: [href], eagerness: 'eager' }] });
-      document.head.appendChild(sr);
-    } else {
-      var l = document.createElement('link'); l.rel = 'prefetch'; l.href = href; document.head.appendChild(l);
-    }
-    var hero = slides.filter(function (x) { return x.getAttribute('href') === href; })[0];
-    hero = hero && hero.getAttribute('data-hero');
-    if (hero) { var im = new Image(); im.src = hero; }
+    if (!href) return;
+    AM.ready(href);
+    var s = slides.filter(function (x) { return x.getAttribute('href') === href; })[0];
+    if (s && !heroed[href]) { heroed[href] = 1; AM.heroPic(s); }
   }
 
   /* ---- Sound: the shared click (site.js, window.AMClick) ---- */
@@ -479,10 +470,10 @@
     if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {}); }
     hide(media);
     // the project's main image, full screen, opening (it becomes the project page's)
-    var hr = heroRect(), heroSrc = s.getAttribute('data-hero');
+    var hr = heroRect(), pic = AM.heroPic(s);
     var box = fixed(document.createElement('div'), hr, 9500);
-    box.style.background = 'var(--_colours---grey--900)' + (heroSrc ? ' url("' + heroSrc + '") center / cover no-repeat' : '');
-    if (heroSrc) { var pre = new Image(); pre.src = heroSrc; }
+    box.style.background = 'var(--_colours---grey--900)';
+    if (pic) { pic.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;'; box.appendChild(pic); }
     var cy = mr.top + mr.height / 2;                            // where the names meet
 
     // the names: typographically identical to the corner titles they turn into

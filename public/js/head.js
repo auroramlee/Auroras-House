@@ -176,6 +176,35 @@ try {
   function pace(kind) {
     try { var k = 'am-seen-' + kind, seen = sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); return seen ? .7 : 1; } catch (_) { return 1; }
   }
+  // AM.heroPic(el): the picture an element grows into a project's main image with (its data-hero), as an
+  // image picking its size from the same list as the project's main image (data-hero-set / -sizes, written
+  // by tools/images.py), so it's the very file the project page shows. Fetched (and decoded) straight away.
+  function heroPic(el) {
+    var src = el && el.getAttribute('data-hero'), im;
+    if (!src) return null;
+    if (el.amPic) return el.amPic;                             // (once per element)
+    im = el.amPic = new Image();
+    if (el.getAttribute('data-hero-set')) { im.sizes = el.getAttribute('data-hero-sizes') || '100vw'; im.srcset = el.getAttribute('data-hero-set'); }
+    im.src = src; im.alt = ''; im.decoding = 'sync';
+    if (im.decode) im.decode().catch(function () {});
+    return im;
+  }
+  // AM.ready(href): get a page ready in the background (rendered, where the browser can), so opening it is
+  // instant; once each
+  var readied = {};
+  function ready(href) {
+    try { href = new URL(href, location.href); } catch (_) { return; }
+    if (href.origin !== location.origin || href.pathname === location.pathname) return;
+    href = href.pathname;
+    if (readied[href]) return;
+    readied[href] = 1;
+    var el;
+    if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+      el = document.createElement('script'); el.type = 'speculationrules';
+      el.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: [href], eagerness: 'immediate' }] });
+    } else { el = document.createElement('link'); el.rel = 'prefetch'; el.href = href; }
+    document.head.appendChild(el);
+  }
   // the pull and click as CSS curves (pressing and letting go), written out from the same pieces
   function lin(f) { for (var i = 0, o = []; i <= 24; i++) o.push(+f(i / 24).toFixed(3)); return 'linear(' + o.join(', ') + ')'; }
   var cssPull = lin(function (t) { return gOut(t * PULL); }), cssClick = lin(function (t) { return 1 - gBack(t * CLICK); });
@@ -200,7 +229,7 @@ try {
     }, function () {});
     vt.finished.finally(function () { D.classList.remove('am-closing'); });
   }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, q5: q5, land: land, give: give, travel: travel, pace: pace, past: past, closeOver: closeOver,
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, q5: q5, land: land, give: give, travel: travel, pace: pace, heroPic: heroPic, ready: ready, past: past, closeOver: closeOver,
     cssPull: cssPull, cssClick: cssClick, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK, OVERLAP: .7 };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();
