@@ -14,6 +14,7 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
   project's Works picture). Its colours are the project's own, in `data-pairs` on `#project` (table, card),
   the first pair also written into `--am-pc-*`; a swipe sideways sweeps through them, the text's ink
   (black or white, whichever reads) sweeping in with each colour.
+- Each project page ends with the next project's card, linking to it (skipping Nokia).
 - `404.html` is a project page with nothing in it but the way back.
 - `drafts/` is not published. Nokia waits there: to launch it, move `drafts/nokia.html` into `public/`
   and point the Nokia links (`#nokia-coming-soon`) at `/nokia`.
@@ -29,6 +30,8 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
   and the up/down keys change panel (sideways belongs to the page: the Works pictures, the colours).
 - `js/carousel.js` the Works carousel, and opening a project from it (and coming back).
 - `tools/pages.py` keeps `about.html` and `contact.html` in step with `index.html`.
+- `tools/nextcards.py` puts the next project's card at the end of each project page: **run it after
+  changing any project's card** (its text, colours or picture).
 - `archive/` (not published) old files no longer used: Webflow's runtime, jQuery, GSAP, the web-font loader.
 - `assets/` images and videos, `fonts/` PP Mori. The Adobe Fonts kit `wzm6vjt` loads from Adobe:
   the site's domain must be on the kit's allowed list.
