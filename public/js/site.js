@@ -2051,7 +2051,7 @@ try {
   //   1. the card closes to a line across its middle (swelling a touch first: the wind-up);
   //   2. as it reaches the line, the next project's name pops up from it, top and bottom, where a Works card's
   //      names meet: the top one at the card's left edge, the bottom one (upside down) at its right;
-  //   3. they slide sideways to line up with the corner titles, growing to their size;
+  //   3. they slide sideways to line up with the corner titles (already their size);
   //   4. they go out to the corners, the main image opening between them, knocking this page's corner
   //      titles off ahead of them, carrying a little past (never off the screen) and clicking into place.
   // Then the next page takes over: the image becomes its main image, the names its corner titles. Coming
@@ -2069,7 +2069,6 @@ try {
     var c = next.querySelector('.am-pcard'), inner = c.querySelector('.am-pcard-inner'), label = c.querySelector('.am-next-label');
     var r = inner.getBoundingClientRect(), cy = r.top + r.height / 2, H = innerHeight, hero = next.dataset.hero;
     var name = (next.getAttribute('aria-label') || '').replace(/^Next project:\s*/, '');
-    var fs0 = parseFloat(getComputedStyle(c.querySelector('.am-pcard-corner')).fontSize);
     function fixed(el, z) { el.setAttribute('data-am-next-fly', ''); el.style.cssText += ';position:fixed;margin:0;z-index:' + z + ';pointer-events:none'; d.body.appendChild(el); return el; }
     var box = fixed(d.createElement('div'), 9500);
     box.style.inset = '0';
@@ -2081,11 +2080,10 @@ try {
       if (!t) return null;
       var dr = t.getBoundingClientRect(), ts = getComputedStyle(t), el = fixed(d.createElement('div'), 9600);
       el.className = 'title-style'; el.textContent = name; el.style.whiteSpace = 'nowrap';
-      ['fontFamily', 'fontWeight', 'letterSpacing', 'textTransform', 'lineHeight', 'color'].forEach(function (p) { el.style[p] = ts[p]; });
+      ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'textTransform', 'lineHeight', 'color'].forEach(function (p) { el.style[p] = ts[p]; });
       el.style.transformOrigin = '0 0'; if (k) el.style.transform = 'rotate(180deg) translate(-100%,-100%)';
       row.style.setProperty('z-index', '9550', 'important');   // (above the image, below the names)
-      el.style.fontSize = ts.fontSize; var h1 = el.offsetHeight;
-      return { el: el, row: row, rr: row.getBoundingClientRect(), d: dr, fs1: parseFloat(ts.fontSize), h1: h1 };
+      return { el: el, row: row, rr: row.getBoundingClientRect(), d: dr, w: el.offsetWidth, h1: el.offsetHeight };
     });
     var P1 = 420, P2 = 300, P3 = 520, P4 = 820, ALL = P1 + P2 + P3 + P4, T = A.travel;
     function past(e, dist, room) { return e <= 1 ? 0 : (e - 1) / 0.05 * Math.max(0, Math.min(0.05 * Math.abs(dist), room - 4)); }
@@ -2102,8 +2100,7 @@ try {
         if (!n) return;
         var el = n.el;
         el.style.visibility = ms > P1 ? 'visible' : 'hidden';
-        el.style.fontSize = lerp(fs0, n.fs1, e3) + 'px';
-        var w = el.offsetWidth, h = el.offsetHeight;
+        var w = n.w, h = n.h1;
         var left = k ? lerp(r.right, n.d.right, e3) - w : lerp(r.left, n.d.left, e3);
         var top;
         if (ms <= P1 + P2 + P3) {                              // popping up from the line, then side by side at it
