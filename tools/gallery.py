@@ -10,8 +10,8 @@ belongs to. Every row gets a layout from its pictures' shapes, so a page has a b
   small    one square or tall picture, a third of the width
   pair     two pictures side by side at the same height, each as wide as its shape needs (nothing cropped)
 
-Everything narrower than the page starts on one line, the text column's, with its caption under it, so
-nothing floats. Two spaces only: a gutter between pictures, and a wide space where a new group starts
+Everything narrower than the page sits against its left edge, with its caption under it, so nothing
+floats. Two spaces only: a gutter between pictures, and a wide space where a new group starts
 (after a caption). No picture is taller than most of the screen (the row narrows instead). On phones: full,
 inset and pairs fill the width (a pair of wide pictures stacks), half ones are four fifths and small ones two
 thirds, all from the left edge.

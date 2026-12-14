@@ -367,10 +367,10 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .project-hero > .hero-image, .project-hero > .hero-picture > .hero-image { flex: 1 1 auto; width: 100%; height: 100%; max-width: none; margin: 0; aspect-ratio: auto !important; object-fit: cover; }
 .project-hero > .hero-video { position: relative; overflow: hidden; }
 /* galleries (laid out by tools/gallery.py): rows of one or two pictures, each row a layout (data-l), every
-   picture its own shape (--ar), nothing cropped. Narrower rows and their captions all start on the text
-   column's line. Two spaces only: a gutter between pictures, a wide space where a group starts
+   picture its own shape (--ar), nothing cropped. Narrower rows and their captions all sit against the
+   left edge (--line). Two spaces only: a gutter between pictures, a wide space where a group starts
    (data-gap=wide, after a caption). No row taller than most of the screen (it narrows) */
-.am-gal { --g: clamp(8px, .9vw, 14px); --gap: clamp(48px, 7vw, 112px); --line: 16.667%; display: flex; flex-direction: column; align-items: flex-start; }
+.am-gal { --g: clamp(8px, .9vw, 14px); --gap: clamp(48px, 7vw, 112px); --line: 0px; display: flex; flex-direction: column; align-items: flex-start; }
 .am-row { display: flex; gap: var(--g); width: min(100%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin: var(--g) 0 0; }
 .am-row:first-child { margin-top: 0; }
 .am-row[data-gap=wide] { margin-top: var(--gap); }
