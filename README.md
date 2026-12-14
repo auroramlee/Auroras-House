@@ -38,8 +38,8 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 
 ## Galleries
 `python3 tools/gallery.py` lays every project gallery out as a grid of rows that fill the width: the pictures,
-in order, grouped one to three to a row at the same height, each as wide as its shape needs (nothing
-cropped), with one even gutter. On phones a row too short side by side stacks. A caption goes on the back
+in order, grouped one to four to a row at the same height, each as wide as its shape needs (nothing
+cropped), with one even gutter. On phones rows wrap into twos (ones where two would be too short). A caption goes on the back
 of its picture, which turns over when you point at it (tap on phones); a tag on its bottom-left corner says
 there's another side. To add a picture, put its cell straight inside the gallery and run the tool. After a
 layout change, measure the sizes again (`tools/measure.py`, then `tools/images.py measurements.json`).

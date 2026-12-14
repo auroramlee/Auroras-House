@@ -2,9 +2,9 @@
 """Lay out the project galleries with one rhythm.
 
 Each gallery is a grid of rows that fill the width: the pictures, in order, are grouped into rows of one to
-three at the same height, each as wide as its shape needs (nothing cropped). So tall pictures come out
-small, three or two to a row, and wide ones larger; a very wide picture has a row to itself. One even gutter
-between all pictures. On phones a row that would come out too short side by side stacks instead.
+four at the same height, each as wide as its shape needs (nothing cropped). So tall and square pictures
+come out small, up to four to a row, and wide ones larger; a very wide picture has a row to itself. One even
+gutter between all pictures. On phones each row wraps into twos (ones where two would come out too short).
 
 A caption goes on the back of its picture: the picture turns over when you point at it (tap it on a phone),
 and a tag in its corner, the caption's title, says there's more on the other side (backs in the project's
@@ -19,9 +19,9 @@ from bs4 import BeautifulSoup
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
-TARGET = 2.6                    # a row is about this many times as wide as it is tall
+TARGET = 3.4                    # a row is about this many times as wide as it is tall (up to four to a row)
 ALONE = 2.2                     # a picture this wide has a row to itself
-PHONE_MAX = 2.3                 # on phones, a row wider than this for its height stacks
+PHONE_PAIR = 2.4                # on phones, two side by side if together they're no wider than this for their height
 _dims = {}
 
 
@@ -88,12 +88,12 @@ def ink(c):
 
 def group(ars):
     """split pictures (their shapes, in order) into rows that fill the width: each row about TARGET wide for
-    its height, at most three, a very wide picture alone; a leftover goes in with the row before"""
+    its height, at most four, a very wide picture alone; a leftover goes in with the row before"""
     rows, cur = [], []
     for i, a in enumerate(ars):
         if a >= ALONE and not cur:
             rows.append([i]); continue
-        if cur and (len(cur) == 3 or a >= ALONE or sum(ars[j] for j in cur) + a > TARGET * 1.35):
+        if cur and (len(cur) == 4 or a >= ALONE or sum(ars[j] for j in cur) + a > TARGET * 1.3):
             rows.append(cur); cur = []
             if a >= ALONE:
                 rows.append([i]); continue
@@ -101,7 +101,7 @@ def group(ars):
         if sum(ars[j] for j in cur) >= TARGET:
             rows.append(cur); cur = []
     if cur:
-        if len(cur) == 1 and rows and len(rows[-1]) < 3 and ars[rows[-1][0]] < ALONE:
+        if len(cur) == 1 and rows and len(rows[-1]) < 4 and ars[rows[-1][0]] < ALONE:
             rows[-1] += cur
         else:
             rows.append(cur)
@@ -120,7 +120,7 @@ def build(soup, gallery, card=None):
     ars = [round(cell_ratio(c), 3) for c in cells]
     for c, a, cap in zip(cells, ars, caps):
         c['data-ar'] = '%g' % a
-        c['style'] = (re.sub(r'(^|;)\s*--ar:[^;]*', '', c.get('style', '')).strip(';') + ';--ar:%g' % a).lstrip(';')
+        c['style'] = '--ar:%g' % a
         if cap:
             # the words go on the picture's back: it turns over when you point at it (or tap it), and a tag
             # in its corner says there's something on the other side
@@ -134,10 +134,16 @@ def build(soup, gallery, card=None):
                     p = soup.new_tag('p', attrs={'class': k}); p.string = txt; back.append(p)
             c.append(back)
     for r in group(ars):
-        total = sum(ars[i] for i in r)
         row = soup.new_tag('div', attrs={'class': 'am-row'})
-        if len(r) > 1 and total > PHONE_MAX:
-            row['data-stack'] = ''                                  # (too short side by side on a phone: stacks)
+        # on phones the row wraps into twos (or ones, where two would come out too short): each picture's
+        # phone width (--pw), so each pair fills the width at one height
+        k = 0
+        while k < len(r):
+            two = r[k:k + 2] if k + 1 < len(r) and ars[r[k]] + ars[r[k + 1]] <= PHONE_PAIR else r[k:k + 1]
+            s2 = sum(ars[i] for i in two)
+            for i in two:
+                cells[i]['style'] = re.sub(r';?--pw:[^;]*', '', cells[i]['style']) + ';--pw:calc((100%% - %d * var(--g)) * %g)' % (len(two) - 1, round(ars[i] / s2, 4))
+            k += len(two)
         for i in r:
             row.append(cells[i])
         gallery.append(row)

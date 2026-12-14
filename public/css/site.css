@@ -366,9 +366,9 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .project-hero > .hero-picture { display: contents; }   /* (wide and tall main images: tools/images.py) */
 .project-hero > .hero-image, .project-hero > .hero-picture > .hero-image { flex: 1 1 auto; width: 100%; height: 100%; max-width: none; margin: 0; aspect-ratio: auto !important; object-fit: cover; }
 .project-hero > .hero-video { position: relative; overflow: hidden; }
-/* galleries (laid out by tools/gallery.py): rows that fill the width, one to three pictures at the same
-   height, each its own shape (--ar), nothing cropped; one even gutter. Phones: a row too short side by side
-   (data-stack) stacks */
+/* galleries (laid out by tools/gallery.py): rows that fill the width, one to four pictures at the same
+   height, each its own shape (--ar), nothing cropped; one even gutter. Phones: rows wrap into twos, each
+   picture at its phone width (--pw) */
 .am-gal { --g: clamp(8px, .9vw, 14px); display: flex; flex-direction: column; gap: var(--g); }
 .am-row { display: flex; gap: var(--g); width: 100%; }
 .am-row > * { flex: var(--ar) 1 0; width: auto; min-width: 0; aspect-ratio: var(--ar) !important; height: auto; grid-column: auto !important; }
@@ -388,8 +388,8 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .am-flipped > :not(.am-flip-back) { visibility: hidden; }
 @media (max-width: 767px) {
   .am-gal { --g: 8px; }
-  .am-row[data-stack] { flex-direction: column; }
-  .am-row[data-stack] > * { flex: none; width: 100%; }
+  .am-row { flex-wrap: wrap; }
+  .am-row > * { flex: none; width: var(--pw, 100%); }
 }
 /* grey covers while pictures load (js: grey placeholder). Still loading after a moment (.am-slow), a darker
    band sweeps down through the grey: one firm sweep on the site curve, then a pause, and again. Loaded, the
