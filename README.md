@@ -40,8 +40,8 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 `python3 tools/gallery.py` lays every project gallery out with one rhythm: rows of one or two pictures, each
 its own shape (nothing cropped). Wide pictures go round full, half, inset, half; square and tall ones are
 small; two together sit at the same height. Everything narrower than the page sits against its left edge,
-with its caption just under it. Two spaces only: a gutter between pictures, a wide space after a
-caption. After changing a gallery's layout, measure the sizes again (`tools/measure.py`, then
+one even gutter between all pictures. A caption goes on the back of its picture, which turns over when you
+point at it (tap on phones); a tag in its corner says there's another side. After changing a gallery's layout, measure the sizes again (`tools/measure.py`, then
 `tools/images.py measurements.json`).
 
 ## Pictures

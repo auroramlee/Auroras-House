@@ -19,6 +19,7 @@
      About cards ............. the question cards
      Pressing ................ everything you can tap sinks as you press it
      Sound ................... the click (AMClick)
+     Picture flips ........... gallery pictures with their words on the back
      Project card ............ dealt, turned (tapped on phones), the first-time nudge, and the next project's opening it (and coming back)
    Works/About/Contact changing panel: js/panels.js. The Works carousel: js/carousel.js. */
 
@@ -1777,6 +1778,44 @@ try {
   window.AMClick = click;
 })();
 } catch (e) { console.error('Sound', e); }
+
+/* ---- Picture flips: a gallery picture with words has them on its back (tools/gallery.py). Pointing at it
+   turns it over and away turns it back; on phones a tap turns it, and another back. The same travel as the
+   project cards; only the side facing you is shown ---- */
+try {
+  (function () {
+    var A = window.AM, cells = [].slice.call(document.querySelectorAll('.am-flip'));
+    function turn(c, deg) {
+      var back = deg > 90;
+      c.style.transform = deg ? 'perspective(1800px) rotateY(' + deg.toFixed(2) + 'deg)' : '';
+      c.classList.toggle('am-flipped', back);
+      c.querySelector('.am-flip-back').style.visibility = back ? 'visible' : '';
+    }
+    function flip(c, to) {
+      var from = c.deg || 0, t0 = performance.now(), id = c.fid = (c.fid || 0) + 1;
+      var dur = 700 * Math.max(.5, Math.abs(to - from) / 180) * (c.seen ? .7 : 1);
+      c.seen = true;
+      (function f(now) {
+        if (id !== c.fid) return;
+        var ms = now - t0, k = A.reduce ? 1 : A.travel(ms, dur, 0.05, 0.04);
+        c.deg = ms < dur ? from + (to - from) * k : to;
+        turn(c, c.deg);
+        if (ms < dur) requestAnimationFrame(f);
+      })(t0);
+    }
+    cells.forEach(function (c) {
+      if (A.fine) {
+        c.addEventListener('mouseenter', function () { flip(c, 180); });
+        c.addEventListener('mouseleave', function () { flip(c, 0); });
+      } else c.addEventListener('click', function () { flip(c, (c.deg || 0) > 90 ? 0 : 180); });
+      c.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(c, (c.deg || 0) > 90 ? 0 : 180); }
+      });
+    });
+  })();
+} catch (e) {
+  console.error('Picture flips', e);
+}
 
 /* ---- Project pages: the card ----
    A project's introduction is a playing card in the Works cards' shape: its main discipline in the top

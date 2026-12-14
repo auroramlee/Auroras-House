@@ -367,31 +367,35 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .project-hero > .hero-image, .project-hero > .hero-picture > .hero-image { flex: 1 1 auto; width: 100%; height: 100%; max-width: none; margin: 0; aspect-ratio: auto !important; object-fit: cover; }
 .project-hero > .hero-video { position: relative; overflow: hidden; }
 /* galleries (laid out by tools/gallery.py): rows of one or two pictures, each row a layout (data-l), every
-   picture its own shape (--ar), nothing cropped. Narrower rows and their captions all sit against the
-   left edge (--line). Two spaces only: a gutter between pictures, a wide space where a group starts
-   (data-gap=wide, after a caption). No row taller than most of the screen (it narrows) */
-.am-gal { --g: clamp(8px, .9vw, 14px); --gap: clamp(48px, 7vw, 112px); --line: 0px; display: flex; flex-direction: column; align-items: flex-start; }
+   picture its own shape (--ar), nothing cropped. Narrower rows sit against the left edge, one even
+   gutter between all pictures. No row taller than most of the screen (it narrows) */
+.am-gal { --g: clamp(8px, .9vw, 14px); display: flex; flex-direction: column; align-items: flex-start; }
 .am-row { display: flex; gap: var(--g); width: min(100%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin: var(--g) 0 0; }
 .am-row:first-child { margin-top: 0; }
-.am-row[data-gap=wide] { margin-top: var(--gap); }
 .am-row > * { flex: var(--ar) 1 0; width: auto; min-width: 0; aspect-ratio: var(--ar) !important; height: auto; grid-column: auto !important; }
-/* (full width when they fit; held narrower by the screen's height, centred, or on the line if there's room) */
-.am-row[data-l=full], .am-row[data-l=pair] { margin-left: min(var(--line), calc((100% - min(100%, calc(var(--sum) * var(--am-vh, 1vh) * 86))) / 2)); }
-.am-row[data-l=inset] { width: min(66.667%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin-left: var(--line); }
-.am-row[data-l=half] { width: min(50%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin-left: var(--line); }
-.am-row[data-l=small] { width: min(33.333%, calc(var(--sum) * var(--am-vh, 1vh) * 70)); margin-left: var(--line); }
-/* a caption sits just under its row, on the same line */
-.am-cap { display: grid; gap: 6px; max-width: 34em; margin: 12px 0 0 var(--line); }
-.am-cap .caption-title, .am-cap .caption-text { margin: 0; }
-.am-cap .caption-text { font-size: clamp(17px, 1.4vw, 22px); }
+.am-row[data-l=inset] { width: min(66.667%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); }
+.am-row[data-l=half] { width: min(50%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); }
+.am-row[data-l=small] { width: min(33.333%, calc(var(--sum) * var(--am-vh, 1vh) * 70)); }
+/* a picture with words: they're on its back (js: Picture flips). The tag in its corner, the caption's title in
+   the project's card colour with a little turn arrow, says there's another side */
+.am-flip { cursor: pointer; outline: none; }
+.am-flip-tag { position: absolute; left: 12px; bottom: 12px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px 6px 10px;
+  background: var(--cap-bg, var(--_colours---grey--900)); color: var(--cap-ink, #f8fbf8); font: 600 11px/1.2 'PP Mori', sans-serif; letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+.am-flip-tag::after { content: ""; width: 11px; height: 11px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M10 6a4 4 0 1 1-1.2-2.85' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Cpath d='M10.6 1v3.2H7.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M10 6a4 4 0 1 1-1.2-2.85' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Cpath d='M10.6 1v3.2H7.4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.am-flip-back { position: absolute; inset: 0; z-index: 4; visibility: hidden; transform: rotateY(180deg); display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;
+  padding: clamp(16px, 2.2vw, 36px); background: var(--cap-bg, var(--_colours---grey--900)); color: var(--cap-ink, #f8fbf8); overflow: hidden; }
+.am-flip-back .caption-title, .am-flip-back .caption-text { margin: 0; color: inherit; }
+.am-flip-back .caption-text { font-size: clamp(15px, 1.35vw, 22px); max-width: 30em; }
+.am-flipped > :not(.am-flip-back) { visibility: hidden; }
 @media (max-width: 767px) {
-  .am-gal { --g: 8px; --gap: 48px; --line: 0px; }
+  .am-gal { --g: 8px; }
   .am-row, .am-row[data-l=inset] { width: 100%; }
   .am-row[data-l=half] { width: 80%; }
   .am-row[data-l=small] { width: 66.667%; }
   .am-row[data-l=pair]:not([data-tall]) { flex-direction: column; }
   .am-row[data-l=pair]:not([data-tall]) > * { flex: none; width: 100%; }
-  .am-cap { max-width: 30em; margin-top: 10px; }
 }
 /* grey covers while pictures load (js: grey placeholder). Still loading after a moment (.am-slow), a darker
    band sweeps down through the grey: one firm sweep on the site curve, then a pause, and again. Loaded, the

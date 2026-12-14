@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Lay out the project galleries with one rhythm.
 
-Each gallery is a run of rows. A row holds one or two pictures/videos; a caption goes under the row it
-belongs to. Every row gets a layout from its pictures' shapes, so a page has a beat:
+Each gallery is a run of rows. A row holds one or two pictures/videos. Every row gets a layout from its pictures' shapes, so a page has a beat:
 
   full     one wide picture, the full width
   half     one wide picture, half the width        (wide pictures go round full, half, inset, half)
@@ -10,9 +9,10 @@ belongs to. Every row gets a layout from its pictures' shapes, so a page has a b
   small    one square or tall picture, a third of the width
   pair     two pictures side by side at the same height, each as wide as its shape needs (nothing cropped)
 
-Everything narrower than the page sits against its left edge, with its caption under it, so nothing
-floats. Two spaces only: a gutter between pictures, and a wide space where a new group starts
-(after a caption). No picture is taller than most of the screen (the row narrows instead). On phones: full,
+Everything narrower than the page sits against its left edge. A caption goes on the back of its picture:
+the picture turns over when you point at it (tap it on a phone), and a tag in its corner, the caption's
+title, says there's more on the other side (backs in the project's card colour). One even gutter between
+all pictures. No picture is taller than most of the screen (the row narrows instead). On phones: full,
 inset and pairs fill the width (a pair of wide pictures stacks), half ones are four fifths and small ones two
 thirds, all from the left edge.
 
@@ -70,6 +70,14 @@ def items(gallery):
         kids = el.find_all(recursive=False) if ('gallery-row' in cls or 'am-row' in cls) else [el]
         cells, cap = [], None
         for c in kids:
+            back = c.select_one('.am-flip-back')                     # (a caption this tool put on a picture's back)
+            if back:
+                t, x = back.select_one('.caption-title'), back.select_one('.caption-text')
+                cap = (t.get_text(strip=True) if t else '', x.get_text(strip=True) if x else '')
+                back.decompose()
+                for tag in c.select('.am-flip-tag'):
+                    tag.decompose()
+                c['class'] = [k for k in c.get('class', []) if k != 'am-flip']
             if '4ed0900e' in ' '.join(c.get('class', [])):          # a caption cell (Webflow): its words
                 t, x = c.select_one('.caption-title'), c.select_one('.caption-text')
                 if (t and t.get_text(strip=True)) or (x and x.get_text(strip=True)):
@@ -83,12 +91,21 @@ def items(gallery):
     return out
 
 
-def build(soup, gallery):
+def ink(c):
+    """the text colour that reads on a colour (the same rule as AM.darkOn)"""
+    l = [(lambda v: v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4)(int(c[i:i + 2], 16) / 255) for i in (1, 3, 5)]
+    L = .2126 * l[0] + .7152 * l[1] + .0722 * l[2]
+    return '#f8fbf8' if 1.05 / (L + .05) > (L + .05) / .056 else '#0f0f0f'
+
+
+def build(soup, gallery, card=None):
     rows = items(gallery)
     if not rows:
         return
     gallery.clear()
     gallery['class'] = ['gallery', 'am-gal']
+    if card:                                                       # (backs in the project's card colour)
+        gallery['style'] = '--cap-bg:%s;--cap-ink:%s' % (card, ink(card))
     wide_turn, prev = 0, None
     for cells, cap in rows:
         ars = [round(cell_ratio(c), 3) for c in cells]
@@ -101,8 +118,6 @@ def build(soup, gallery):
         row = soup.new_tag('div', attrs={'class': 'am-row', 'data-l': lay, 'style': '--sum:%g' % sum(ars)})
         if len(cells) >= 2 and all(a < WIDE for a in ars):
             row['data-tall'] = ''                                  # (phones keep it side by side)
-        if prev is not None and prev['cap']:
-            row['data-gap'] = 'wide'                               # (a new group starts after a caption)
         for c, a in zip(cells, ars):
             c['class'] = [k for k in c.get('class', []) if not k.startswith('w-variant-')]
             c['data-ar'] = '%g' % a
@@ -116,14 +131,21 @@ def build(soup, gallery):
             row.append(c)
         gallery.append(row)
         if cap:
-            if isinstance(cap, tuple):
-                el = soup.new_tag('div', attrs={'class': 'am-cap'})
-                for k, txt in zip(('caption-title', 'caption-text'), cap):
-                    if txt:
-                        p = soup.new_tag('p', attrs={'class': k}); p.string = txt; el.append(p)
-                cap = el
-            cap['data-l'] = lay
-            gallery.append(cap)
+            if not isinstance(cap, tuple):                         # (an .am-cap this tool used to write)
+                t, x = cap.select_one('.caption-title'), cap.select_one('.caption-text')
+                cap = (t.get_text(strip=True) if t else '', x.get_text(strip=True) if x else '')
+            # the words go on the picture's back: it turns over when you point at it (or tap it), and a tag
+            # in its corner says there's something on the other side
+            c = cells[0]
+            c['class'] = c.get('class', []) + ['am-flip']
+            c['tabindex'] = '0'
+            tag = soup.new_tag('span', attrs={'class': 'am-flip-tag', 'aria-hidden': 'true'}); tag.string = cap[0] or 'About'
+            c.append(tag)
+            back = soup.new_tag('div', attrs={'class': 'am-flip-back'})
+            for k, txt in zip(('caption-title', 'caption-text'), cap):
+                if txt:
+                    p = soup.new_tag('p', attrs={'class': k}); p.string = txt; back.append(p)
+            c.append(back)
         prev = {'l': lay, 'cap': bool(cap)}
 
 
@@ -133,7 +155,9 @@ def main():
         if 'class="gallery' not in s:
             continue
         changed = s
-        for m in reversed(list(re.finditer(r'<div class="gallery(?: am-gal)?">', s))):
+        card = re.search(r'class="[^"]*\bam-deal"[^>]*--am-pc-card:(#[0-9a-fA-F]{6})', s)  # (the intro card's colour)
+        card = card.group(1) if card else None
+        for m in reversed(list(re.finditer(r'<div class="gallery(?: am-gal)?"(?: style="[^"]*")?>', s))):
             # the gallery's own markup (to its matching closing tag)
             depth, i = 0, m.start()
             for t in re.finditer(r'<(/?)div\b[^>]*>', s[m.start():]):
@@ -141,7 +165,7 @@ def main():
                 if depth == 0:
                     end = m.start() + t.end(); break
             soup = BeautifulSoup(s[m.start():end], 'html.parser')
-            build(soup, soup.div)
+            build(soup, soup.div, card)
             changed = changed[:m.start()] + str(soup) + changed[end:]
         if changed != s:
             open(f, 'w').write(changed)
