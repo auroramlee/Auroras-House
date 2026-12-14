@@ -1,22 +1,17 @@
 #!/usr/bin/env python3
 """Lay out the project galleries with one rhythm.
 
-Each gallery is a run of rows. A row holds one or two pictures/videos. Every row gets a layout from its pictures' shapes, so a page has a beat:
+Each gallery is a grid of rows that fill the width: the pictures, in order, are grouped into rows of one to
+three at the same height, each as wide as its shape needs (nothing cropped). So tall pictures come out
+small, three or two to a row, and wide ones larger; a very wide picture has a row to itself. One even gutter
+between all pictures. On phones a row that would come out too short side by side stacks instead.
 
-  full     one wide picture, the full width
-  half     one wide picture, half the width        (wide pictures go round full, half, inset, half)
-  inset    one wide picture, two thirds of the width
-  small    one square or tall picture, a third of the width
-  pair     two pictures side by side at the same height, each as wide as its shape needs (nothing cropped)
+A caption goes on the back of its picture: the picture turns over when you point at it (tap it on a phone),
+and a tag in its corner, the caption's title, says there's more on the other side (backs in the project's
+card colour).
 
-Everything narrower than the page sits against its left edge. A caption goes on the back of its picture:
-the picture turns over when you point at it (tap it on a phone), and a tag in its corner, the caption's
-title, says there's more on the other side (backs in the project's card colour). One even gutter between
-all pictures. No picture is taller than most of the screen (the row narrows instead). On phones: full,
-inset and pairs fill the width (a pair of wide pictures stacks), half ones are four fifths and small ones two
-thirds, all from the left edge.
-
-Run after editing a gallery (it reads its own output too), then measure the sizes again for tools/images.py:
+Run after editing a gallery (it reads its own output: to add a picture, put its cell
+straight inside the gallery where it goes; to caption one, give it a back as the others have), then measure the sizes again for tools/images.py:
   python3 tools/gallery.py
 """
 import re, glob, os, subprocess
@@ -24,7 +19,9 @@ from bs4 import BeautifulSoup
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
-WIDE = 1.3                      # wider than this: a wide picture
+TARGET = 2.6                    # a row is about this many times as wide as it is tall
+ALONE = 2.2                     # a picture this wide has a row to itself
+PHONE_MAX = 2.3                 # on phones, a row wider than this for its height stacks
 _dims = {}
 
 
@@ -46,6 +43,7 @@ def ratio(url):
 
 
 def cell_ratio(c):
+    """width / height of a cell's picture or video"""
     if c.has_attr('data-ar'):
         return float(c['data-ar'])
     cls = ' '.join(c.get('class', []))
@@ -58,36 +56,26 @@ def cell_ratio(c):
     return ratio(dv) if dv else (ratio(img['src']) if img and img.get('src') else None) or 1.5
 
 
-def items(gallery):
-    """[(cells, caption)] from a gallery, as Webflow left it or as this tool left it"""
+def words(el):
+    """(title, text) of a caption"""
+    t, x = el.select_one('.caption-title'), el.select_one('.caption-text')
+    return (t.get_text(strip=True) if t else '', x.get_text(strip=True) if x else '')
+
+
+def pictures(gallery):
+    """[(cell, caption or None)] in order: the pictures of a gallery this tool laid out, their captions taken
+    off their backs (a gallery not yet laid out: put its pictures straight inside it)"""
     out = []
     for el in gallery.find_all(recursive=False):
-        cls = el.get('class', [])
-        if 'am-cap' in cls:
-            if out:
-                out[-1][1] = el
-            continue
-        kids = el.find_all(recursive=False) if ('gallery-row' in cls or 'am-row' in cls) else [el]
-        cells, cap = [], None
-        for c in kids:
-            back = c.select_one('.am-flip-back')                     # (a caption this tool put on a picture's back)
+        for c in (el.find_all(recursive=False) if 'am-row' in el.get('class', []) else [el]):
+            back, cap = c.select_one('.am-flip-back'), None
             if back:
-                t, x = back.select_one('.caption-title'), back.select_one('.caption-text')
-                cap = (t.get_text(strip=True) if t else '', x.get_text(strip=True) if x else '')
+                cap = words(back)
                 back.decompose()
                 for tag in c.select('.am-flip-tag'):
                     tag.decompose()
                 c['class'] = [k for k in c.get('class', []) if k != 'am-flip']
-            if '4ed0900e' in ' '.join(c.get('class', [])):          # a caption cell (Webflow): its words
-                t, x = c.select_one('.caption-title'), c.select_one('.caption-text')
-                if (t and t.get_text(strip=True)) or (x and x.get_text(strip=True)):
-                    cap = (t.get_text(strip=True) if t else '', x.get_text(strip=True) if x else '')
-                continue
-            cells.append(c)
-        if cells:
-            out.append([cells, cap])
-        elif cap and out:
-            out[-1][1] = cap
+            out.append((c, cap))
     return out
 
 
@@ -98,45 +86,44 @@ def ink(c):
     return '#f8fbf8' if 1.05 / (L + .05) > (L + .05) / .056 else '#0f0f0f'
 
 
+def group(ars):
+    """split pictures (their shapes, in order) into rows that fill the width: each row about TARGET wide for
+    its height, at most three, a very wide picture alone; a leftover goes in with the row before"""
+    rows, cur = [], []
+    for i, a in enumerate(ars):
+        if a >= ALONE and not cur:
+            rows.append([i]); continue
+        if cur and (len(cur) == 3 or a >= ALONE or sum(ars[j] for j in cur) + a > TARGET * 1.35):
+            rows.append(cur); cur = []
+            if a >= ALONE:
+                rows.append([i]); continue
+        cur.append(i)
+        if sum(ars[j] for j in cur) >= TARGET:
+            rows.append(cur); cur = []
+    if cur:
+        if len(cur) == 1 and rows and len(rows[-1]) < 3 and ars[rows[-1][0]] < ALONE:
+            rows[-1] += cur
+        else:
+            rows.append(cur)
+    return rows
+
+
 def build(soup, gallery, card=None):
-    rows = items(gallery)
-    if not rows:
+    found = pictures(gallery)
+    if not found:
         return
     gallery.clear()
     gallery['class'] = ['gallery', 'am-gal']
     if card:                                                       # (backs in the project's card colour)
         gallery['style'] = '--cap-bg:%s;--cap-ink:%s' % (card, ink(card))
-    wide_turn, prev = 0, None
-    for cells, cap in rows:
-        ars = [round(cell_ratio(c), 3) for c in cells]
-        if len(cells) >= 2:
-            lay = 'pair'
-        elif ars[0] >= WIDE:
-            lay = ('full', 'half', 'inset', 'half')[wide_turn % 4]; wide_turn += 1
-        else:
-            lay = 'small'
-        row = soup.new_tag('div', attrs={'class': 'am-row', 'data-l': lay, 'style': '--sum:%g' % sum(ars)})
-        if len(cells) >= 2 and all(a < WIDE for a in ars):
-            row['data-tall'] = ''                                  # (phones keep it side by side)
-        for c, a in zip(cells, ars):
-            c['class'] = [k for k in c.get('class', []) if not k.startswith('w-variant-')]
-            c['data-ar'] = '%g' % a
-            c['style'] = re.sub(r'(^|;)\s*--ar:[^;]*', '', c.get('style', '')).strip(';') + (';' if c.get('style') else '') + '--ar:%g' % a
-            c['style'] = c['style'].lstrip(';')
-            for img in c.find_all('img'):
-                img['class'] = [k for k in img.get('class', []) if not k.startswith('w-variant-')]
-            empty = c.select_one('.gallery-cell-caption')
-            if empty and not empty.get_text(strip=True):
-                empty.decompose()
-            row.append(c)
-        gallery.append(row)
+    cells, caps = [c for c, _ in found], [cap for _, cap in found]
+    ars = [round(cell_ratio(c), 3) for c in cells]
+    for c, a, cap in zip(cells, ars, caps):
+        c['data-ar'] = '%g' % a
+        c['style'] = (re.sub(r'(^|;)\s*--ar:[^;]*', '', c.get('style', '')).strip(';') + ';--ar:%g' % a).lstrip(';')
         if cap:
-            if not isinstance(cap, tuple):                         # (an .am-cap this tool used to write)
-                t, x = cap.select_one('.caption-title'), cap.select_one('.caption-text')
-                cap = (t.get_text(strip=True) if t else '', x.get_text(strip=True) if x else '')
             # the words go on the picture's back: it turns over when you point at it (or tap it), and a tag
             # in its corner says there's something on the other side
-            c = cells[0]
             c['class'] = c.get('class', []) + ['am-flip']
             c['tabindex'] = '0'
             tag = soup.new_tag('span', attrs={'class': 'am-flip-tag', 'aria-hidden': 'true'}); tag.string = cap[0] or 'About'
@@ -146,7 +133,14 @@ def build(soup, gallery, card=None):
                 if txt:
                     p = soup.new_tag('p', attrs={'class': k}); p.string = txt; back.append(p)
             c.append(back)
-        prev = {'l': lay, 'cap': bool(cap)}
+    for r in group(ars):
+        total = sum(ars[i] for i in r)
+        row = soup.new_tag('div', attrs={'class': 'am-row'})
+        if len(r) > 1 and total > PHONE_MAX:
+            row['data-stack'] = ''                                  # (too short side by side on a phone: stacks)
+        for i in r:
+            row.append(cells[i])
+        gallery.append(row)
 
 
 def main():

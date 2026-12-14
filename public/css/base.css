@@ -615,13 +615,6 @@ img {
   text-decoration: none;
   display: flex;
 }
-.gallery-row {
-  grid-column-gap: var(--_layout---grid-gutter);
-  grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr;
-  align-items: start;
-  width: 100%;
-  display: grid;
-}
 .gallery-cell {
   aspect-ratio: 4 / 5;
   flex-direction: column;
@@ -634,44 +627,6 @@ img {
   position: relative;
   overflow: hidden;
 }
-.gallery-cell:where(.w-variant-37412dd1-5faa-4d50-c680-fa907580d06a) {
-  aspect-ratio: 16 / 9;
-  grid-column: 1 / 7;
-}
-.gallery-cell:where(.w-variant-bcfa4850-59b4-0221-4327-2fad55727232) {
-  aspect-ratio: 1;
-}
-.gallery-cell:where(.w-variant-3f574d81-fce0-162f-37c7-0b912b674dc9) {
-  aspect-ratio: 16 / 9;
-}
-.gallery-cell:where(.w-variant-0542f5bb-6e77-db54-bf7f-bff13b1f28f4) {
-  aspect-ratio: 3 / 2;
-}
-.gallery-cell:where(.w-variant-2fb9a6d5-289d-c2dc-3869-eabd5308679f) {
-  aspect-ratio: 4 / 3;
-}
-.gallery-cell:where(.w-variant-ea792b47-958a-3073-98fd-69e60c9689b4) {
-  aspect-ratio: 3 / 4;
-}
-.gallery-cell:where(.w-variant-83fdd449-16ac-96b8-59b3-dcdbe7133528) {
-  aspect-ratio: 2;
-}
-.gallery-cell:where(.w-variant-1a356a59-5d8f-4d5e-ad36-93ecd8de802a) {
-  aspect-ratio: 3 / 2;
-  grid-column: 1 / 7;
-}
-.gallery-cell:where(.w-variant-4bcda482-1acd-7ca9-ef78-dc1e873a72f5) {
-  aspect-ratio: 4 / 3;
-  grid-column: 1 / 7;
-}
-.gallery-cell:where(.w-variant-174e5137-71d6-cef3-c88d-f2da3e263126) {
-  aspect-ratio: 2;
-  grid-column: 1 / 7;
-}
-.gallery-cell:where(.w-variant-83a506ef-2189-0d03-f8c5-4fac2df10dfa) {
-  aspect-ratio: 1;
-  grid-column: 2 / 6;
-}
 .gallery-cell-image {
   aspect-ratio: auto;
   object-fit: cover;
@@ -682,34 +637,6 @@ img {
   position: absolute;
   inset: 0;
 }
-.gallery-cell-image:where(.w-variant-3f574d81-fce0-162f-37c7-0b912b674dc9),
-.gallery-cell-image:where(.w-variant-bcfa4850-59b4-0221-4327-2fad55727232) {
-  aspect-ratio: auto;
-}
-.gallery-cell-image:where(.w-variant-4ed0900e-df4d-9374-0b1e-bcf942296220) {
-  display: none;
-}
-.gallery-cell-image:where(.w-variant-37412dd1-5faa-4d50-c680-fa907580d06a),
-.gallery-cell-image:where(.w-variant-0542f5bb-6e77-db54-bf7f-bff13b1f28f4),
-.gallery-cell-image:where(.w-variant-2fb9a6d5-289d-c2dc-3869-eabd5308679f),
-.gallery-cell-image:where(.w-variant-ea792b47-958a-3073-98fd-69e60c9689b4),
-.gallery-cell-image:where(.w-variant-83fdd449-16ac-96b8-59b3-dcdbe7133528),
-.gallery-cell-image:where(.w-variant-1a356a59-5d8f-4d5e-ad36-93ecd8de802a),
-.gallery-cell-image:where(.w-variant-4bcda482-1acd-7ca9-ef78-dc1e873a72f5),
-.gallery-cell-image:where(.w-variant-174e5137-71d6-cef3-c88d-f2da3e263126),
-.gallery-cell-image:where(.w-variant-83a506ef-2189-0d03-f8c5-4fac2df10dfa) {
-  aspect-ratio: auto;
-}
-.gallery-cell-caption {
-  grid-row-gap: 12px;
-  flex-direction: column;
-  width: 100%;
-  max-width: 627px;
-  display: none;
-}
-.gallery-cell-caption:where(.w-variant-4ed0900e-df4d-9374-0b1e-bcf942296220) {
-  display: flex;
-}
 .arrow {
   vertical-align: -.05em;
   flex-shrink: 0;
@@ -717,16 +644,6 @@ img {
   height: .75em;
   margin-left: .25em;
   display: inline-flex;
-}
-.arrow-up:where(.w-variant-9f7c0793-4a4c-42ff-8264-d74e4a2472ab),
-.arrow-up:where(.w-variant-ef6952e7-046d-a437-e67b-158ccb3f298e) {
-  display: none;
-}
-.arrow-down:where(.w-variant-9f7c0793-4a4c-42ff-8264-d74e4a2472ab) {
-  display: block;
-}
-.arrow-outward:where(.w-variant-ef6952e7-046d-a437-e67b-158ccb3f298e) {
-  display: block;
 }
 .card-corner-bottom {
   grid-row-gap: 4px;
@@ -917,18 +834,8 @@ img {
   .gallery {
     grid-row-gap: var(--_layout---grid-gutter);
   }
-  .gallery-row {
-    grid-row-gap: var(--_layout---grid-gutter);
-  }
   .gallery-cell {
     grid-column-end: span 6;
-  }
-  .gallery-cell:where(.w-variant-4ed0900e-df4d-9374-0b1e-bcf942296220) {
-    aspect-ratio: auto;
-    display: none;
-  }
-  .gallery-cell:where(.w-variant-83a506ef-2189-0d03-f8c5-4fac2df10dfa) {
-    grid-column: 1 / 7;
   }
   .card-corner-bottom {
     height: 24px;
@@ -982,4 +889,3 @@ img {
     grid-row-gap: 8px;
   }
 }
-

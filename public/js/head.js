@@ -173,6 +173,20 @@ try {
     ms -= mid;
     return ms < c ? q5(1 + over, 0, span * EA1 / (mid * mid), 1, 0, 0, c)(ms) : 1;
   }
+  // AM.turn(el, to, dur, draw): turns something over (el.deg, in degrees) from wherever it is to `to`, with the
+  // site's travel, calling draw(deg) each frame; part of the way round takes less time; turning it again
+  // meanwhile takes over
+  function turn(el, to, dur, draw) {
+    var from = el.deg || 0, t0 = performance.now(), id = el.turnId = (el.turnId || 0) + 1;
+    dur *= Math.max(.5, Math.abs(to - from) / 180);
+    (function f(now) {
+      if (id !== el.turnId) return;
+      var ms = now - t0;
+      el.deg = ms < dur && !reduce ? from + (to - from) * travel(ms, dur, .05, .04) : to;
+      draw(el.deg);
+      if (el.deg !== to) requestAnimationFrame(f);
+    })(t0);
+  }
   // AM.pace(kind): how long a move takes this time, as a share of its full length: the first time in a
   // visit it plays in full (1); seen before, it's quicker (.7)
   function pace(kind) {
@@ -241,7 +255,7 @@ try {
     }, function () {});
     vt.finished.finally(function () { D.classList.remove('am-closing'); });
   }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver,
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, turn: turn, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver,
     cssPull: cssPull, cssClick: cssClick, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK, OVERLAP: .7 };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();

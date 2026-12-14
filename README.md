@@ -37,12 +37,12 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
   the site's domain must be on the kit's allowed list.
 
 ## Galleries
-`python3 tools/gallery.py` lays every project gallery out with one rhythm: rows of one or two pictures, each
-its own shape (nothing cropped). Wide pictures go round full, half, inset, half; square and tall ones are
-small; two together sit at the same height. Everything narrower than the page sits against its left edge,
-one even gutter between all pictures. A caption goes on the back of its picture, which turns over when you
-point at it (tap on phones); a tag in its corner says there's another side. After changing a gallery's layout, measure the sizes again (`tools/measure.py`, then
-`tools/images.py measurements.json`).
+`python3 tools/gallery.py` lays every project gallery out as a grid of rows that fill the width: the pictures,
+in order, grouped one to three to a row at the same height, each as wide as its shape needs (nothing
+cropped), with one even gutter. On phones a row too short side by side stacks. A caption goes on the back
+of its picture, which turns over when you point at it (tap on phones); a tag on its bottom-left corner says
+there's another side. To add a picture, put its cell straight inside the gallery and run the tool. After a
+layout change, measure the sizes again (`tools/measure.py`, then `tools/images.py measurements.json`).
 
 ## Pictures
 `python3 tools/images.py [measurements.json]` (after `tools/nextcards.py`, before `tools/pages.py`):

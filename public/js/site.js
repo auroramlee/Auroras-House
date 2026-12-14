@@ -1791,18 +1791,7 @@ try {
       c.classList.toggle('am-flipped', back);
       c.querySelector('.am-flip-back').style.visibility = back ? 'visible' : '';
     }
-    function flip(c, to) {
-      var from = c.deg || 0, t0 = performance.now(), id = c.fid = (c.fid || 0) + 1;
-      var dur = 700 * Math.max(.5, Math.abs(to - from) / 180) * (c.seen ? .7 : 1);
-      c.seen = true;
-      (function f(now) {
-        if (id !== c.fid) return;
-        var ms = now - t0, k = A.reduce ? 1 : A.travel(ms, dur, 0.05, 0.04);
-        c.deg = ms < dur ? from + (to - from) * k : to;
-        turn(c, c.deg);
-        if (ms < dur) requestAnimationFrame(f);
-      })(t0);
-    }
+    function flip(c, to) { A.turn(c, to, 700 * (c.seen ? .7 : 1), function (deg) { turn(c, deg); }); c.seen = true; }
     cells.forEach(function (c) {
       if (A.fine) {
         c.addEventListener('mouseenter', function () { flip(c, 180); });
@@ -1837,18 +1826,8 @@ try {
     inner.querySelector('.am-pcard-back').style.visibility = back ? 'visible' : '';
     inner.querySelector('.am-pcard-face').style.visibility = back ? 'hidden' : '';
   }
-  // turn a card over to face up (to 0) or down (180), from wherever it is, with the site's travel (part of
-  // the way round, caught mid-turn, takes less time)
-  function flip(c, to, dur) {
-    var inner = c.querySelector('.am-pcard-inner'), from = c.deg, t0 = performance.now(), id = c.flipId = (c.flipId || 0) + 1;
-    dur *= Math.max(0.5, Math.abs(to - from) / 180);
-    (function f(now) {
-      if (id !== c.flipId) return;                             // (turned the other way meanwhile)
-      var ms = now - t0;
-      c.deg = from + (to - from) * A.travel(ms, dur, 0.05, 0.04); turn(inner, c.deg);
-      if (ms < dur) requestAnimationFrame(f); else { c.deg = to; turn(inner, to); }
-    })(t0);
-  }
+  // turn a card over to face up (to 0) or down (180), from wherever it is
+  function flip(c, to, dur) { var inner = c.querySelector('.am-pcard-inner'); A.turn(c, to, dur, function (deg) { turn(inner, deg); }); }
   // (on phones the card is simply face up from the start: a flip half-seen while scrolling looks like a glitch)
   var fine = A.fine;
   cards.forEach(function (c) { c.deg = fine ? 180 : 0; c.dealt = !fine; turn(c.querySelector('.am-pcard-inner'), c.deg); });
