@@ -76,7 +76,7 @@
   var heroed = {};
   function ready(href) {
     if (!href) return;
-    AM.ready(href);
+    AM.ready(href, true);
     var s = slides.filter(function (x) { return x.getAttribute('href') === href; })[0];
     if (s && !heroed[href]) { heroed[href] = 1; AM.heroPic(s); }
   }

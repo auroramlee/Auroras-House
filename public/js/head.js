@@ -215,17 +215,20 @@ try {
     if (im.decode) im.decode().catch(function () {});
     return im;
   }
-  // AM.ready(href): get a page ready in the background (rendered, where the browser can), so opening it is
-  // instant; once each
+  // AM.ready(href, render): get a page ready in the background so opening it is quick: fetched, or with
+  // render, rendered too (where the browser can). Render only a page opened by a forward move (a Works card):
+  // a page rendered ahead reads the flags a click leaves (going back, the next project) before the click, and
+  // would miss its animation. Once each.
   var readied = {};
-  function ready(href) {
+  function ready(href, render) {
     try { href = new URL(href, location.href); } catch (_) { return; }
     if (href.origin !== location.origin || href.pathname === location.pathname) return;
     href = href.pathname;
-    if (readied[href]) return;
-    readied[href] = 1;
+    render = !!render && !!(HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'));
+    if (readied[href] === 'render' || (readied[href] && !render)) return;
+    readied[href] = render ? 'render' : 'fetch';
     var el;
-    if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+    if (render) {
       el = document.createElement('script'); el.type = 'speculationrules';
       el.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: [href], eagerness: 'immediate' }] });
     } else { el = document.createElement('link'); el.rel = 'prefetch'; el.href = href; }
