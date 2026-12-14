@@ -367,40 +367,31 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .project-hero > .hero-image, .project-hero > .hero-picture > .hero-image { flex: 1 1 auto; width: 100%; height: 100%; max-width: none; margin: 0; aspect-ratio: auto !important; object-fit: cover; }
 .project-hero > .hero-video { position: relative; overflow: hidden; }
 /* galleries (laid out by tools/gallery.py): rows of one or two pictures, each row a layout (data-l), every
-   picture its own shape (--ar), nothing cropped. Spacing in three steps: a gutter within a run, a middle
-   space round set-in pictures (data-gap=mid), a wide one between groups (data-gap=wide); no row taller than most of the screen (it narrows, centred) */
-.am-gal { --g: clamp(8px, .9vw, 14px); --gap: clamp(56px, 9vw, 144px); display: flex; flex-direction: column; align-items: stretch; gap: 0; row-gap: 0; }
-.am-row { display: flex; gap: var(--g); width: min(100%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin: var(--g) auto 0; }
+   picture its own shape (--ar), nothing cropped. Narrower rows and their captions all start on the text
+   column's line. Two spaces only: a gutter between pictures, a wide space where a group starts
+   (data-gap=wide, after a caption). No row taller than most of the screen (it narrows) */
+.am-gal { --g: clamp(8px, .9vw, 14px); --gap: clamp(48px, 7vw, 112px); --line: 16.667%; display: flex; flex-direction: column; align-items: flex-start; }
+.am-row { display: flex; gap: var(--g); width: min(100%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin: var(--g) 0 0; }
 .am-row:first-child { margin-top: 0; }
-.am-row[data-gap=mid] { margin-top: calc(var(--gap) / 2.5); }
 .am-row[data-gap=wide] { margin-top: var(--gap); }
 .am-row > * { flex: var(--ar) 1 0; width: auto; min-width: 0; aspect-ratio: var(--ar) !important; height: auto; grid-column: auto !important; }
-.am-row[data-l=inset] { width: min(66.667%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); }
-.am-row[data-l^=small] { width: min(33.333%, calc(var(--sum) * var(--am-vh, 1vh) * 70)); margin-left: 8.333%; }
-.am-row[data-l=small-r] { margin-left: auto; margin-right: 8.333%; }
-.am-row[data-l^=half] { width: min(50%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin-left: 8.333%; }
-.am-row[data-l=half-r] { margin-left: auto; margin-right: 8.333%; }
-/* a caption sits under its row, lined up with it */
-.am-cap { display: grid; gap: 6px; width: 100%; max-width: 34em; margin: 14px 0 0; }
-.am-cap[data-l=inset] { margin-left: 16.667%; }
-.am-cap[data-l=small-l] { margin-left: 8.333%; }
-.am-cap[data-l=small-r] { margin-left: auto; margin-right: 8.333%; width: 33.333%; }
-.am-cap[data-l=half-l] { margin-left: 8.333%; }
-.am-cap[data-l=half-r] { margin-left: auto; margin-right: 8.333%; width: 50%; }
+/* (full width when they fit; held narrower by the screen's height, centred, or on the line if there's room) */
+.am-row[data-l=full], .am-row[data-l=pair] { margin-left: min(var(--line), calc((100% - min(100%, calc(var(--sum) * var(--am-vh, 1vh) * 86))) / 2)); }
+.am-row[data-l=inset] { width: min(66.667%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin-left: var(--line); }
+.am-row[data-l=half] { width: min(50%, calc(var(--sum) * var(--am-vh, 1vh) * 86)); margin-left: var(--line); }
+.am-row[data-l=small] { width: min(33.333%, calc(var(--sum) * var(--am-vh, 1vh) * 70)); margin-left: var(--line); }
+/* a caption sits just under its row, on the same line */
+.am-cap { display: grid; gap: 6px; max-width: 34em; margin: 12px 0 0 var(--line); }
 .am-cap .caption-title, .am-cap .caption-text { margin: 0; }
 .am-cap .caption-text { font-size: clamp(17px, 1.4vw, 22px); }
 @media (max-width: 767px) {
-  .am-gal { --gap: 56px; }
+  .am-gal { --g: 8px; --gap: 48px; --line: 0px; }
   .am-row, .am-row[data-l=inset] { width: 100%; }
-  .am-row[data-l^=small] { width: 66.667%; margin-left: 0; }
-  .am-row[data-l=small-r] { margin-left: auto; margin-right: 0; }
-  .am-row[data-l^=half] { width: 80%; margin-left: 0; }
-  .am-row[data-l=half-r] { margin-left: auto; margin-right: 0; }
+  .am-row[data-l=half] { width: 80%; }
+  .am-row[data-l=small] { width: 66.667%; }
   .am-row[data-l=pair]:not([data-tall]) { flex-direction: column; }
   .am-row[data-l=pair]:not([data-tall]) > * { flex: none; width: 100%; }
-  .am-cap, .am-cap[data-l] { margin-left: 0; margin-right: 0; width: auto; max-width: 30em; }
-  .am-cap[data-l=small-r] { margin-left: 33.333%; }
-  .am-cap[data-l=half-r] { margin-left: 20%; }
+  .am-cap { max-width: 30em; margin-top: 10px; }
 }
 /* grey covers while pictures load (js: grey placeholder). Still loading after a moment (.am-slow), a darker
    band sweeps down through the grey: one firm sweep on the site curve, then a pause, and again. Loaded, the

@@ -2,20 +2,19 @@
 """Lay out the project galleries with one rhythm.
 
 Each gallery is a run of rows. A row holds one or two pictures/videos; a caption goes under the row it
-belongs to. Every row gets a layout from its pictures' shapes, alternating so a page has a beat:
+belongs to. Every row gets a layout from its pictures' shapes, so a page has a beat:
 
   full     one wide picture, the full width
-  inset    one wide picture, set in (two thirds)
-  half     one wide picture, half the width, to one side (half-l / half-r): wide pictures go round
-           full, half-l, inset, half-r
-  small    one square or tall picture, a third of the width, alternating left and right (small-l / small-r)
+  half     one wide picture, half the width        (wide pictures go round full, half, inset, half)
+  inset    one wide picture, two thirds of the width
+  small    one square or tall picture, a third of the width
   pair     two pictures side by side at the same height, each as wide as its shape needs (nothing cropped)
 
-No picture is taller than most of the screen (the row narrows instead). Spacing comes in three steps: rows
-in a run sit a gutter apart, a set-in or half one gets a middle space round it, and the start of a new
-group (after a caption, round a small one) a wide space.
-On phones: full and inset fill the width, half ones are four fifths (alternating sides), small ones are two thirds wide (alternating sides), and a pair
-stays side by side only if both are square or tall.
+Everything narrower than the page starts on one line, the text column's, with its caption under it, so
+nothing floats. Two spaces only: a gutter between pictures, and a wide space where a new group starts
+(after a caption). No picture is taller than most of the screen (the row narrows instead). On phones: full,
+inset and pairs fill the width (a pair of wide pictures stacks), half ones are four fifths and small ones two
+thirds, all from the left edge.
 
 Run after editing a gallery (it reads its own output too), then measure the sizes again for tools/images.py:
   python3 tools/gallery.py
@@ -90,23 +89,20 @@ def build(soup, gallery):
         return
     gallery.clear()
     gallery['class'] = ['gallery', 'am-gal']
-    wide_turn, small_turn, prev = 0, 0, None
+    wide_turn, prev = 0, None
     for cells, cap in rows:
         ars = [round(cell_ratio(c), 3) for c in cells]
         if len(cells) >= 2:
             lay = 'pair'
         elif ars[0] >= WIDE:
-            lay = ('full', 'half-l', 'inset', 'half-r')[wide_turn % 4]; wide_turn += 1
+            lay = ('full', 'half', 'inset', 'half')[wide_turn % 4]; wide_turn += 1
         else:
-            lay = ('small-l', 'small-r')[small_turn % 2]; small_turn += 1
+            lay = 'small'
         row = soup.new_tag('div', attrs={'class': 'am-row', 'data-l': lay, 'style': '--sum:%g' % sum(ars)})
         if len(cells) >= 2 and all(a < WIDE for a in ars):
             row['data-tall'] = ''                                  # (phones keep it side by side)
-        if prev is not None:
-            if prev['cap'] or lay.startswith('small') or prev['l'].startswith('small'):
-                row['data-gap'] = 'wide'                           # (a new group: after words, round a small one)
-            elif lay not in ('full', 'pair') or prev['l'] not in ('full', 'pair'):
-                row['data-gap'] = 'mid'                            # (round a set-in one)
+        if prev is not None and prev['cap']:
+            row['data-gap'] = 'wide'                               # (a new group starts after a caption)
         for c, a in zip(cells, ars):
             c['class'] = [k for k in c.get('class', []) if not k.startswith('w-variant-')]
             c['data-ar'] = '%g' % a
