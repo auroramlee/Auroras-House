@@ -369,7 +369,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 /* galleries (laid out by tools/gallery.py): rows that fill the width, one to four pictures at the same
    height, each its own shape (--ar), nothing cropped; one even gutter. Phones: rows wrap into twos, each
    picture at its phone width (--pw) */
-.am-gal { --g: clamp(8px, .9vw, 14px); display: flex; flex-direction: column; gap: var(--g); }
+.am-gal { --g: clamp(4px, .42vw, 8px); display: flex; flex-direction: column; gap: var(--g); padding-left: var(--g); padding-right: var(--g); }   /* (gutter and edges as fine as the Works cards') */
 .am-row { display: flex; gap: var(--g); width: 100%; }
 .am-row > * { flex: var(--ar) 1 0; width: auto; min-width: 0; aspect-ratio: var(--ar) !important; height: auto; grid-column: auto !important; }
 /* a picture with words: they're on its back (js: Picture flips). The tag in its corner, the caption's title in
@@ -387,7 +387,6 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .am-flip-back .caption-text { font-size: clamp(15px, 1.35vw, 22px); max-width: 30em; }
 .am-flipped > :not(.am-flip-back) { visibility: hidden; }
 @media (max-width: 767px) {
-  .am-gal { --g: 8px; }
   .am-row { flex-wrap: wrap; }
   .am-row > * { flex: none; width: var(--pw, 100%); }
 }
