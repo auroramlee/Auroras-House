@@ -15,9 +15,8 @@
 /* 1. Foundations ----------------------------------------------------------------------------------- */
 :root {
   --am-ease: cubic-bezier(.66, 0, .01, 1);   /* the one curve: outgoing velocity 66%, incoming 99% */
-  --am-inout: cubic-bezier(.66, 0, .34, 1);  /* its symmetrical sister, and her two exact halves (split at */
-  --am-in: cubic-bezier(.66, 0, .83, .5);    /* the middle, so in equal times they join smoothly): for things */
-  --am-out: cubic-bezier(.17, .5, .34, 1);   /* that turn over or pulse (js: AM.cssIn / cssOut) */
+  --am-inout: cubic-bezier(.66, 0, .34, 1);  /* its symmetrical sister, and her second half (split at the */
+  --am-out: cubic-bezier(.17, .5, .34, 1);   /* middle; js: AM.cssIn / cssOut have both) */
   --_layout---grid-margin: 12px;            /* tight margins: everything sits close to the screen edge */
   --hero-x: 0px;                            /* project main image: full screen (side, and top/bottom, margin) */
   --hero-y: 0px;
@@ -318,7 +317,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .faq-cards { list-style: none; padding: 0; flex: 1; max-height: 46vh; min-height: 0;
   margin: clamp(0px, 6vh, 96px) 0 0 calc((100% - 5 * var(--_layout---grid-gutter)) / 6 + var(--_layout---grid-gutter));
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--_layout---grid-gutter); }
-.faq-card { perspective: 1600px; outline: none; }
+.faq-card { position: relative; overflow: hidden; perspective: 1600px; outline: none; }
 /* the turn: the site's travel (AM.travel in js/head.js, written out as linear()): a pull the other way
    first (about 9 degrees), then over on the site curve, on a little past (about 7 degrees) and a click back
    into place, easing to rest; browsers without linear() keep the plain curve */
@@ -341,7 +340,6 @@ html.am-ld .fc-toggle { z-index: 8900; }
 /* each card is a deck (tools/faq.py): its topic, the question, and a 1/n → in the corner that deals the next
    one on (js: About cards). Just dealt, it stays face up under the pointer until the pointer moves off the
    counter (.am-fresh) */
-.faq-card { position: relative; overflow: hidden; }
 .am-deck-group { display: block; margin-bottom: 1.2em; opacity: .55; }
 .am-deck-q { display: block; }
 .am-deck-next { position: absolute; left: 0; bottom: 0; z-index: 2; padding: clamp(12px, 1.6vw, 24px) clamp(16px, 2.2vw, 36px); border: 0; background: none;

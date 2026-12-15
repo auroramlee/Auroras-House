@@ -485,11 +485,9 @@ try {
   // ---- the menus ----
   var drops = [];
   function anyOpen() { return drops.some(function (x) { return x.isOpen(); }); }
-  function dropAll(on) { if (on) prefetch(); drops.forEach(function (x) { x.to(on ? 1 : 0); }); }
-  var fetched = false;
-  function prefetch() {                                        // (opening a menu fetches the pages ahead)
-    if (fetched) return; fetched = true;
-    PAGES.forEach(function (p) { var l = d.createElement('link'); l.rel = 'prefetch'; l.href = p[1]; d.head.appendChild(l); });
+  function dropAll(on) {
+    if (on) PAGES.forEach(function (p) { AM.ready(p[1]); });  // (opening a menu fetches the pages ahead)
+    drops.forEach(function (x) { x.to(on ? 1 : 0); });
   }
 
   function build(row) {
@@ -674,11 +672,7 @@ try {
     var label = link.getAttribute('aria-label') || link.textContent.trim(), left = drops.length;
     try { sessionStorage.setItem('am-menu', '1'); sessionStorage.setItem('am-swipe', '1'); sessionStorage.setItem('am-spun', '1'); } catch (_) {}
     [].forEach.call(d.querySelectorAll('.title-row'), function (r) { r.classList.remove('lh-red', 'lh-white'); });
-    if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
-      var sr = d.createElement('script'); sr.type = 'speculationrules';
-      sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls: [link.href], eagerness: 'immediate' }] });
-      d.head.appendChild(sr);
-    }
+    AM.ready(link.href, true);                                // (rendered behind the spin: the flags are already set)
     drops.forEach(function (x) { x.spin(label, function () { if (--left === 0) location.href = link.href; }); });
   }
   // a click anywhere else puts a project's menus away
