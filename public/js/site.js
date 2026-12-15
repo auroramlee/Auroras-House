@@ -533,8 +533,9 @@ try {
    pages, always in the order Works, About, Contact, carrying on round from the page you're on.
    - Works, About, Contact (one page of three panels: js/panels.js): the menus are always open. Changing
      panel rolls them like a reel (roll), in step with the panels.
-   - Project pages: a click on either title drops both menus in from off the screen, pushing the project's
-     name to the bottom of the list (drop); a click anywhere else sends them back up. Picking a page spins
+   - Project pages: pointing at either title (with a mouse) or a click on it drops both menus in from off the
+     screen, pushing the project's name to the bottom of the list (drop); moving off them, or a click anywhere
+     else, sends them back up. Picking a page spins
      the list to it (spin), then the page changes with its menu already in place. */
 try {
 (function () {
@@ -738,8 +739,14 @@ try {
     row.addEventListener('click', function (e) {
       if (e.target.closest('.am-menu-link')) return;
       e.preventDefault(); e.stopPropagation();
-      dropAll(!anyOpen());
+      if (!(AM.fine && anyOpen())) dropAll(!anyOpen());       // (pointed at, it's already in: a click doesn't shut it)
     }, true);
+    // (with a mouse, pointing at either title brings the menus in, and moving off both puts them away after
+    // a moment; clicking still works too)
+    if (AM.fine) {
+      row.addEventListener('mouseenter', function () { clearTimeout(hoverOff); if (!anyOpen()) dropAll(true); });
+      row.addEventListener('mouseleave', function () { clearTimeout(hoverOff); hoverOff = setTimeout(function () { if (!switching) dropAll(false); }, 450); });
+    }
     row.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') dropAll(false);
       if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); dropAll(!anyOpen()); }
@@ -748,7 +755,7 @@ try {
 
   // Picking a page on a project page: both lists spin to it (the page loading behind the spin), then the
   // page changes; it swipes in with its menus already in place (js/head.js: am-swipe)
-  var switching = false;
+  var switching = false, hoverOff = 0;
   addEventListener('pageshow', function (e) { if (e.persisted) switching = false; });
   function go(link) {
     if (switching) return;
