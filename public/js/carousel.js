@@ -338,7 +338,7 @@
   tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-fc-show')); }); });
 
   /* ---- Input ---- */
-  var wheelTimer = 0;
+  var wheelTimer = 0, wheelLast = 0, wheelSteps = false;
   // (Works is a panel of one page with About and Contact: the carousel only listens while it's showing)
   var H = document.documentElement;
   function showing() { return !H.classList.contains('page-panels') || (H.dataset.panel === 'works' && !H.classList.contains('am-panels-moving')); }
@@ -348,6 +348,11 @@
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;     // up and down changes page (js/panels.js)
     var d = e.deltaX;
     if (e.deltaMode === 1) d *= 32; else if (e.deltaMode === 2) d *= innerHeight;
+    // (a mouse wheel's notches: each one the next picture, travelling there as a click on it does)
+    var now = performance.now(), fresh = now - wheelLast > 160;
+    wheelLast = now;
+    if (fresh) wheelSteps = e.deltaMode !== 0 || (Math.abs(d) >= 50 && d === Math.round(d));
+    if (wheelSteps) { turnBy(d > 0 ? 1 : -1); return; }
     if (offTween) offTween.stop = true;
     smooth = true; landed = false;
     offset += Math.max(-0.6, Math.min(0.6, d / 160));

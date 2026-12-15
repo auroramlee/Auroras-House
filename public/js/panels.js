@@ -302,7 +302,8 @@
   // (or when it stops, however small it was), carry on to the next page. The rest of that scroll (a
   // trackpad keeps sending it after you lift off) is ignored; a new scroll, even while the pages are still
   // moving, goes on to the page after. Which way a scroll goes is decided over its first few pixels;
-  // sideways scrolls are left to the page.
+  // sideways scrolls are left to the page. A mouse wheel turns in notches: a notch goes to the next page
+  // with the same travel as the arrow keys, rather than jumping a step and then setting off.
   var g = null, gIdle = 0, GAP = 160, COMMIT = 40, MIN = 6;
   function startScroll(gg) {
     gg.started = true;
@@ -325,8 +326,14 @@
     if (e.ctrlKey) return;                                     // (pinch to zoom)
     var dy = e.deltaY, dx = e.deltaX, now = performance.now();
     if (e.deltaMode === 1) { dy *= 32; dx *= 32; } else if (e.deltaMode === 2) { dy *= innerHeight; dx *= innerWidth; }
-    if (!g || now - g.last > GAP) g = { axis: '', sum: 0, s: [], started: false, done: false, base: 0, x0: 0, ax: 0, ay: 0, early: 0 };
+    if (!g || now - g.last > GAP) g = { axis: '', sum: 0, s: [], started: false, done: false, base: 0, x0: 0, ax: 0, ay: 0, early: 0,
+      steps: e.deltaMode !== 0 || (Math.abs(dy) >= 50 && dy === Math.round(dy)) };   // (a mouse wheel's notches, not a trackpad)
     var gg = g; gg.last = now;
+    if (gg.steps && Math.abs(dy) > Math.abs(dx)) {            // a notch: the next page, travelling there as a key does
+      e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+      if (!gg.done && !(id && axis === 'y')) { gg.done = true; turn(dy > 0 ? 1 : -1); }
+      return;
+    }
     clearTimeout(gIdle); gIdle = setTimeout(function () { endScroll(gg); }, GAP);
     if (!gg.axis) {
       gg.ax += Math.abs(dx); gg.ay += Math.abs(dy); gg.early += dy;

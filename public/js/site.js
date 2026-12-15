@@ -19,7 +19,6 @@
      About cards ............. the question cards
      Pressing ................ everything you can tap sinks as you press it
      Sound ................... the click (AMClick)
-     Picture flips ........... gallery pictures with their words on the back
      Project card ............ dealt, turned (tapped on phones), the first-time nudge, and the next project's opening it (and coming back)
    Works/About/Contact changing panel: js/panels.js. The Works carousel: js/carousel.js. */
 
@@ -264,225 +263,129 @@ try {
   console.error('Links', e);
 }
 
-/* ---- Project gallery videos play only when on screen ---- */
+/* ---- Gallery videos: a cell with data-video gets its video (in its picture's place, the picture as its
+   poster), playing only while on screen ---- */
 try {
-  (function() {
-    var d = document,
-      io = 'IntersectionObserver' in window ? new IntersectionObserver(function(es) {
-        es.forEach(function(e) {
-          var v = e.target;
-          if (e.isIntersecting) {
-            var p = v.play();
-            p && p.catch && p.catch(function() {})
-          } else v.pause()
-        })
-      }, {
-        rootMargin: '200px'
-      }) : null;
-
-    function init() {
-      d.querySelectorAll('[data-video]').forEach(function(c) {
-        var u = (c.getAttribute('data-video') || '').trim();
-        if (!u || c.querySelector('video')) return;
-        var img = c.querySelector('img'), v = d.createElement('video');
-        v.muted = v.loop = v.playsInline = true;
-        v.setAttribute('playsinline', '');
-        v.preload = 'metadata';
-        v.src = u;
-        // (it takes the picture's place: its classes and, as its poster, the picture itself)
-        v.className = (img ? img.className.replace(/\bam-\w+/g, '') : '') + ' am-fill';
-        if (img && (img.currentSrc || img.src)) v.poster = img.currentSrc || img.src;
-        c.insertBefore(v, c.firstChild);
-        if (img) img.style.visibility = 'hidden';
-        io ? io.observe(v) : (v.autoplay = true, v.play())
-      })
-    }
-    init();
+  (function () {
+    var d = document, io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        var v = e.target;
+        if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+      });
+    }, { rootMargin: '200px' }) : null;
+    d.querySelectorAll('[data-video]').forEach(function (c) {
+      var u = (c.getAttribute('data-video') || '').trim();
+      if (!u || c.querySelector('video')) return;
+      var img = c.querySelector('img'), v = d.createElement('video');
+      v.muted = v.loop = v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      v.preload = 'metadata';
+      v.src = u;
+      v.className = (img ? img.className.replace(/\bam-\w+/g, '') : '') + ' am-fill';
+      if (img && (img.currentSrc || img.src)) v.poster = img.currentSrc || img.src;
+      c.insertBefore(v, c.firstChild);
+      if (img) img.style.visibility = 'hidden';
+      if (io) io.observe(v); else { v.autoplay = true; v.play(); }
+    });
   })();
 } catch (e) {
   console.error('Gallery videos', e);
 }
 
-/* ---- Red curtain loader (first arrival / browsers without morphs) ---- */
+/* ---- Red curtain loader (first arrival / browsers without morphs): the page starts under red; the names
+   rise into the corners from the middle (carrying a little past and clicking back), then the curtains part
+   from the middle, the names riding them out and, reaching their corners, carrying a touch past the edge and
+   clicking back (AM.give). Leaving for a page without a morph, the curtains close again first ---- */
 try {
-  (function() {
-    var d = document,
-      D = d.documentElement,
-      T = d.createElement('div'),
-      B = d.createElement('div'),
-      raf = 0,
-      go = 0,
-      V = 0,
-      Z = T.style,
-      Y = B.style;
-    T.className = 'am-h t';
-    B.className = 'am-h b';
-    d.body.appendChild(T);
-    d.body.appendChild(B);
-
-    function R() {
-      return [].slice.call(d.querySelectorAll('.title-row'))
-    }
-
-    function ez(t) {
-      return window.AM ? AM.ease(t) : (t < .5 ? 4 * t * t * t : (t = 1 - t, 1 - 4 * t * t * t))
-    }
-
-    function ty(x) {
-      return 'translateY(' + x + 'px)'
-    }
-
-    function H(v) {
+  (function () {
+    var d = document, D = d.documentElement, A = window.AM, T = d.createElement('div'), B = d.createElement('div');
+    var raf = 0, go = 0, V = 0, hit = 0, RISE = 60, OV = -10;
+    T.className = 'am-h t'; B.className = 'am-h b';
+    d.body.appendChild(T); d.body.appendChild(B);
+    function rows() { return [].slice.call(d.querySelectorAll('.title-row')); }
+    function ty(x) { return 'translateY(' + x + 'px)'; }
+    // the curtains, v of the way open
+    function curtains(v) {
       V = v;
-      Z.display = Y.display = '';
       var x = v * (T.offsetHeight + 4);
-      Z.transform = ty(-x);
-      Y.transform = ty(x);
-      if (v >= 1) Z.display = Y.display = 'none';
-      return x
+      T.style.display = B.style.display = v >= 1 ? 'none' : '';
+      T.style.transform = ty(-x); B.style.transform = ty(x);
     }
-
-    function P(x, k, o) {
+    // the names: x up from the middle, k still to rise (clipped), o a give (null: back to normal)
+    function names(x, k, o) {
       var h = T.offsetHeight;
-      R().forEach(function(e) {
+      rows().forEach(function (e) {
         var s = e.style;
-        if (x === null) {
-          s.transform = s.clipPath = '';
-          return
-        }
+        if (x === null) { s.transform = s.clipPath = ''; return; }
         s.transform = (e.classList.contains('bottom') ? 'rotate(180deg) ' : '') + ty(Math.max(0, h - e.offsetHeight - x) + k + (o || 0));
-        s.clipPath = 'inset(0 0 ' + k + 'px 0)'
-      })
+        s.clipPath = 'inset(0 0 ' + k + 'px 0)';
+      });
     }
-
-    function run(ms, f, cb) {
+    // the site's travel (AM.travel); f gets how far along and the time
+    function trav(ms, wind, over, f, cb) {
       cancelAnimationFrame(raf);
       var t0 = performance.now();
       (function s(n) {
-        var p = Math.min(1, (n - t0) / ms);
-        f(ez(p));
-        if (p < 1) raf = requestAnimationFrame(s);
-        else if (cb) cb()
-      })(t0)
-    }
-    var rh = 60;
-
-    function init() {
-      Z.zIndex = Y.zIndex = '';
-      H(0);
-      P(0, rh)
-    }
-
-    function skip() {
-      H(1);
-      P(null);
-      go = 1;
-      D.classList.remove('am-hold', 'am-ld')
-    }
-    if (D.classList.contains('am-vt')) skip();
-    else if (d.prerendering) {
-      init();
-      go = 1;
-      d.addEventListener('prerenderingchange', function() {
-        var f;
-        try {
-          f = sessionStorage.getItem('am-vt')
-        } catch (e) {}
-        if (f && window.AM && AM.vt) {
-          D.classList.add('am-vt');
-          skip()
-        } else {
-          go = 0;
-          open()
-        }
-      }, {
-        once: true
-      })
-    } else init();
-    D.classList.remove('am-ld');
-
-    function gate(cb) {
-      cb()
-    }
-    // the same travel as everywhere else (AM.travel): f gets how far along (0..1, a little past it or before it)
-    function trav(ms, wind, over, f, cb) {
-      cancelAnimationFrame(raf);
-      var t0 = performance.now(),
-        A = window.AM;
-      (function s(n) {
         var t = n - t0;
-        f(A ? A.travel(t, ms, wind, over) : ez(Math.min(1, t / ms)), n);
-        if (t < ms) raf = requestAnimationFrame(s);
-        else if (cb) cb()
-      })(t0)
+        f(A.travel(t, ms, wind, over), n);
+        if (t < ms) raf = requestAnimationFrame(s); else if (cb) cb();
+      })(t0);
     }
-    // the names rise into the corners, carrying a little past and clicking back; then a wind-up (the names
-    // nudged back towards the middle; the curtains stay put, so no white shows at the edges) before they open, and as each name reaches its corner it carries
-    // on a touch past the edge and clicks back (AM.give), like the pages' menus
-    var hit = 0,
-      OV = -10;
-
-    function lift(x, n) {
-      var r = R()[0],
-        y = r ? T.offsetHeight - r.offsetHeight - x : 1;
-      if (!hit && y <= 0) hit = n;
-      return hit && window.AM ? AM.give(n - hit, OV) : 0
+    function lift(x, n) {                                       // (a name reaching its corner: the give)
+      var r = rows()[0];
+      if (!hit && (r ? T.offsetHeight - r.offsetHeight - x : 1) <= 0) hit = n;
+      return hit ? A.give(n - hit, OV) : 0;
     }
-
+    function shut() { T.style.zIndex = B.style.zIndex = ''; curtains(0); names(0, RISE); }
+    function skip() { curtains(1); names(null); go = 1; D.classList.remove('am-hold', 'am-ld'); }
     function open() {
       if (go) return;
-      go = 1;
-      setTimeout(function() {
-        trav(550, 0, 0.15, function(p) {
-          P(0, rh * (1 - p))
-        }, function() {
-          setTimeout(function() {
-            gate(function() {
-              hit = 0;
-              trav(1400, 0.03, 0, function(p, n) {
-                var x = p * (T.offsetHeight + 4);
-                H(Math.max(0, p));
-                P(x, 0, lift(x, n))
-              }, function() {
-                P(null);
-                D.classList.remove('am-hold');
-                dispatchEvent(new Event('resize'))
-              })
-            })
-          }, 150)
-        })
-      }, 100)
+      go = 1; hit = 0;
+      setTimeout(function () {
+        trav(550, 0, 0.15, function (p) { names(0, RISE * (1 - p)); }, function () {
+          setTimeout(function () {
+            trav(1400, 0.03, 0, function (p, n) {
+              var x = p * (T.offsetHeight + 4);
+              curtains(Math.max(0, p)); names(x, 0, lift(x, n));
+            }, function () { names(null); D.classList.remove('am-hold'); dispatchEvent(new Event('resize')); });
+          }, 150);
+        });
+      }, 100);
     }
-    d.fonts && d.fonts.ready.then(open);
+
+    if (D.classList.contains('am-vt')) skip();
+    else if (d.prerendering) {                                  // (got ready ahead: decided when it's opened)
+      shut(); go = 1;
+      d.addEventListener('prerenderingchange', function () {
+        var f; try { f = sessionStorage.getItem('am-vt'); } catch (e) {}
+        if (f && A.vt) { D.classList.add('am-vt'); skip(); } else { go = 0; open(); }
+      }, { once: true });
+    } else shut();
+    D.classList.remove('am-ld');
+    if (d.fonts) d.fonts.ready.then(open);
     setTimeout(open, 1500);
-    d.addEventListener('click', function(e) {
-      if (window.AM && AM.vt) return;
+
+    d.addEventListener('click', function (e) {
+      if (A.vt) return;
       var a = e.target.closest && e.target.closest('a[href]');
       if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button || (a.target && a.target != '_self')) return;
       var u = new URL(a.href, location.href);
       if (u.origin != location.origin || (u.pathname == location.pathname && u.search == location.search)) return;
       e.preventDefault();
-      Z.zIndex = Y.zIndex = 9550;
+      T.style.zIndex = B.style.zIndex = 9550;
       D.classList.add('am-hold');
-      var v = V;
-      run(800 * v || 1, function(p) {
-        H(v * (1 - p))
-      }, function() {
-        location.href = u.href
-      })
+      var v = V, t0 = performance.now(), ms = 800 * v || 1;
+      cancelAnimationFrame(raf);
+      (function s(n) {
+        var p = Math.min(1, (n - t0) / ms);
+        curtains(v * (1 - A.ease(p)));
+        if (p < 1) raf = requestAnimationFrame(s); else location.href = u.href;
+      })(t0);
     });
-    addEventListener('pageshow', function(e) {
-      if (e.persisted) {
-        if ((window.AM && AM.vt) || D.classList.contains('am-back')) {
-          H(1);
-          P(null);
-          D.classList.remove('am-hold', 'am-ld');
-          return
-        }
-        init();
-        go = 0;
-        open()
-      }
+    addEventListener('pageshow', function (e) {
+      if (!e.persisted) return;
+      if (A.vt || D.classList.contains('am-back')) { curtains(1); names(null); D.classList.remove('am-hold', 'am-ld'); return; }
+      shut(); go = 0; open();
     });
   })();
 } catch (e) {
@@ -549,131 +452,77 @@ try {
   console.error('Shorten corner titles', e);
 }
 
-/* ---- Line the top bar text up with the corner titles ---- */
+/* ---- Line the top bar's words up with the corner title: the same baseline ---- */
 try {
-  (function() {
+  (function () {
     var d = document;
-
-    function bl(e) {
-      var x = [].filter.call(e.childNodes, function(c) {
-        return c.nodeType == 3 && c.textContent.trim()
-      })[0];
+    // where an element's first line of text sits (its baseline), measured with a zero-size marker after it
+    function baseline(e) {
+      var x = [].filter.call(e.childNodes, function (c) { return c.nodeType == 3 && c.textContent.trim(); })[0];
       if (!x) return e.getBoundingClientRect().bottom;
-      var w = d.createElement('span'),
-        i = d.createElement('i');
+      var w = d.createElement('span'), i = d.createElement('i');
       i.style.cssText = 'display:inline-block;width:0;height:0';
-      e.replaceChild(w, x);
-      w.appendChild(x);
-      w.appendChild(i);
+      e.replaceChild(w, x); w.appendChild(x); w.appendChild(i);
       var y = i.getBoundingClientRect().bottom;
       e.replaceChild(x, w);
-      return y
+      return y;
     }
-
-    function lf(r) {
-      return [].filter.call(r.querySelectorAll('*'), function(e) {
-        return !e.children.length && e.textContent.trim()
-      })[0]
-    }
-
-    function al() {
-      var b = d.querySelector('.top-bar'),
-        n = b && b.querySelector('.nav-info'),
-        t = d.querySelector('.title-row:not(.bottom) p');
+    function words(r) { return [].filter.call(r.querySelectorAll('*'), function (e) { return !e.children.length && e.textContent.trim(); })[0]; }
+    function align() {
+      var b = d.querySelector('.top-bar'), n = b && b.querySelector('.nav-info'), t = d.querySelector('.title-row:not(.bottom) p');
       if (!n || !t) return;
-      var w = innerWidth > 767,
-        bt = b.getBoundingClientRect().top,
-        T = bl(t) - t.closest('.title-row').getBoundingClientRect().top;
-      n.style.transform = '';
-      n.style.marginTop = '';
-      (w ? [].slice.call(n.children) : [n]).forEach(function(e) {
+      var top = b.getBoundingClientRect().top, aim = baseline(t) - t.closest('.title-row').getBoundingClientRect().top;
+      (innerWidth > 767 ? [].slice.call(n.children) : [n]).forEach(function (e) {
         e.style.transform = '';
-        var l = lf(e);
-        if (l) e.style.transform = 'translateY(' + (T - (bl(l) - bt)).toFixed(2) + 'px)'
+        var l = words(e);
+        if (l) e.style.transform = 'translateY(' + (aim - (baseline(l) - top)).toFixed(2) + 'px)';
       });
     }
     var k;
-
-    function sc() {
-      clearTimeout(k);
-      k = setTimeout(al, 60)
-    }
-    addEventListener('resize', sc);
-    addEventListener('load', function() {
-      al();
-      setTimeout(al, 1200);
-      setTimeout(al, 3000)
-    });
-    if (d.fonts && d.fonts.ready) d.fonts.ready.then(al);
-    al()
+    addEventListener('resize', function () { clearTimeout(k); k = setTimeout(align, 60); });
+    addEventListener('load', function () { align(); setTimeout(align, 1200); setTimeout(align, 3000); });
+    if (d.fonts) d.fonts.ready.then(align);
+    align();
   })();
 } catch (e) {
   console.error('Line up the top bar', e);
 }
 
-/* ---- Grey placeholder while images load ----
-   A pulsing grey cover sits over each picture until it has loaded, then pulls away top to bottom, wiping the
-   picture in. (A cover, not a clip on the picture itself: a clipped picture counts as hidden, and the
-   browser wouldn't load it.) */
+/* ---- Grey placeholder while pictures load ----
+   A grey cover sits over each picture until it has loaded (a band sweeping down it if that takes a moment),
+   then pulls away the way you're scrolling, wiping the picture in. (A cover, not a clip on the picture
+   itself: a clipped picture counts as hidden, and the browser wouldn't load it.) */
 try {
-  (function() {
-    var d = document;
-
-    function vis(e) {
-      return e && getComputedStyle(e).display != 'none'
-    }
-
-    // which way the page was last scrolled (the cover pulls away that way)
-    var lastY = scrollY, up = false;
+  (function () {
+    var lastY = scrollY, up = false;                           // (which way the page was last scrolled)
     addEventListener('scroll', function () { var y = scrollY; if (y !== lastY) up = y < lastY; lastY = y; }, { passive: true });
-
+    function shown(e) { return e && getComputedStyle(e).display != 'none'; }
     function hold(box, m) {
-      if (!box || !vis(m) || box.classList.contains('am-sk')) return;
+      if (!box || !shown(m) || box.classList.contains('am-sk')) return;
       if (getComputedStyle(box).position == 'static') box.style.position = 'relative';
       box.classList.add('am-sk');
-      var done = 0;
-      // (the sweep only if it's taking a moment: a quick load just wipes in)
-      var slow = setTimeout(function () { if (!done) box.classList.add('am-slow'); }, 300);
-
+      var done = 0, slow = setTimeout(function () { if (!done) box.classList.add('am-slow'); }, 300);
       function show() {
         if (done) return;
         done = 1; clearTimeout(slow);
-        requestAnimationFrame(function() {
+        requestAnimationFrame(function () {
           box.classList.toggle('am-up', up);
           box.classList.add('am-shown');
-          setTimeout(function() {
-            box.classList.remove('am-sk', 'am-shown', 'am-slow', 'am-up')
-          }, 800)
-        })
+          setTimeout(function () { box.classList.remove('am-sk', 'am-shown', 'am-slow', 'am-up'); }, 800);
+        });
       }
       if (m.tagName == 'VIDEO') {
-        if (m.readyState >= 2) show();
-        else {
-          m.addEventListener('loadeddata', show);
-          m.addEventListener('error', show)
-        }
-        return
-      }
-
-      function ok() {
-        (m.decode ? m.decode() : Promise.resolve()).then(show, show)
-      }
-      if (m.complete && m.naturalWidth) show();
+        if (m.readyState >= 2) show(); else { m.addEventListener('loadeddata', show); m.addEventListener('error', show); }
+      } else if (m.complete && m.naturalWidth) show();
       else {
-        m.addEventListener('load', ok);
-        m.addEventListener('error', show)
+        m.addEventListener('load', function () { (m.decode ? m.decode() : Promise.resolve()).then(show, show); });
+        m.addEventListener('error', show);
       }
     }
-
-    function go() {
-      [].forEach.call(d.querySelectorAll('.gallery-cell img'), function(i) {
-        var c = i.closest('.gallery-cell'),
-          b = c || i.parentElement,
-          v = c && c.querySelector('video');
-        hold(b, v && vis(v) ? v : i)
-      })
-    }
-    go()
+    [].forEach.call(document.querySelectorAll('.gallery-cell img'), function (i) {
+      var c = i.closest('.gallery-cell'), v = c && c.querySelector('video');
+      hold(c || i.parentElement, v && shown(v) ? v : i);
+    });
   })();
 } catch (e) {
   console.error('Grey placeholder', e);
@@ -1779,33 +1628,6 @@ try {
 })();
 } catch (e) { console.error('Sound', e); }
 
-/* ---- Picture flips: a gallery picture with words has them on its back (tools/gallery.py). Pointing at it
-   turns it over and away turns it back; on phones a tap turns it, and another back. The same travel as the
-   project cards; only the side facing you is shown ---- */
-try {
-  (function () {
-    var A = window.AM, cells = [].slice.call(document.querySelectorAll('.am-flip'));
-    function turn(c, deg) {
-      var back = deg > 90;
-      c.style.transform = deg ? 'perspective(1800px) rotateY(' + deg.toFixed(2) + 'deg)' : '';
-      c.classList.toggle('am-flipped', back);
-      c.querySelector('.am-flip-back').style.visibility = back ? 'visible' : '';
-    }
-    function flip(c, to) { A.turn(c, to, 700 * (c.seen ? .7 : 1), function (deg) { turn(c, deg); }); c.seen = true; }
-    cells.forEach(function (c) {
-      if (A.fine) {
-        c.addEventListener('mouseenter', function () { flip(c, 180); });
-        c.addEventListener('mouseleave', function () { flip(c, 0); });
-      } else c.addEventListener('click', function () { flip(c, (c.deg || 0) > 90 ? 0 : 180); });
-      c.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(c, (c.deg || 0) > 90 ? 0 : 180); }
-      });
-    });
-  })();
-} catch (e) {
-  console.error('Picture flips', e);
-}
-
 /* ---- Project pages: the card ----
    A project's introduction is a playing card in the Works cards' shape: its main discipline in the top
    corner and upside down in the bottom one, the line about it in the middle, where and what along the
@@ -1820,17 +1642,27 @@ try {
   if (!cards.length || !A || A.reduce || !('IntersectionObserver' in window)) return;
   // (only the side facing you is shown: hiding the other one too, rather than trusting backface-visibility,
   // which some browsers drop for a moment, showing the picture through the card, mirrored)
+  // (the back's video, where there is one, plays only while the back faces you and the card is on screen)
+  var seen = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { e.target.onScreen = e.isIntersecting; play(e.target.querySelector('.am-pcard-inner')); });
+  }, { rootMargin: '100px' }) : null;
+  function play(inner) {
+    var v = inner && inner.querySelector('.am-pcard-back video');
+    if (!v) return;
+    if (inner.back && inner.parentNode.onScreen !== false) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+  }
   function turn(inner, deg) {
     inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : '';
     var back = deg > 90;
     inner.querySelector('.am-pcard-back').style.visibility = back ? 'visible' : '';
     inner.querySelector('.am-pcard-face').style.visibility = back ? 'hidden' : '';
+    if (back !== inner.back) { inner.back = back; play(inner); }
   }
   // turn a card over to face up (to 0) or down (180), from wherever it is
   function flip(c, to, dur) { var inner = c.querySelector('.am-pcard-inner'); A.turn(c, to, dur, function (deg) { turn(inner, deg); }); }
   // (on phones the card is simply face up from the start: a flip half-seen while scrolling looks like a glitch)
   var fine = A.fine;
-  cards.forEach(function (c) { c.deg = fine ? 180 : 0; c.dealt = !fine; turn(c.querySelector('.am-pcard-inner'), c.deg); });
+  cards.forEach(function (c) { c.deg = fine ? 180 : 0; c.dealt = !fine; turn(c.querySelector('.am-pcard-inner'), c.deg); if (seen) seen.observe(c); });
   // pointing at a dealt card turns it back over to its picture; moving away turns it face up again
   if (fine) cards.forEach(function (c) {
     var hov = function (to) { if (c.dealt) flip(c, to, 700 * (c.seen ? .7 : 1)); c.seen = true; };

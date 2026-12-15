@@ -62,7 +62,10 @@ body .cursor { z-index: 9700 !important; }
 .title-row { z-index: 9000 !important; isolation: isolate; }
 /* (on phones whose browser doesn't move fixed things down as its bar slides away: js corner titles) */
 .title-row.bottom { bottom: calc(0px - var(--am-vv-gap, 0px)) !important; }
-body .top-bar { z-index: 8900 !important; background: none !important; }
+/* (the top bar, your name and the time, stays above everything moving, a project opening included, so it
+   never has to come back; only the red loader covers it) */
+body .top-bar { z-index: 9650 !important; background: none !important; }
+html.am-hold body .top-bar, html.am-ld body .top-bar { z-index: 8900 !important; }
 
 /* the brand's colours: grey for everything, red for the signature moments (the loader, the cursor, the
    current page), pale yellow as the soft light accent, used sparingly: here, words you select */
@@ -372,23 +375,15 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .am-gal { --g: clamp(4px, .42vw, 8px); display: flex; flex-direction: column; gap: var(--g); padding-left: var(--g); padding-right: var(--g); }   /* (gutter and edges as fine as the Works cards') */
 .am-row { display: flex; gap: var(--g); width: 100%; }
 .am-row > * { flex: var(--ar) 1 0; width: auto; min-width: 0; aspect-ratio: var(--ar) !important; height: auto; grid-column: auto !important; }
-/* a picture with words: they're on its back (js: Picture flips). The tag in its corner, the caption's title in
-   the project's card colour with a little turn-over mark (a card with an arrow coming back into it), says
-   there's another side */
-.am-flip { cursor: pointer; outline: none; }
-.am-flip-tag { position: absolute; left: 0; bottom: 0; z-index: 3; display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px 6px 10px;
-  background: var(--cap-bg, var(--_colours---grey--900)); color: var(--cap-ink, #f8fbf8); font: 600 11px/1.2 'PP Mori', sans-serif; letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
-.am-flip-tag::after { content: ""; width: 12px; height: 12px; background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.5 4.5V1.5h-10v13h10v-3' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3Cpath d='M8.5 7h3.25a2.5 2.5 0 0 1 0 5H10' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3Cpath d='M4.6 7l4.4-3.3v6.6z'/%3E%3C/svg%3E") center / contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.5 4.5V1.5h-10v13h10v-3' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3Cpath d='M8.5 7h3.25a2.5 2.5 0 0 1 0 5H10' fill='none' stroke='%23000' stroke-width='1.7'/%3E%3Cpath d='M4.6 7l4.4-3.3v6.6z'/%3E%3C/svg%3E") center / contain no-repeat; }
-.am-flip-back { position: absolute; inset: 0; z-index: 4; visibility: hidden; transform: rotateY(180deg); display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;
-  padding: clamp(16px, 2.2vw, 36px); background: var(--cap-bg, var(--_colours---grey--900)); color: var(--cap-ink, #f8fbf8); overflow: hidden; }
-.am-flip-back .caption-title, .am-flip-back .caption-text { margin: 0; color: inherit; }
-.am-flip-back .caption-text { font-size: clamp(15px, 1.35vw, 22px); max-width: 30em; }
-.am-flipped > :not(.am-flip-back) { visibility: hidden; }
+/* a caption: a tile of its own in the grid, in the project's card colour, its title up top and its words at
+   the bottom, sized to the tile (container units) */
+.am-cap { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; container-type: inline-size;
+  padding: clamp(12px, 7cqw, 32px); background: var(--cap-bg, var(--_colours---grey--900)); color: var(--cap-ink, #f8fbf8); overflow: hidden; }
+.am-cap .caption-title, .am-cap .caption-text { margin: 0; color: inherit; }
+.am-cap .caption-text { font-size: clamp(12px, 6.4cqw, 24px); line-height: 1.25; }
 @media (max-width: 767px) {
   .am-row { flex-wrap: wrap; }
-  .am-row > * { flex: none; width: var(--pw, 100%); }
+  .am-row > * { flex: none; width: var(--pw, 100%); aspect-ratio: var(--par, var(--ar)) !important; }
 }
 /* grey covers while pictures load (js: grey placeholder). Still loading after a moment (.am-slow), a darker
    band sweeps down through the grey: one firm sweep on the site curve, then a pause, and again. Loaded, the

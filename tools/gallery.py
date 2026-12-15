@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """Lay out the project galleries with one rhythm.
 
-Each gallery is a grid of rows that fill the width: the pictures, in order, are grouped into rows of one to
-four at the same height, each as wide as its shape needs (nothing cropped). So tall and square pictures
-come out small, up to four to a row, and wide ones larger; a very wide picture has a row to itself. One even
+Each gallery is a grid of rows that fill the width: the pictures, in order, are grouped into rows at the same
+height, each as wide as its shape needs (nothing cropped). The number to a row goes round RHYTHM, so the
+scale swings from a picture the full width to four small ones, two halves and thirds. One even
 gutter between all pictures. On phones each row wraps into twos (ones where two would come out too short).
 
-A caption goes on the back of its picture: the picture turns over when you point at it (tap it on a phone),
-and a tag in its corner, the caption's title, says there's more on the other side (backs in the project's
-card colour).
+A caption is a tile of its own in the grid, straight after its picture (and always in the same row), in the
+project's card colour.
 
 Run after editing a gallery (it reads its own output: to add a picture, put its cell
-straight inside the gallery where it goes; to caption one, give it a back as the others have), then measure the sizes again for tools/images.py:
+straight inside the gallery where it goes; to caption one, put an .am-cap tile straight after it), then measure the sizes again for tools/images.py:
   python3 tools/gallery.py
 """
 import re, glob, os, subprocess
@@ -19,8 +18,12 @@ from bs4 import BeautifulSoup
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
-TARGET = 3.4                    # a row is about this many times as wide as it is tall (up to four to a row)
-ALONE = 2.2                     # a picture this wide has a row to itself
+RHYTHM = (1, 4, 2, 3)           # pictures to a row, in turn: full width, small, halves, thirds
+WIDE = 1.3                      # a picture at least this wide can have the full width
+ALONE = 2.2                     # a picture this wide always has a row to itself
+CAPTION = 0.8                   # a caption tile's shape
+CAPTION_ALONE = 2                # its shape on a phone when it has the width to itself
+SHORTEST = 3.8                  # a row of three or four stops before it's wider than this for its height
 PHONE_PAIR = 2.4                # on phones, two side by side if together they're no wider than this for their height
 _dims = {}
 
@@ -63,19 +66,25 @@ def words(el):
 
 
 def pictures(gallery):
-    """[(cell, caption or None)] in order: the pictures of a gallery this tool laid out, their captions taken
-    off their backs (a gallery not yet laid out: put its pictures straight inside it)"""
+    """[(cell, caption or None)] in order: the pictures of a gallery this tool laid out, each with the words of
+    the caption tile after it (a gallery not yet laid out: put its pictures straight inside it)"""
     out = []
     for el in gallery.find_all(recursive=False):
         for c in (el.find_all(recursive=False) if 'am-row' in el.get('class', []) else [el]):
-            back, cap = c.select_one('.am-flip-back'), None
+            if 'am-cap' in c.get('class', []):
+                if out:
+                    out[-1] = (out[-1][0], words(c))
+                continue
+            back = c.select_one('.am-flip-back')                     # (captions this tool once put on backs)
             if back:
-                cap = words(back)
+                out.append((c, words(back)))
                 back.decompose()
                 for tag in c.select('.am-flip-tag'):
                     tag.decompose()
                 c['class'] = [k for k in c.get('class', []) if k != 'am-flip']
-            out.append((c, cap))
+                c.attrs.pop('tabindex', None)
+                continue
+            out.append((c, None))
     return out
 
 
@@ -86,25 +95,29 @@ def ink(c):
     return '#f8fbf8' if 1.05 / (L + .05) > (L + .05) / .056 else '#0f0f0f'
 
 
-def group(ars):
-    """split pictures (their shapes, in order) into rows that fill the width: each row about TARGET wide for
-    its height, at most four, a very wide picture alone; a leftover goes in with the row before"""
-    rows, cur = [], []
-    for i, a in enumerate(ars):
-        if a >= ALONE and not cur:
-            rows.append([i]); continue
-        if cur and (len(cur) == 4 or a >= ALONE or sum(ars[j] for j in cur) + a > TARGET * 1.3):
-            rows.append(cur); cur = []
-            if a >= ALONE:
-                rows.append([i]); continue
-        cur.append(i)
-        if sum(ars[j] for j in cur) >= TARGET:
-            rows.append(cur); cur = []
-    if cur:
-        if len(cur) == 1 and rows and len(rows[-1]) < 4 and ars[rows[-1][0]] < ALONE:
-            rows[-1] += cur
-        else:
-            rows.append(cur)
+def group(ars, tiles=()):
+    """split pictures (their shapes, in order) into rows that fill the width, the number to a row going round
+    RHYTHM so the scale swings: one alone (a wide one, the full width), then four small, then two (about half
+    each), then three (stopping short of a row too thin to see). A picture too tall to have the width to itself takes the next count instead; a very
+    wide one always has a row to itself; a leftover goes in with the row before"""
+    rows, i, k = [], 0, 0
+    while i < len(ars):
+        n = RHYTHM[k % len(RHYTHM)]; k += 1
+        if ars[i] >= ALONE:
+            n = 1
+        elif n == 1 and ars[i] < WIDE:
+            n = RHYTHM[k % len(RHYTHM)]; k += 1
+        r = [i]
+        while (len(r) < n and i + len(r) < len(ars) and ars[i + len(r)] < ALONE
+               and (n == 2 or sum(ars[j] for j in r) + ars[i + len(r)] <= SHORTEST)):
+            r.append(i + len(r))
+        rows.append(r); i += len(r)
+    for k in range(len(rows) - 1):                                 # (a caption tile stays with its picture)
+        if rows[k + 1][0] in tiles:
+            rows[k].append(rows[k + 1].pop(0))
+    rows = [r for r in rows if r]
+    if len(rows) > 1 and len(rows[-1]) == 1 and ars[rows[-1][0]] < WIDE and len(rows[-2]) < 4 and ars[rows[-2][0]] < ALONE:
+        last = rows.pop(); rows[-1] += last
     return rows
 
 
@@ -114,26 +127,23 @@ def build(soup, gallery, card=None):
         return
     gallery.clear()
     gallery['class'] = ['gallery', 'am-gal']
-    if card:                                                       # (backs in the project's card colour)
+    if card:                                                       # (caption tiles in the project's card colour)
         gallery['style'] = '--cap-bg:%s;--cap-ink:%s' % (card, ink(card))
-    cells, caps = [c for c, _ in found], [cap for _, cap in found]
-    ars = [round(cell_ratio(c), 3) for c in cells]
-    for c, a, cap in zip(cells, ars, caps):
-        c['data-ar'] = '%g' % a
-        c['style'] = '--ar:%g' % a
+    # every picture in order, its caption (if it has one) a tile of its own straight after it
+    cells, tiles = [], set()
+    for c, cap in found:
+        cells.append(c)
         if cap:
-            # the words go on the picture's back: it turns over when you point at it (or tap it), and a tag
-            # in its corner says there's something on the other side
-            c['class'] = c.get('class', []) + ['am-flip']
-            c['tabindex'] = '0'
-            tag = soup.new_tag('span', attrs={'class': 'am-flip-tag', 'aria-hidden': 'true'}); tag.string = cap[0] or 'About'
-            c.append(tag)
-            back = soup.new_tag('div', attrs={'class': 'am-flip-back'})
+            t = soup.new_tag('div', attrs={'class': 'am-cap', 'data-ar': '%g' % CAPTION})
             for k, txt in zip(('caption-title', 'caption-text'), cap):
                 if txt:
-                    p = soup.new_tag('p', attrs={'class': k}); p.string = txt; back.append(p)
-            c.append(back)
-    for r in group(ars):
+                    p = soup.new_tag('p', attrs={'class': k}); p.string = txt; t.append(p)
+            tiles.add(len(cells)); cells.append(t)
+    ars = [CAPTION if i in tiles else round(cell_ratio(c), 3) for i, c in enumerate(cells)]
+    for c, a in zip(cells, ars):
+        c['data-ar'] = '%g' % a
+        c['style'] = '--ar:%g' % a
+    for r in group(ars, tiles):
         row = soup.new_tag('div', attrs={'class': 'am-row'})
         # on phones the row wraps into twos (or ones, where two would come out too short): each picture's
         # phone width (--pw), so each pair fills the width at one height
@@ -142,7 +152,9 @@ def build(soup, gallery, card=None):
             two = r[k:k + 2] if k + 1 < len(r) and ars[r[k]] + ars[r[k + 1]] <= PHONE_PAIR else r[k:k + 1]
             s2 = sum(ars[i] for i in two)
             for i in two:
-                cells[i]['style'] = re.sub(r';?--pw:[^;]*', '', cells[i]['style']) + ';--pw:calc((100%% - %d * var(--g)) * %g)' % (len(two) - 1, round(ars[i] / s2, 4))
+                cells[i]['style'] = re.sub(r';?--p(w|ar):[^;]*', '', cells[i]['style']) + ';--pw:calc((100%% - %d * var(--g)) * %g)' % (len(two) - 1, round(ars[i] / s2, 4))
+                if i in tiles and len(two) == 1:
+                    cells[i]['style'] += ';--par:%g' % CAPTION_ALONE       # (a caption on its own: a band, not a tall block)
             k += len(two)
         for i in r:
             row.append(cells[i])

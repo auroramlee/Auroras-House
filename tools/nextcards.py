@@ -39,7 +39,7 @@ def card(slug):
     s = open(os.path.join(ROOT, slug + '.html')).read()
     table = re.search(r'<div id="project" data-bg-section="project" class="project am-deal" data-pairs=\'([^\']*)\' style="([^"]*)">', s)
     a = s.index('<div class="am-pcard">', table.end())
-    b = s.index('<div id="identity"', a)
+    b = re.compile(r'<div [^>]*id="identity"').search(s, a).start()
     # its main image: a picture, or a video's poster (Logofolio has none: the card opens onto its colour)
     hero = re.search(r'<img[^>]* class="hero-image[^"]*" src="([^"]+)"', s) or re.search(r'data-poster-url="([^"]+)"[^>]*class="hero-image', s)
     return table.group(1), table.group(2), s[a:b - len('</div>')], hero.group(1) if hero else ''   # (the table's closing tag stays behind)
@@ -54,7 +54,8 @@ def ink(h):
     L = lum(h)
     return '#f8fbf8' if 1.05 / (L + 0.05) > (L + 0.05) / 0.056 else '#0f0f0f'
 
-# Each intro card's back: the project's own Works picture (its card's poster or picture, from index.html).
+# Each intro card's back: the project's own Works picture (its card's poster or picture, from index.html),
+# and its video where it has one.
 # Where a Works video starts on a blank frame, the back shows a frame from later on (BACKS).
 BACKS = {
     'jellyfied': '/assets/6af1e6bb43638c08d6e32fe0_jellyfied_rating_v004_card.jpg',
@@ -68,7 +69,12 @@ for name, slug in order:
         continue
     p = os.path.join(ROOT, slug + '.html')
     s = open(p).read()
-    s = re.sub(r'(<div class="am-pcard-back" aria-hidden="true" style="background-image:url\(\')[^\']*', lambda m: m.group(1) + pic, s, count=1)
+    # (and where the Works card is a video, the same video, playing while the back faces you: js)
+    vid = sl and re.search(r'<video\b.*?</video>', sl.group(1), re.S)
+    vid = vid.group(0).replace('<video ', '<video class="am-fill" ', 1) if vid else ''
+    vid = re.sub(r'poster="[^"]*"', 'poster="%s"' % pic, vid)
+    s = re.sub(r'<div class="am-pcard-back" aria-hidden="true" style="background-image:url\(\'[^\']*\'\)">(?:<video\b.*?</video>)?</div>',
+               lambda m: '<div class="am-pcard-back" aria-hidden="true" style="background-image:url(\'%s\')">%s</div>' % (pic, vid), s, count=1, flags=re.S)
     open(p, 'w').write(s)
 
 START, END = '<!-- next card -->', '<!-- /next card -->'
