@@ -338,6 +338,16 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .faq-card:is(:focus-visible, .is-flipped) .faq-back { visibility: visible; transition-delay: 0s; }
 @media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-back { visibility: visible; transition-delay: 0s; } }
 @media (prefers-reduced-motion: reduce) { .faq-inner { transition: none; } }
+/* each card is a deck (tools/faq.py): its topic, the question, and a 1/n → in the corner that deals the next
+   one on (js: About cards). Just dealt, it stays face up under the pointer until the pointer moves off the
+   counter (.am-fresh) */
+.faq-card { position: relative; overflow: hidden; }
+.am-deck-group { display: block; margin-bottom: 1.2em; opacity: .55; }
+.am-deck-q { display: block; }
+.am-deck-next { position: absolute; left: 0; bottom: 0; z-index: 2; padding: clamp(12px, 1.6vw, 24px) clamp(16px, 2.2vw, 36px); border: 0; background: none;
+  color: var(--_colours---grey--900); font: 600 11px/1 'PP Mori', sans-serif; letter-spacing: .06em; cursor: pointer; }
+.faq-card.am-fresh .faq-inner { transform: none !important; }
+.faq-card.am-fresh .faq-back { visibility: hidden !important; }
 
 /* Contact (the Figma at 1440 x 900): the clock is a wide panel over columns 2–5, lined up with About's
    cards (same top, same height); the paragraph sits under it in columns 2–3 */
@@ -442,17 +452,6 @@ html.am-ld .fc-toggle { z-index: 8900; }
 /* the 404: a project page with nothing in it but a way back (corner titles, menus and top bar as usual) */
 .am-404-main { min-height: calc(var(--am-vh, 1svh) * 100); display: flex; align-items: center; }
 .am-404-main .section-block { width: 100%; }
-/* the questions page (tools/faq.py): groups down the page, each question with its answer under it, in the
-   text column */
-.am-faq-main { display: flex; flex-direction: column; gap: clamp(56px, 8vw, 120px); width: 100%; box-sizing: border-box; padding: calc(var(--am-vh, 1vh) * 22) 12px calc(var(--am-vh, 1vh) * 16); }
-.am-faq-group { display: grid; grid-template-columns: 1fr 5fr; align-items: start; gap: 12px; }
-.am-faq-list { display: grid; gap: clamp(32px, 4vw, 56px); max-width: 42em; }
-.am-faq-item { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.am-faq-q { margin: 0; max-width: 24em; font: inherit; font-weight: 500; font-size: clamp(20px, 1.8vw, 28px); line-height: 1.2; }
-.am-faq-item .body-style, .am-faq-end { margin: 0; font-size: clamp(17px, 1.35vw, 22px); line-height: 1.35; }
-.am-faq-end { margin-left: calc((100% - 24px) / 6 + 12px); }
-.am-faq-end a { text-decoration: underline; }
-@media (max-width: 767px) { .am-faq-group { grid-template-columns: 1fr; } .am-faq-end { margin-left: 0; } }
 
 /* 10. Phones ----------------------------------------------------------------------------------------- */
 @media (max-width: 767px) {

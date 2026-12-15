@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-"""The questions page (/faq) and the About cards, from one list (QUESTIONS below).
-
-Writes public/faq.html: every question, grouped, with the FAQ data (schema.org FAQPage) search engines and AI
-tools read; answers still in [square brackets] are left out of that data until they're written. The four
-questions marked `card` become the About page's flip cards (in index.html; tools/pages.py copies them to
-about.html and contact.html). Run after editing, then tools/pages.py:
-  python3 tools/faq.py && python3 tools/pages.py
+"""The About page's questions, from one list (QUESTIONS below): four decks of cards, one per group (written
+into index.html; tools/pages.py copies them to about.html and contact.html), and the FAQ data search engines
+and AI tools read (about.html's head). Answers still in [square brackets] are left out of both until written.
+  python3 tools/faq.py && python3 tools/pages.py && python3 tools/faq.py
 """
 import html, json, os, re
 
@@ -48,42 +45,48 @@ QUESTIONS = [
 esc = html.escape
 
 
-def page():
-    groups, body = [], []
-    for g, q, a, _ in QUESTIONS:
-        if g not in groups:
-            groups.append(g)
-    for g in groups:
-        items = ''.join('<div class="am-faq-item"><h2 class="am-faq-q">%s</h2><p class="body-style">%s</p></div>' % (esc(q), esc(a))
-                        for gg, q, a, _ in QUESTIONS if gg == g)
-        body.append('<section class="am-faq-group"><p class="label-style">%s</p><div class="am-faq-list">%s</div></section>' % (esc(g), items))
-    data = {'@context': 'https://schema.org', '@type': 'FAQPage', 'url': SITE + '/faq',
-            'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}}
-                           for _, q, a, _ in QUESTIONS if '[' not in a]}
-    head = open(os.path.join(ROOT, '404.html')).read()
-    head = head[:head.index('<body')]
-    head = head.replace('<title>Page not found | Aurora Moruzzi-Lee</title>', '<title>Questions — bespoke geometric identities for brands and events, London | Aurora Moruzzi-Lee</title>')
-    head = head.replace('<meta content="This page doesn\'t exist or has moved." name="description"/><meta name="robots" content="noindex"/>',
-                        '<meta content="Questions about working with Aurora Moruzzi-Lee, a London designer creating bespoke, colourful geometric identities and printed pieces for small brands, weddings and personal events." name="description"/>'
-                        '<link rel="canonical" href="%s/faq"/><script type="application/ld+json">%s</script>' % (SITE, json.dumps(data, ensure_ascii=False)))
-    return (head + '<body class="body"><div class="cursor-wrapper"><div class="cursor"></div></div><div class="page-wrapper am-faq">'
-            '<h1 class="visually-hidden">Questions about working with Aurora Moruzzi-Lee</h1>'
-            '<div class="top-bar"><div class="nav-info"><div class="nav-name-link"><div class="nav-name">AURORA MORUZZI-LEE</div></div><div class="nav-time">UK — 16:10 GMT</div></div></div>'
-            '<div class="title-row"><p class="title-style">Questions</p></div><div class="title-row bottom"><p class="title-style">Questions</p></div>'
-            '<main class="am-faq-main" data-bg-section="faq">%s<p class="body-style am-faq-end">Anything else? <a href="mailto:aurora03050@yahoo.co.uk?subject=From%%20your%%20site">Ask me</a>.</p></main></div>'
-            '<script src="/js/site.js"></script><div id="am-ready" hidden></div></body></html>') % ''.join(body)
+def data():
+    """the FAQ data (schema.org FAQPage) search engines and AI tools read, in the About page's head; answers
+    still in [square brackets] are left out until they're written"""
+    d = {'@context': 'https://schema.org', '@type': 'FAQPage', 'url': SITE + '/about',
+         'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}}
+                        for _, q, a, _ in QUESTIONS if '[' not in a]}
+    p = os.path.join(ROOT, 'about.html')
+    s = open(p).read()
+    tag = '<script type="application/ld+json" id="am-faq">%s</script>' % json.dumps(d, ensure_ascii=False)
+    s = re.sub(r'<script type="application/ld\+json" id="am-faq">.*?</script>', '', s, flags=re.S)
+    s = s.replace('</head>', tag + '</head>', 1)
+    open(p, 'w').write(s)
 
 
 def cards():
+    """the About page's four cards: one deck per group, its first question showing, a small 1/n → to deal the
+    next (js: About cards); every question and answer of the deck is in the page too, for search engines and
+    screen readers"""
     p = os.path.join(ROOT, 'index.html')
     s = open(p).read()
-    li = ''.join('<li class="faq-card" tabindex="0"><div class="faq-inner"><h2 class="faq-face faq-front link-text">%s</h2><p class="faq-face faq-back">%s</p></div></li>' % (esc(q), esc(a))
-                 for _, q, a, c in QUESTIONS if c)
-    s = re.sub(r'(<ul class="faq-cards" aria-label="Frequently asked questions">).*?(</ul>)', lambda m: m.group(1) + li + m.group(2), s, flags=re.S)
+    groups = []
+    for g, *_ in QUESTIONS:
+        if g not in groups:
+            groups.append(g)
+    li = ''
+    for g in groups:
+        qa = [(q, a) for gg, q, a, _ in QUESTIONS if gg == g and '[' not in a]
+        if not qa:
+            continue
+        li += ('<li class="faq-card" tabindex="0" data-group="%s"><div class="faq-inner">'
+               '<div class="faq-face faq-front link-text"><span class="am-deck-group">%s</span><span class="am-deck-q">%s</span></div>'
+               '<p class="faq-face faq-back">%s</p></div>'
+               '%s<ul class="visually-hidden am-deck">%s</ul></li>') % (
+            esc(g), esc(g), esc(qa[0][0]), esc(qa[0][1]),
+            '<button class="am-deck-next" type="button" aria-label="Next question: %s"><span class="am-deck-n">1/%d</span> →</button>' % (esc(g.lower()), len(qa)) if len(qa) > 1 else '',
+            ''.join('<li><h2>%s</h2><p>%s</p></li>' % (esc(q), esc(a)) for q, a in qa))
+    s = re.sub(r'(<ul class="faq-cards" aria-label="Frequently asked questions">).*?(</ul>(?=\s*<div class="screen-grid screen-foot">))',
+               lambda m: m.group(1) + li + m.group(2), s, flags=re.S)
     open(p, 'w').write(s)
 
 
 if __name__ == '__main__':
-    open(os.path.join(ROOT, 'faq.html'), 'w').write(page())
     cards()
-    print('faq.html and the About cards written')
+    print('About cards written: now run tools/pages.py, then this again for the FAQ data')
+    data()

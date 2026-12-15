@@ -37,9 +37,9 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
   the site's domain must be on the kit's allowed list.
 
 ## Questions and search
-`python3 tools/faq.py && python3 tools/pages.py` writes the questions page (`/faq`, with its FAQ data for search
-engines and AI tools) and the four About cards from one list in the tool. Answers still in [square brackets]
-are left out of the FAQ data until written. `python3 tools/sitemap.py` writes `sitemap.xml` and `robots.txt`.
+`python3 tools/faq.py && python3 tools/pages.py && python3 tools/faq.py` writes the About page's questions from
+one list in the tool: four decks of cards (one per topic, a 1/n → in the corner deals the next) and the FAQ data
+for search engines and AI tools. Answers still in [square brackets] are left out until written. `python3 tools/sitemap.py` writes `sitemap.xml` and `robots.txt`.
 The profile data (who Aurora is, services) sits in the head of index/about/contact.
 
 ## Galleries

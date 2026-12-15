@@ -1432,6 +1432,38 @@ try {
     var sx = 0, sy = 0, swiped = false;
     d.addEventListener('touchstart', function (e) { var p = e.touches[0]; sx = p.clientX; sy = p.clientY; swiped = false; }, { passive: true, capture: true });
     d.addEventListener('touchmove', function (e) { var p = e.touches[0]; if (Math.abs(p.clientX - sx) + Math.abs(p.clientY - sy) > 10) swiped = true; }, { passive: true, capture: true });
+    // each card is a deck: its counter deals the next question on (the card slides off to the left and comes
+    // back from the right with the next one, carrying a touch past and clicking back), face up
+    cards.forEach(function (c) {
+      var btn = c.querySelector('.am-deck-next'), inner = c.querySelector('.faq-inner');
+      var deck = [].map.call(c.querySelectorAll('.am-deck > li'), function (li) { return [li.querySelector('h2').textContent, li.querySelector('p').textContent]; });
+      var i = 0, busy = false;
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (busy) return;
+        busy = true; i = (i + 1) % deck.length;
+        c.classList.remove('is-flipped'); c.classList.add('am-fresh');
+        var w = c.offsetWidth + 24, t0 = performance.now(), OUT = 380, IN = 620;
+        (function f(now) {
+          var ms = now - t0;
+          if (ms < OUT) inner.style.translate = (-w * AM.travel(ms, OUT, 0.04, 0)).toFixed(1) + 'px 0';
+          else {
+            if (!inner.dataset.swapped) {
+              inner.dataset.swapped = 1;
+              c.querySelector('.am-deck-q').textContent = deck[i][0];
+              c.querySelector('.faq-back').textContent = deck[i][1];
+              btn.querySelector('.am-deck-n').textContent = (i + 1) + '/' + deck.length;
+            }
+            inner.style.translate = (w * (1 - AM.travel(ms - OUT, IN, 0, 0.04))).toFixed(1) + 'px 0';
+          }
+          if (ms < OUT + IN) requestAnimationFrame(f);
+          else { inner.style.translate = ''; delete inner.dataset.swapped; busy = false; }
+        })(t0);
+      });
+      btn.addEventListener('mouseleave', function () { c.classList.remove('am-fresh'); });
+      c.addEventListener('mouseleave', function () { c.classList.remove('am-fresh'); });
+    });
     cards.forEach(function (c) {
       c.addEventListener('click', function () {
         if (AM.fine || swiped) return;   // a swipe that ends on a card isn't a tap
