@@ -36,6 +36,12 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 - `assets/` images and videos, `fonts/` PP Mori. The Adobe Fonts kit `wzm6vjt` loads from Adobe:
   the site's domain must be on the kit's allowed list.
 
+## Questions and search
+`python3 tools/faq.py && python3 tools/pages.py` writes the questions page (`/faq`, with its FAQ data for search
+engines and AI tools) and the four About cards from one list in the tool. Answers still in [square brackets]
+are left out of the FAQ data until written. `python3 tools/sitemap.py` writes `sitemap.xml` and `robots.txt`.
+The profile data (who Aurora is, services) sits in the head of index/about/contact.
+
 ## Galleries
 `python3 tools/gallery.py` lays every project gallery out as a grid of rows that fill the width: the pictures,
 in order, at one height per row, each as wide as its shape needs (nothing cropped), one even gutter as fine
