@@ -85,132 +85,76 @@ try {
 })();
 } catch (e) { console.error('Custom cursor', e); }
 
-/* ---- Page background follows the section on screen ---- */
+/* ---- Page background follows the section on screen (project pages): the page, and the phone's bar, take the
+   colour of the section across the middle of the screen (the first at the top, the last at the bottom) ---- */
 try {
-  (function() {
-    var H = document.documentElement,
-      B = document.body,
-      meta, secs = [],
-      cur;
-
+  (function () {
+    var H = document.documentElement, B = document.body, secs = [], cur, meta;
+    if (H.classList.contains('page-panels')) return;
     function colour(el) {
-      while (el && el !== H) {
+      for (; el && el !== H; el = el.parentElement) {
         var c = getComputedStyle(el).backgroundColor;
         if (c && c !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(c)) return c;
-        el = el.parentElement;
       }
       return null;
     }
-
-    function at(y) {
-      for (var i = 0; i < secs.length; i++) {
-        var r = secs[i].getBoundingClientRect();
-        if (r.top <= y && r.bottom > y) return secs[i];
-      }
-      return null;
-    }
-
-    function load() {
-      secs = [].slice.call(document.querySelectorAll('[data-bg-section]')).filter(function(s) {
-        return s.offsetHeight;
-      });
-    }
-
+    function load() { secs = [].filter.call(document.querySelectorAll('[data-bg-section]'), function (x) { return x.offsetHeight; }); }
     function pick() {
       if (!secs.length) return;
-      var end = H.scrollHeight - innerHeight - 2,
-        el = scrollY <= 0 ? secs[0] : scrollY >= end ? secs[secs.length - 1] : at(innerHeight / 2);
+      var end = H.scrollHeight - innerHeight - 2, el = scrollY <= 0 ? secs[0] : scrollY >= end ? secs[secs.length - 1]
+        : secs.filter(function (x) { var r = x.getBoundingClientRect(); return r.top <= innerHeight / 2 && r.bottom > innerHeight / 2; })[0];
       var c = el && colour(el);
-      if (c && c !== cur) {
-        cur = c;
-        H.style.backgroundColor = B.style.backgroundColor = c;
-        meta.content = c;
-      }
+      if (c && c !== cur) { cur = c; H.style.backgroundColor = B.style.backgroundColor = meta.content = c; }
     }
-
-    function go() {
-      if (H.classList.contains('page-panels')) return;
-      load();
-      meta = document.querySelector('meta[name="theme-color"]') || document.head.appendChild(Object.assign(document.createElement('meta'), {
-        name: 'theme-color'
-      }));
-      H.style.transition = B.style.transition = 'background-color .4s ease';
-      pick();
-      addEventListener('scroll', pick, {
-        passive: true
-      });
-      addEventListener('resize', function() {
-        load();
-        cur = null;
-        pick();
-      });
-    }
-    go();
+    meta = document.querySelector('meta[name="theme-color"]') || document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'theme-color' }));
+    H.style.transition = B.style.transition = 'background-color .4s ease';
+    load(); pick();
+    addEventListener('scroll', pick, { passive: true });
+    addEventListener('resize', function () { load(); cur = null; pick(); });
   })();
 } catch (e) {
   console.error('Page background', e);
 }
 
-/* ---- Corner titles: keep on top, light text on dark sections ---- */
+/* ---- Corner titles: kept on top, light on dark: each title (and the top bar's words) reads the colour
+   behind it and turns light where that's dark. On phones, the bottom title follows the browser's sliding bar.
+   With a mouse, pointing at a title turns it red (white on red) ---- */
 try {
-  (function() {
-    var d = document;
-    var R = [].slice.call(d.querySelectorAll('.title-row'));
-    R.forEach(function(r) {
-      d.body.appendChild(r)
-    });
-    var SK = '.top-bar,.title-row,.cursor-wrapper';
-
+  (function () {
+    var d = document, R = [].slice.call(d.querySelectorAll('.title-row')), SKIP = '.top-bar,.title-row,.cursor-wrapper';
+    R.forEach(function (r) { d.body.appendChild(r); });
+    function solid(m) { return m && !(m.length > 3 && +m[3] < .5); }
+    // the colour behind an element (its middle): the first solid background under it, else the page's
     function bg(el) {
-      var b = el.getBoundingClientRect(),
-        L = d.elementsFromPoint(Math.min(innerWidth - 2, Math.max(1, b.left + b.width / 2)), Math.min(innerHeight - 2, Math.max(1, b.top + b.height / 2)));
+      var b = el.getBoundingClientRect();
+      var L = d.elementsFromPoint(Math.min(innerWidth - 2, Math.max(1, b.left + b.width / 2)), Math.min(innerHeight - 2, Math.max(1, b.top + b.height / 2)));
       for (var i = 0; i < L.length; i++) {
-        var e = L[i];
-        if (e.closest(SK)) continue;
-        for (; e && e !== d.documentElement; e = e.parentElement) {
+        if (L[i].closest(SKIP)) continue;
+        for (var e = L[i]; e && e !== d.documentElement; e = e.parentElement) {
           var m = getComputedStyle(e).backgroundColor.match(/[\d.]+/g);
-          if (m && !(m.length > 3 && +m[3] < .5)) return m
+          if (solid(m)) return m;
         }
       }
-      var f = [d.body, d.documentElement].map(function(x) {
-        return getComputedStyle(x).backgroundColor.match(/[\d.]+/g)
-      }).filter(function(m) {
-        return m && !(m.length > 3 && +m[3] < .5)
-      })[0];
-      return f || null
+      return [d.body, d.documentElement].map(function (x) { return getComputedStyle(x).backgroundColor.match(/[\d.]+/g); }).filter(solid)[0] || null;
     }
-    /* (a colour still fading in, or none yet as the page arrives, never counts as dark: it used to read as
-       black for a moment, turning the titles white) */
-    function dark(m) { return !!m && !red(m) && AM.darkOn(m); }   // (white reads better than black on it)
-
-    function red(m) {
-      return m && +m[0] > 170 && +m[1] < 90 && +m[2] < 90
-    }
+    function red(m) { return m && +m[0] > 170 && +m[1] < 90 && +m[2] < 90; }
+    // (a colour still fading in, or none yet, never counts as dark: it used to flash the titles white)
+    function dark(m) { return !!m && !red(m) && AM.darkOn(m); }
     var q = 0;
-
-    function up() {
+    function update() {
       q = 0;
-      var E = R.concat([].slice.call(d.querySelectorAll('.top-bar .nav-info>*')));
-      E.forEach(function(e) {
-        e.classList.toggle('on-dark', dark(bg(e)))
-      })
+      R.concat([].slice.call(d.querySelectorAll('.top-bar .nav-info>*'))).forEach(function (e) { e.classList.toggle('on-dark', dark(bg(e))); });
     }
-
-    function sch() {
-      if (!q) q = requestAnimationFrame(up)
-    }
-    addEventListener('scroll', sch, {
-      passive: true
-    });
-    addEventListener('resize', sch);
-    addEventListener('load', sch);
-    setTimeout(sch, 600);
-    sch();
-    window.AMTone = sch; // (and when a page's colour changes under them: js Colours)
-    // Phones: when the browser's bar slides away, some browsers leave things fixed to the bottom of the
-    // screen where they were, short of the new bottom. A probe fixed to the bottom shows where that is; the
-    // gap between it and the bottom of what you can see (window.visualViewport) moves the bottom title down.
-    // Where the browser moves fixed things itself, the gap is nothing.
+    function soon() { if (!q) q = requestAnimationFrame(update); }
+    addEventListener('scroll', soon, { passive: true });
+    addEventListener('resize', soon);
+    addEventListener('load', soon);
+    setTimeout(soon, 600);
+    soon();
+    window.AMTone = soon;                                      // (and when a page's colour changes under them: js Colours)
+    // Phones: when the browser's bar slides away, some browsers leave things fixed to the bottom where they
+    // were. A probe fixed to the bottom shows where that is; the gap to the bottom of what you can see
+    // (visualViewport) moves the bottom title down (--am-vv-gap). Where the browser moves them itself, it's 0.
     if (window.visualViewport) {
       var probe = d.createElement('div'), vv = visualViewport, gq = 0, gap = 0;
       probe.setAttribute('aria-hidden', 'true');
@@ -222,18 +166,13 @@ try {
         if (g > 200) g = 0;                                    // (a keyboard or pinch-zoom: leave it)
         if (g !== gap) { gap = g; d.documentElement.style.setProperty('--am-vv-gap', g + 'px'); }
       };
-      var q2 = function () { if (!gq) gq = requestAnimationFrame(fit); };
-      vv.addEventListener('resize', q2); vv.addEventListener('scroll', q2); addEventListener('scroll', q2, { passive: true });
+      var again = function () { if (!gq) gq = requestAnimationFrame(fit); };
+      vv.addEventListener('resize', again); vv.addEventListener('scroll', again); addEventListener('scroll', again, { passive: true });
       fit();
     }
-    if (AM.fine) R.forEach(function(r) {
-      r.addEventListener('mouseenter', function() {
-        var m = bg(r);
-        r.classList.add(red(m) ? 'lh-white' : 'lh-red')
-      });
-      r.addEventListener('mouseleave', function() {
-        r.classList.remove('lh-white', 'lh-red')
-      })
+    if (AM.fine) R.forEach(function (r) {
+      r.addEventListener('mouseenter', function () { r.classList.add(red(bg(r)) ? 'lh-white' : 'lh-red'); });
+      r.addEventListener('mouseleave', function () { r.classList.remove('lh-white', 'lh-red'); });
     });
   })();
 } catch (e) {
@@ -392,61 +331,33 @@ try {
   console.error('Red curtain loader', e);
 }
 
-/* ---- Shorten corner titles if they would collide with the top bar ---- */
+/* ---- Shorten the corner titles if they would run into the top bar (your name, the time): to a short form
+   (House of Joy: HoJ) or their first three letters ---- */
 try {
-  (function() {
+  (function () {
+    var SHORT = { 'House of Joy': 'HoJ' }, nav = [];
     function leaf(re) {
-      var r = null;
-      [].some.call(document.querySelectorAll('body *'), function(e) {
-        if (!e.children.length && !e.closest('.title-row') && re.test(e.textContent)) {
-          r = e;
-          return true
-        }
-      });
-      return r
+      return [].filter.call(document.querySelectorAll('body *'), function (e) { return !e.children.length && !e.closest('.title-row') && re.test(e.textContent); })[0];
     }
-    var nav = [];
-
+    function full(p) {
+      if (!p.dataset.full) p.dataset.full = p.textContent.trim();
+      if (p.textContent !== p.dataset.full) { p.textContent = p.dataset.full; p.removeAttribute('data-am-split'); }
+      return p;
+    }
     function fit() {
       if (!nav.length) nav = [leaf(/aurora\s+moruzzi/i), leaf(/\b(GMT|BST)\b/)].filter(Boolean);
-      var ps = [];
-      [].forEach.call(document.querySelectorAll('.title-row p'), function(p) {
-        if (!p.dataset.full) p.dataset.full = p.textContent.trim();
-        if (p.textContent !== p.dataset.full) {
-          p.textContent = p.dataset.full;
-          p.removeAttribute('data-am-split')
-        }
-        ps.push(p)
-      });
+      var ps = [].map.call(document.querySelectorAll('.title-row p'), full);
       if (!ps.length || !nav.length) return;
-      var hit = ps.some(function(p) {
+      var hit = ps.some(function (p) {
         var a = p.getBoundingClientRect();
-        return nav.some(function(n) {
-          var b = n.getBoundingClientRect();
-          return a.left < b.right + 24 && a.right > b.left - 24 && a.top < b.bottom + 4 && a.bottom > b.top - 4
-        })
+        return nav.some(function (n) { var b = n.getBoundingClientRect(); return a.left < b.right + 24 && a.right > b.left - 24 && a.top < b.bottom + 4 && a.bottom > b.top - 4; });
       });
-      if (hit) ps.forEach(function(p) {
-        p.textContent = ({
-          'House of Joy': 'HoJ'
-        })[p.dataset.full] || p.dataset.full.slice(0, 3);
-        p.removeAttribute('data-am-split')
-      })
+      if (hit) ps.forEach(function (p) { p.textContent = SHORT[p.dataset.full] || p.dataset.full.slice(0, 3); p.removeAttribute('data-am-split'); });
     }
     var t;
-
-    function q() {
-      clearTimeout(t);
-      t = setTimeout(fit, 60)
-    }
-
-    function go() {
-      fit();
-      setTimeout(fit, 400);
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-      addEventListener('resize', q)
-    }
-    go();
+    fit(); setTimeout(fit, 400);
+    if (document.fonts) document.fonts.ready.then(fit);
+    addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fit, 60); });
   })();
 } catch (e) {
   console.error('Shorten corner titles', e);

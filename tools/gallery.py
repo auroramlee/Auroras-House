@@ -22,7 +22,6 @@ RHYTHM = (1, 4, 2, 3)           # pictures to a row, in turn: full width, small,
 WIDE = 1.3                      # a picture at least this wide can have the full width
 ALONE = 2.2                     # a picture this wide always has a row to itself
 CAPTION = 0.8                   # a caption tile's shape
-CAPTION_ALONE = 2                # its shape on a phone when it has the width to itself
 SHORTEST = 3.8                  # a row of three or four stops before it's wider than this for its height
 PHONE_PAIR = 2.4                # on phones, two side by side if together they're no wider than this for their height
 _dims = {}
@@ -149,12 +148,10 @@ def build(soup, gallery, card=None):
         # phone width (--pw), so each pair fills the width at one height
         k = 0
         while k < len(r):
-            two = r[k:k + 2] if k + 1 < len(r) and ars[r[k]] + ars[r[k + 1]] <= PHONE_PAIR else r[k:k + 1]
+            two = r[k:k + 2] if k + 1 < len(r) and ars[r[k]] + ars[r[k + 1]] <= PHONE_PAIR and not {r[k], r[k + 1]} & tiles else r[k:k + 1]
             s2 = sum(ars[i] for i in two)
             for i in two:
                 cells[i]['style'] = re.sub(r';?--p(w|ar):[^;]*', '', cells[i]['style']) + ';--pw:calc((100%% - %d * var(--g)) * %g)' % (len(two) - 1, round(ars[i] / s2, 4))
-                if i in tiles and len(two) == 1:
-                    cells[i]['style'] += ';--par:%g' % CAPTION_ALONE       # (a caption on its own: a band, not a tall block)
             k += len(two)
         for i in r:
             row.append(cells[i])

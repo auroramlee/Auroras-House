@@ -375,15 +375,22 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .am-gal { --g: clamp(4px, .42vw, 8px); display: flex; flex-direction: column; gap: var(--g); padding-left: var(--g); padding-right: var(--g); }   /* (gutter and edges as fine as the Works cards') */
 .am-row { display: flex; gap: var(--g); width: 100%; }
 .am-row > * { flex: var(--ar) 1 0; width: auto; min-width: 0; aspect-ratio: var(--ar) !important; height: auto; grid-column: auto !important; }
-/* a caption: a tile of its own in the grid, in the project's card colour, its title up top and its words at
+/* a caption: a tile of its own in the grid, exactly as tall as its row (contain: size: its words never stretch
+   it), in the project's card colour, its title up top and its words at
    the bottom, sized to the tile (container units) */
-.am-cap { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; container-type: inline-size;
-  padding: clamp(12px, 7cqw, 32px); background: var(--cap-bg, var(--_colours---grey--900)); color: var(--cap-ink, #f8fbf8); overflow: hidden; }
+.am-cap { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; container-type: inline-size; contain: size; box-sizing: border-box;
+  background: var(--cap-bg, var(--_colours---grey--900)); color: var(--cap-ink, #f8fbf8); overflow: hidden; }
+/* (its space inside is on its words, not the tile: padding on a tile would make it wider than its share) */
+.am-cap > * { padding: 0 clamp(12px, 7cqw, 32px); }
+.am-cap > :first-child { padding-top: clamp(12px, 7cqw, 32px); }
+.am-cap > :last-child { padding-bottom: clamp(12px, 7cqw, 32px); }
 .am-cap .caption-title, .am-cap .caption-text { margin: 0; color: inherit; }
 .am-cap .caption-text { font-size: clamp(12px, 6.4cqw, 24px); line-height: 1.25; }
 @media (max-width: 767px) {
   .am-row { flex-wrap: wrap; }
-  .am-row > * { flex: none; width: var(--pw, 100%); aspect-ratio: var(--par, var(--ar)) !important; }
+  .am-row > * { flex: none; width: var(--pw, 100%); }
+  .am-row > .am-cap { aspect-ratio: auto !important; contain: none; gap: 24px; }   /* (as tall as its words) */
+  .am-row > .am-cap .caption-text { font-size: 17px; }
 }
 /* grey covers while pictures load (js: grey placeholder). Still loading after a moment (.am-slow), a darker
    band sweeps down through the grey: one firm sweep on the site curve, then a pause, and again. Loaded, the
