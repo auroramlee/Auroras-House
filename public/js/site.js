@@ -1442,15 +1442,19 @@ try {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
         if (busy) return;
-        busy = true; i = (i + 1) % deck.length;
-        c.classList.remove('is-flipped'); c.classList.add('am-fresh');
-        var w = c.offsetWidth + 24, t0 = performance.now(), OUT = 380, IN = 620;
+        busy = true; i = (i + 1) % deck.length;   // (turned over or not, it leaves as it is)
+        var w = c.offsetWidth + 24, t0 = performance.now(), OUT = 480, IN = 620;
         (function f(now) {
           var ms = now - t0;
           if (ms < OUT) inner.style.translate = (-w * AM.travel(ms, OUT, 0.04, 0)).toFixed(1) + 'px 0';
           else {
             if (!inner.dataset.swapped) {
+              // off the card: face up for the next one, at once (no turn), and kept face up under the pointer
               inner.dataset.swapped = 1;
+              inner.style.setProperty('transition', 'none', 'important');   // (beats the stylesheet's turn)
+              c.classList.remove('is-flipped'); c.classList.add('am-fresh'); c.blur();
+              void inner.offsetWidth;
+              inner.style.removeProperty('transition');
               c.querySelector('.am-deck-q').textContent = deck[i][0];
               c.querySelector('.faq-back').textContent = deck[i][1];
               btn.querySelector('.am-deck-n').textContent = (i + 1) + '/' + deck.length;
