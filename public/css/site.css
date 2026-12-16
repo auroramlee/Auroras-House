@@ -275,6 +275,18 @@ html.am-ld .fc-toggle { z-index: 8900; }
    card can show a sliver at its edge; both get trimmed off */
 .fc-media video,
 .fc-media img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; transform: scale(1.025); backface-visibility: hidden; }
+/* a project's card turns over while you point at it (js/carousel.js, .is-turned) to the face of its intro
+   card, in its first colours (tools/nextcards.py); the same turn as the About cards */
+.fc-card { position: relative; transform-style: preserve-3d; transition: transform .6s var(--am-ease); }
+.fc-card { transition: transform .6s linear(0, 0, -0.003, -0.007, -0.014, -0.023, -0.032, -0.04, -0.046, -0.049, -0.05, -0.049, -0.047, -0.043, -0.036, -0.027, -0.015, 0.002, 0.025, 0.056, 0.101, 0.168, 0.281, 0.464, 0.617, 0.712, 0.777, 0.826, 0.864, 0.895, 0.92, 0.942, 0.96, 0.975, 0.988, 0.998, 1.008, 1.015, 1.022, 1.027, 1.031, 1.035, 1.037, 1.039, 1.04, 1.04, 1.04, 1.038, 1.036, 1.033, 1.029, 1.025, 1.02, 1.016, 1.011, 1.007, 1.004, 1.002, 1.001, 1, 1); }
+.fc-slide.is-turned .fc-card { transform: perspective(2400px) rotateY(180deg); }
+.fc-card > .fc-media { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.fc-back { transform: rotateY(180deg); visibility: hidden; transition: visibility 0s linear .3s; padding: calc(var(--fc-w) * .045); }
+.fc-slide.is-turned .fc-back { visibility: visible; transition-delay: 0s; }
+.fc-back .am-pcard-corner { font-size: calc(var(--fc-w) * .036); }
+.fc-back .am-pcard-line { font-size: calc(var(--fc-w) * .062); line-height: 1.08; letter-spacing: -.02em; }
+.fc-back .am-pcard-tags { margin-bottom: calc(var(--fc-w) * .08); font-size: max(9px, calc(var(--fc-w) * .024)); }
+@media (prefers-reduced-motion: reduce) { .fc-card { transition: none; } }
 .fc-slide.is-blank .fc-media { background-color: var(--_colours---grey--300); }
 .fc-slide.is-blank:nth-child(3n + 2) .fc-media { background-color: var(--_colours---grey--400); }
 /* the names, above the picture and upside down below it, close to it */

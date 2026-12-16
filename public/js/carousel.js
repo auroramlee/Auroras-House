@@ -377,7 +377,7 @@
     if (!dragged) {
       if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
       if (Math.abs(my) > Math.abs(mx)) { down = false; return; }   // up and down changes page (js/panels.js)
-      dragged = true; axis = 'x'; root.classList.add('is-dragging');
+      dragged = true; axis = 'x'; root.classList.add('is-dragging'); unturn(root.querySelector('.fc-slide.is-turned'));
     }
     var now = performance.now();
     vel = (axis === 'x' ? e.clientX - lx : e.clientY - ly) / Math.max(now - lt, 1); lx = e.clientX; ly = e.clientY; lt = now;
@@ -431,9 +431,28 @@
     p.remove();
     return r;
   }
+  // Pointing at a project's card turns it over to the face of its intro card (CSS: .is-turned), after a
+  // moment, so passing over cards doesn't set them all turning; not while dragging
+  function unturn(s, now) {
+    var c = s && s.querySelector('.fc-card');
+    if (!c || !s.classList.contains('is-turned')) return;
+    if (now) { c.style.transition = 'none'; s.classList.remove('is-turned'); void c.offsetWidth; c.style.transition = ''; }
+    else s.classList.remove('is-turned');
+  }
+  if (AM.fine) [].forEach.call(root.querySelectorAll('.fc-slide'), function (s) {
+    if (!s.querySelector('.fc-card')) return;
+    var t = 0;
+    s.addEventListener('mouseenter', function () {
+      clearTimeout(t);
+      t = setTimeout(function () { if (!root.classList.contains('is-dragging') && !opening) s.classList.add('is-turned'); }, 140);
+    });
+    s.addEventListener('mouseleave', function () { clearTimeout(t); unturn(s); });
+  });
+
   function flyProject(s, back) {
     if (opening) return;
     opening = true;
+    unturn(s, true);                                           // (the picture flies, so it's face up at once)
     var href = s.getAttribute('href');
     var media = s.querySelector('.fc-media');
     var labels = [s.querySelector('.card-corner .title-style'), s.querySelector('.card-corner-bottom .title-style')];

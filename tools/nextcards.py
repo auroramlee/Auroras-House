@@ -95,3 +95,23 @@ for i, (name, slug) in enumerate(order):
         s = s[:old.start()] + block + s[old.end():]
     open(p, 'w').write(s)
     print('%-14s -> %s' % (slug, nslug))
+
+# Works: each project's card turns over on hover (js/carousel.js) to the face of its intro card, in its
+# first colours: the picture and that face, together in .fc-card
+p = os.path.join(ROOT, 'index.html')
+s = open(p).read()
+for name, slug in order:
+    pairs, style, markup, hero = card(slug)
+    face = re.search(r'<div class="am-pcard-face">(.*?)</div><div class="am-pcard-back"', markup, re.S).group(1)
+    tone = '--am-pc-card:%s;--am-pc-ink:%s' % (json.loads(pairs)[0][1], ink(json.loads(pairs)[0][1]))
+    back = '<div class="am-pcard-face fc-back" aria-hidden="true" style="%s">%s</div>' % (tone, face)
+    sl = re.search(r'<a class="fc-slide"[^>]*href="/%s"[^>]*>(.*?)</a>' % re.escape(slug), s, re.S)
+    if not sl:
+        continue
+    body = sl.group(1)
+    media = re.search(r'<div class="fc-media"[^>]*>.*?</div>', body, re.S).group(0)
+    body2 = re.sub(r'(?:<div class="fc-card">)?' + re.escape(media) + r'(?:<div class="am-pcard-face fc-back".*?</div></div>)?',
+                   lambda m: '<div class="fc-card">%s%s</div>' % (media, back), body, count=1, flags=re.S)
+    s = s[:sl.start(1)] + body2 + s[sl.end(1):]
+open(p, 'w').write(s)
+print('Works backs written: now run tools/pages.py')
