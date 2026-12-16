@@ -335,7 +335,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .faq-cards { list-style: none; padding: 0; flex: 1; max-height: 46vh; min-height: 0;
   margin: clamp(0px, 6vh, 96px) 0 0 calc((100% - 5 * var(--_layout---grid-gutter)) / 6 + var(--_layout---grid-gutter));
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--_layout---grid-gutter); }
-.faq-card { position: relative; overflow: hidden; perspective: 1600px; outline: none; }
+.faq-card { position: relative; perspective: 1600px; outline: none; }
 /* the turn: the site's travel (AM.travel in js/head.js, written out as linear()): a pull the other way
    first (about 9 degrees), then over on the site curve, on a little past (about 7 degrees) and a click back
    into place, easing to rest; browsers without linear() keep the plain curve */
