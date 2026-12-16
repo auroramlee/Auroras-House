@@ -17,7 +17,6 @@
   if (!root) return;
   var stage = root.querySelector('.fc-stage');
   var tabs = [].slice.call(root.querySelectorAll('[data-fc-show]'));
-  var pill = root.querySelector('.fc-toggle-pill');
   var AM = window.AM, reduce = AM.reduce;
 
   var set, slides, n;
@@ -35,23 +34,8 @@
     tabs.forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-fc-show') === name ? 'true' : 'false'); });
     placePill();
   }
-  // The pill sits behind the option that's showing; pointing at the other option slides it across
-  // (a preview: moving away slides it back, clicking keeps it there). The words on the pill are white.
-  function placePill(on) {
-    var t = on || tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
-    if (!t || !pill) return;
-    var first = !pill.style.width;                             // (the first time: straight there, no slide in)
-    if (first) pill.style.transition = 'none';
-    pill.style.width = t.offsetWidth + 'px';
-    pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
-    if (first) { void pill.offsetWidth; pill.style.transition = ''; }
-    tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
-  }
-  // (pointing only where there's a real pointer: on a phone a first tap would count as pointing, and an iPhone
-  // then holds back the tap itself)
-  if (AM.fine) tabs.forEach(function (x) { x.addEventListener('mouseenter', function () { placePill(x); }); });
-  var toggleBar = root.querySelector('.fc-toggle');
-  if (toggleBar) toggleBar.addEventListener('mouseleave', function () { placePill(); });
+  // the toggle's pill (AM.pill)
+  var placePill = AM.pill(root.querySelector('.fc-toggle'), tabs);
 
   function measure() {
     // (a card's width, from a probe: the centre card may be opened out to its own shape)
@@ -444,14 +428,9 @@
     if (now) { c.style.transition = 'none'; s.classList.remove('is-turned'); void c.offsetWidth; c.style.transition = ''; }
     else s.classList.remove('is-turned');
   }
-  if (AM.fine) [].forEach.call(root.querySelectorAll('.fc-slide'), function (s) {
-    if (!s.querySelector('.fc-card')) return;
-    var t = 0;
-    s.addEventListener('mouseenter', function () {
-      clearTimeout(t);
-      t = setTimeout(function () { if (!root.classList.contains('is-dragging') && !opening) s.classList.add('is-turned'); }, 140);
-    });
-    s.addEventListener('mouseleave', function () { clearTimeout(t); unturn(s); });
+  [].forEach.call(root.querySelectorAll('.fc-slide'), function (s) {
+    if (s.querySelector('.fc-card')) AM.hoverTurn(s, function () { s.classList.add('is-turned'); }, function () { unturn(s); },
+      function () { return !root.classList.contains('is-dragging') && !opening; });
   });
 
   function flyProject(s, back) {

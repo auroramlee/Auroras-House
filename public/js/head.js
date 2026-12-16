@@ -258,7 +258,43 @@ try {
     }, function () {});
     vt.finished.finally(function () { D.classList.remove('am-closing'); });
   }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, turn: turn, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver,
+  // AM.pill(bar, tabs): a toggle's dark pill, behind the tab that's chosen (aria-selected); pointing at another
+  // slides it across as a preview, moving away slides it back. Returns place(tab?), to call when the choice
+  // changes or the bar is resized. (Pointing only with a real pointer: on a phone a first tap would count as
+  // pointing, and an iPhone then holds back the tap itself.)
+  function pill(bar, tabs) {
+    var el = bar.querySelector('.fc-toggle-pill');
+    function place(on) {
+      var t = on || tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
+      if (!t || !el || !t.offsetWidth) return;
+      var first = !el.style.width;                               // (the first time: straight there, no slide in)
+      if (first) el.style.transition = 'none';
+      el.style.width = t.offsetWidth + 'px';
+      el.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+      if (first) { void el.offsetWidth; el.style.transition = ''; }
+      tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
+    }
+    if (fine) {
+      tabs.forEach(function (x) { x.addEventListener('mouseenter', function () { place(x); }); });
+      bar.addEventListener('mouseleave', function () { place(); });
+    }
+    return place;
+  }
+  // AM.swiped(): was the last touch a swipe (moved more than a few pixels)? Then the click it may produce
+  // isn't a tap on whatever it ended over.
+  var sx = 0, sy = 0, moved = false;
+  addEventListener('touchstart', function (e) { var p = e.touches[0]; sx = p.clientX; sy = p.clientY; moved = false; }, { passive: true, capture: true });
+  addEventListener('touchmove', function (e) { var p = e.touches[0]; if (Math.abs(p.clientX - sx) + Math.abs(p.clientY - sy) > 10) moved = true; }, { passive: true, capture: true });
+  function swiped() { return moved; }
+  // AM.hoverTurn(el, on, off, ok): pointing at el turns it over (on()) after a moment, so passing over doesn't
+  // set things turning; moving away turns it back (off()). ok(): whether it may turn now. (Real pointers only)
+  function hoverTurn(el, on, off, ok) {
+    if (!fine) return;
+    var t = 0;
+    el.addEventListener('mouseenter', function () { clearTimeout(t); t = setTimeout(function () { if (!ok || ok()) on(); }, 140); });
+    el.addEventListener('mouseleave', function () { clearTimeout(t); off(); });
+  }
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, turn: turn, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver, pill: pill, swiped: swiped, hoverTurn: hoverTurn,
     cssPull: cssPull, cssClick: cssClick, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK, OVERLAP: .7 };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();

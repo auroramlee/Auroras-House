@@ -8,6 +8,7 @@ Works picture on the back, dealt as you reach it), linking to it, in place of a 
 import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from images import hero_attrs, hero_for  # (the same picture list as the project's main image)
+from colour import ink
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
 # the order of the projects (each page's next card is the one after it; after the last, the first)
@@ -42,16 +43,6 @@ def card(slug):
     # its main image: a picture, or a video's poster (Logofolio has none: the card opens onto its colour)
     hero = re.search(r'<img[^>]* class="hero-image[^"]*" src="([^"]+)"', s) or re.search(r'data-poster-url="([^"]+)"[^>]*class="hero-image', s)
     return table.group(1), table.group(2), s[a:b - len('</div>')], hero.group(1) if hero else ''   # (the table's closing tag stays behind)
-
-def lum(h):
-    r, g, b = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
-
-def ink(h):
-    """Near-white or near-black, whichever reads on h (the same rule as js/site.js)."""
-    L = lum(h)
-    return '#f8fbf8' if 1.05 / (L + 0.05) > (L + 0.05) / 0.056 else '#0f0f0f'
 
 # Each intro card's back: the project's own Works picture (its card's poster or picture, from index.html),
 # and its video where it has one.

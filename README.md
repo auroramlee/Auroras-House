@@ -22,24 +22,28 @@ A static site in `public/`, deployed by Vercel on every push to `main` (moved of
 - `css/site.css` everything added since, in numbered sections listed at the top (foundations, page
   changes, letters, top bar, corner menus, panels, Works carousel, About/Contact, project pages, phones).
 - `js/head.js` runs before the page draws: the red loader, the screen height (`--am-vh`), the motion
-  helpers (`window.AM`: the curve, `travel`, `give`, `past`, and `closeOver` for coming back) and the
-  page-to-page View Transitions.
+  helpers (`window.AM`: the curve, `travel`, `give`, `past`, and `closeOver` for coming back), the shared
+  bits of interaction (`AM.pill` the toggles' pill, `AM.hoverTurn` cards turning over on hover, `AM.swiped`
+  telling a tap from a swipe) and the page-to-page View Transitions.
 - `js/site.js` site behaviour, one commented block per feature; the contents are listed at the top.
 - `js/panels.js` Works/About/Contact as panels: the menus, the back button, swiping, dragging, scrolling
   and the up/down keys change panel (sideways belongs to the page: the Works pictures, the colours).
 - `js/carousel.js` the Works carousel, and opening a project from it (and coming back).
 - `tools/pages.py` keeps `about.html` and `contact.html` in step with `index.html`.
 - `tools/nextcards.py` puts the next project's card at the end of each project page, in the order listed
-  at its top (add a new project there): **run it after changing any project's card** (its text, colours
-  or picture).
+  at its top (add a new project there), and the same card's face on the back of each Works card (shown on
+  hover): **run it after changing any project's card** (its text, colours or picture).
+- `tools/archive.py` the Archive: each piece's shape, and the card on its back (hover) in a colour from the
+  piece, with its details from `INFO` in the tool: **run it after adding a piece or filling in `INFO`**.
+- `tools/colour.py` the ink (black or white) that reads on a colour, for the tools.
 - `archive/` (not published) old files no longer used: Webflow's runtime, jQuery, GSAP, the web-font loader.
 - `assets/` images and videos, `fonts/` PP Mori. The Adobe Fonts kit `wzm6vjt` loads from Adobe:
   the site's domain must be on the kit's allowed list.
 
 ## Questions and search
 `python3 tools/faq.py && python3 tools/pages.py && python3 tools/faq.py` writes the About page's questions from
-one list in the tool: four decks of cards (one per topic, a 1/n → in the corner deals the next) and the FAQ data
-for search engines and AI tools. Answers still in [square brackets] are left out until written. `python3 tools/sitemap.py` writes `sitemap.xml` and `robots.txt`.
+one list in the tool: four cards with a toggle between two groups (Events, Brands; four questions each; spare
+questions kept in `SPARE`) and the FAQ data for search engines and AI tools. Answers still in [square brackets] are left out until written. `python3 tools/sitemap.py` writes `sitemap.xml` and `robots.txt`.
 The profile data (who Aurora is, services) sits in the head of index/about/contact.
 
 ## Galleries
@@ -95,5 +99,8 @@ Three rules run through all of it:
 - Anticipation: a motion you trigger (not one you drag) starts with a small wind-up the other way: the
   page's contents dip, the Works row nudges back, a project's names pull apart, the drop menu's name
   lifts, the menu spin dips, cards tip back before turning over.
-- Continuity: nothing pops in. The clock's places come out from its centre, the cursor's label grows out
-  of the cursor, pictures are wiped in by their placeholder pulling away, shapes morph into shapes.
+- Continuity: nothing pops in. The clock's places slide in from their own edge, pictures are wiped in by
+  their placeholder pulling away, shapes morph into shapes.
+- Turning over: cards show more on hover (a tap on phones) with one turn throughout: Works cards (the
+  project's card), Archive pieces (their details), About's questions (the answer) and Contact's clock (the
+  email, click to copy).

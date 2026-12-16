@@ -7,6 +7,7 @@
 """
 import html, os, re, subprocess
 from PIL import Image
+from colour import ink
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
 esc = html.escape
@@ -38,12 +39,6 @@ def colour(im):
         return (mx - mn) * (0.4 + mx)
     pick = max([x for x in counts if x[0] > total * 0.04] or counts[:1], key=lambda x: bold(x[1]))[1]
     return '#%02x%02x%02x' % pick
-
-def ink(h):
-    r, g, b = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-    L = 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
-    return '#f8fbf8' if 1.05 / (L + 0.05) > (L + 0.05) / 0.056 else '#0f0f0f'
 
 p = os.path.join(ROOT, 'index.html')
 s = open(p).read()
