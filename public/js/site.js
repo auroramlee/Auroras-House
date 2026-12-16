@@ -1076,7 +1076,7 @@ try {
     }
     function copy() {
       var text = back.getAttribute('data-copy');
-      function done() { note.textContent = 'Copied'; note.classList.add('is-done'); }
+      function done() { note.textContent = 'Copied to clipboard'; note.classList.add('is-done'); }
       function pick() { var r = d.createRange(); r.selectNodeContents(mail); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); note.textContent = 'Press ⌘C or Ctrl+C to copy'; }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, pick); else pick();
     }
