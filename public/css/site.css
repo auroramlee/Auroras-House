@@ -290,6 +290,9 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .fc-back .am-pcard-line { font-size: calc(var(--fc-w) * .062); line-height: 1.08; letter-spacing: -.02em; }
 .fc-back .am-pcard-tags { margin-bottom: calc(var(--fc-w) * .08); font-size: max(9px, calc(var(--fc-w) * .024)); }
 @media (prefers-reduced-motion: reduce) { .fc-card { transition: none; } }
+/* the Archive: each piece at its own shape, the card's height (up to the screen's width) (tools/archive.py) */
+.fc-slide[style*="--ar"] { width: min(calc(var(--fc-w) * 1.25 * var(--ar)), 100vw - 24px); }
+.fc-slide[style*="--ar"] .fc-media { aspect-ratio: var(--ar); }
 .fc-slide.is-blank .fc-media { background-color: var(--_colours---grey--300); }
 .fc-slide.is-blank:nth-child(3n + 2) .fc-media { background-color: var(--_colours---grey--400); }
 /* the names, above the picture and upside down below it, close to it */

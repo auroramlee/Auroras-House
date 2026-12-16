@@ -31,7 +31,7 @@
     [].forEach.call(root.querySelectorAll('[data-fc-set]'), function (s) { s.hidden = s.getAttribute('data-fc-set') !== name; });
     set = root.querySelector('[data-fc-set="' + name + '"]');
     slides = [].slice.call(set.children);
-    n = slides.length;
+    n = slides.length; widths = [];
     tabs.forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-fc-show') === name ? 'true' : 'false'); });
     placePill();
   }
@@ -55,6 +55,7 @@
     var pr = root._probe || (root._probe = root.appendChild(document.createElement('i')));
     pr.style.cssText = 'position:absolute;visibility:hidden;width:var(--fc-w);height:0';
     W = pr.offsetWidth || 400;
+    if (slides) measureWidths();
     placePill();
   }
 
@@ -72,42 +73,30 @@
 
   /* ---- Layout (sizes from the reference, in centre-picture widths) ---- */
   var SIDE = 0.52, GAP = 0.015;   // cards sit close together
-  // Archive: a piece opens out to its own shape as it comes into the centre (as wide as the picture is, at
-  // the card's height, up to the screen's width), pushing its neighbours aside; it's a card again as it
-  // leaves. grow(s): how much wider than a card it is at full size, in card widths
-  function grow(s) {
-    if (set.getAttribute('data-fc-set') !== 'archive') return 0;
-    var m = s._gm || (s._gm = s.querySelector('.fc-media img, .fc-media video'));
-    var r = m && (m.naturalWidth ? m.naturalWidth / m.naturalHeight : m.videoWidth ? m.videoWidth / m.videoHeight : 0);
-    if (!r) return 0;
-    var most = (innerWidth - 24) / W;                          // (a margin's width each side)
-    return Math.max(0, Math.min(r * 1.25, most) - 1);
+  // Each card's width (the Archive's pieces are their own shape: tools/archive.py), measured once a layout;
+  // where each card sits with card c in the centre: the centre one full size, the others smaller (SIDE),
+  // each a gap apart. Between two centres, everything slides from one arrangement to the other.
+  var widths = [];
+  function measureWidths() { widths = slides.map(function (s) { return s.offsetWidth || W; }); }
+  function spots(c) {
+    var X = [], half = Math.floor(n / 2), g = GAP * W, at, k;
+    X[mod(c)] = 0;
+    for (at = 0, k = 1; k <= half; k++) { at += widths[mod(c + k - 1)] * (k === 1 ? 0.5 : SIDE / 2) + g + widths[mod(c + k)] * SIDE / 2; X[mod(c + k)] = at; }
+    for (at = 0, k = 1; k < n - half; k++) { at -= widths[mod(c - k + 1)] * (k === 1 ? 0.5 : SIDE / 2) + g + widths[mod(c - k)] * SIDE / 2; X[mod(c - k)] = at; }
+    return X;
   }
-  // (once a piece's picture has loaded its shape is known: lay out again)
-  [].forEach.call(root.querySelectorAll('[data-fc-set="archive"] .fc-media img, [data-fc-set="archive"] .fc-media video'), function (m) {
-    m.addEventListener(m.tagName === 'IMG' ? 'load' : 'loadedmetadata', function () { if (set && set.getAttribute('data-fc-set') === 'archive') layout(); });
-  });
   function layout() {
-    // the two cards either side of the centre point open out by how close each is to it
-    var i0 = Math.floor(pos), f = pos - i0, s0 = slides[mod(i0)], s1 = slides[mod(i0 + 1)];
-    var e0 = grow(s0) * (1 - f), e1 = grow(s1) * f, A = (e0 + e1) / 2;
+    if (widths.length !== n) measureWidths();
+    var i0 = Math.floor(pos), f = pos - i0, A = spots(i0), B = spots(i0 + 1);
     slides.forEach(function (s, i) {
-      var d = wrap(i - pos), a = Math.abs(d), sg = d < 0 ? -1 : 1;
+      var d = wrap(i - pos), a = Math.abs(d);
       var near = Math.min(a, 1);
-      var x = sg * W * (a <= 1 ? a * (0.5 + GAP + SIDE / 2) : 0.5 + GAP + SIDE / 2 + (a - 1) * (SIDE + GAP));
-      var e = s === s0 ? e0 : s === s1 ? e1 : 0;
-      if (A || s._ge) {
-        x += W * (s === s0 ? -A * f : s === s1 ? A * (1 - f) : d < 0 ? -A * f - e0 / 2 : A * (1 - f) + e1 / 2);
-        if (e || s._ge) {
-          s._ge = e;
-          s.style.width = e ? 'calc(var(--fc-w) * ' + (1 + e).toFixed(4) + ')' : '';
-          var m = s.querySelector('.fc-media'); if (m) m.style.aspectRatio = e ? ((1 + e) / 1.25).toFixed(4) : '';
-        }
-      }
+      var x = A[i] + (B[i] - A[i]) * f;
+      if (Math.abs(B[i] - A[i]) > innerWidth * 2) x = f < 0.5 ? A[i] : B[i];   // (going round the back: no sweep across)
       var sc = 1 - (1 - SIDE) * near;
       // no fading or blurring towards the edges: a card is fully there until it has slid off the screen
       s.style.transform = 'translate(-50%,-50%) translateX(' + x.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
-      var op = Math.abs(x) - W * sc / 2 < innerWidth / 2 + 40 ? 1 : 0;
+      var op = Math.abs(x) - widths[i] * sc / 2 < innerWidth / 2 + 40 ? 1 : 0;
       s.style.filter = 'none';
       s.style.opacity = op;
       s.style.visibility = op ? 'visible' : 'hidden';
