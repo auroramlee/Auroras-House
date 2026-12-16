@@ -246,8 +246,7 @@ html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none
   padding: 4px; border-radius: 999px; background: rgb(120 120 120 / .16); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
 html.am-hold .fc-toggle,
 html.am-ld .fc-toggle { z-index: 8900; }
-.fc-toggle-pill { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 999px; background: var(--_colours---grey--900);
-  transition: transform .5s var(--am-ease), width .5s var(--am-ease); }
+.fc-toggle-pill { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 999px; background: var(--_colours---grey--900); }   /* (it moves: AM.pill) */
 .fc-toggle button {
   position: relative;
   appearance: none;
