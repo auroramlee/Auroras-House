@@ -1435,10 +1435,18 @@ try {
         c.querySelector('.am-deck-q').textContent = li.querySelector('h2').textContent;
         c.querySelector('.faq-back').textContent = li.querySelector('p').textContent;
       };
+      (function () {                                           // coming back (or reloading): the group you left showing
+        var g = AM.keep('faq'), t = g && tabs.filter(function (x) { return x.getAttribute('data-faq-show') === g; })[0];
+        if (!t || t === chosen()) return;
+        tabs.forEach(function (x) { x.setAttribute('aria-selected', x === t ? 'true' : 'false'); });
+        cards.forEach(function (c) { swap(c, g); });
+        tg.querySelector('.fc-toggle-pill').style.width = ''; placePill();   // (straight there)
+      })();
       tabs.forEach(function (t) {
         t.addEventListener('click', function () {
           if (busy || t === chosen()) return;
           var g = t.getAttribute('data-faq-show');
+          AM.keep('faq', g);
           tabs.forEach(function (x) { x.setAttribute('aria-selected', x === t ? 'true' : 'false'); });
           placePill();
           if (AM.reduce) { cards.forEach(function (c) { swap(c, g); }); return; }

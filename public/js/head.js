@@ -311,7 +311,20 @@ try {
     el.addEventListener('mouseenter', function () { clearTimeout(t); t = setTimeout(function () { if (!ok || ok()) on(); }, 140); });
     el.addEventListener('mouseleave', function () { clearTimeout(t); off(); });
   }
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, turn: turn, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver, pill: pill, swiped: swiped, hoverTurn: hoverTurn,
+  // AM.keep(key, value?): something to put back as it was when you come back to this page (back, forward or a
+  // reload): kept in this history entry's own state, alongside whatever else is there; no value: what was kept
+  var kt = 0, kv = null;
+  function keepNow() {
+    clearTimeout(kt); if (!kv) return;
+    try { var o = {}, cur = history.state || {}, x; for (x in cur) o[x] = cur[x]; for (x in kv) o[x] = kv[x]; history.replaceState(o, ''); } catch (_) {}
+    kv = null;
+  }
+  function keep(k, v) {
+    if (v === undefined) return (history.state || {})[k];
+    (kv = kv || {})[k] = v; clearTimeout(kt); kt = setTimeout(keepNow, 250);
+  }
+  addEventListener('pagehide', keepNow);                       // (leaving: whatever's still waiting, now)
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, turn: turn, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver, pill: pill, swiped: swiped, hoverTurn: hoverTurn, keep: keep,
     cssPull: cssPull, cssClick: cssClick, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK, OVERLAP: .7 };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();

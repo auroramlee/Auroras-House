@@ -74,6 +74,7 @@
   }
   function layout() {
     if (widths.length !== n) measureWidths();
+    if (booted) AM.keep('fc', { set: set.getAttribute('data-fc-set'), at: mod(Math.round(offset)) });   // (to come back to)
     var i0 = Math.floor(pos), f = pos - i0, A = spots(i0), B = spots(i0 + 1);
     slides.forEach(function (s, i) {
       var d = wrap(i - pos), a = Math.abs(d);
@@ -650,5 +651,11 @@
   layout();
   var backTo = leftFor();
   if (backTo) { backing = true; comeBack(backTo); }
+  else (function () {                                         // coming back (or reloading): the cards as you left them
+    var k = AM.keep('fc');
+    if (!k || !root.querySelector('[data-fc-set="' + k.set + '"]')) return;
+    if (k.set !== 'case') { root.querySelector('.fc-toggle-pill').style.width = ''; useSet(k.set); }   // (the pill straight there)
+    offset = pos = prevPos = clickedAt = mod(Math.round(k.at)); active = -1; measure(); layout();
+  })();
   booted = true;
 })();

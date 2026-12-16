@@ -217,6 +217,9 @@
 
   // to a page by its path (the menus, the back button): the short way round, from where the pages are
   // heading if they're already moving
+  // (the panel goes into this history entry's state alongside what's kept there: the Works position, the
+  // About group: AM.keep)
+  function withPanel(p) { var o = {}, cur = history.state || {}; for (var x in cur) o[x] = cur[x]; o.panel = p; return o; }
   function go(path, push) {
     var to = byPath(path);
     if (!to) return;
@@ -224,7 +227,7 @@
     var b = anim ? anim.target : Math.round(X);
     var s = (ORDER.indexOf(to) - ORDER.indexOf(at(b)) + ORDER.length) % ORDER.length;
     if (!s && !anim) return;
-    if (push === false) history.replaceState({ panel: to }, '', panels[to].dataset.path);
+    if (push === false) history.replaceState(withPanel(to), '', panels[to].dataset.path);
     else history.pushState({ panel: to }, '', panels[to].dataset.path);
     d.title = panels[to].dataset.title;
     tweenTo(b + (s <= ORDER.length / 2 ? s : s - ORDER.length));   // forwards from below; back from above
@@ -236,7 +239,7 @@
   }
 
   // ---- the back and forward buttons ----
-  history.replaceState({ panel: current }, '');
+  history.replaceState(withPanel(current), '');
   addEventListener('popstate', function (e) {
     var to = (e.state && e.state.panel) || byPath(location.pathname);
     if (to && to !== current) go(panels[to].dataset.path, false);
