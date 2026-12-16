@@ -262,46 +262,32 @@ try {
   // slides it across as a preview, moving away slides it back. Returns place(tab?), to call when the choice
   // changes or the bar is resized. (Pointing only with a real pointer: on a phone a first tap would count as
   // pointing, and an iPhone then holds back the tap itself.)
-  // Moving, it's a drop of ink, along its own line only: it draws in (both ends tuck in: the wind-up), its
-  // leading end shoots off towards the new tab with the back end following, so it stretches out, the front
-  // carries a little past, then it pulls together on the tab and clicks back. Caught mid-move, it starts
-  // again from wherever it is.
+  // Moving, its front end sets off first and the back end follows later, so it stretches out across the bar
+  // and draws back together on the new tab, on the site curve, never leaving the bar. Caught mid-move, it
+  // starts again from wherever it is.
   function pill(bar, tabs) {
-    var el = bar.querySelector('.fc-toggle-pill'), run = null;
-    function at(L, W) { return { transform: 'translateX(' + L.toFixed(2) + 'px)', width: Math.max(W, 4).toFixed(2) + 'px' }; }
+    var el = bar.querySelector('.fc-toggle-pill'), run = null, T = 520, LAG = 0.32;
+    function at(L, R) { return { transform: 'translateX(' + L.toFixed(2) + 'px)', width: Math.max(R - L, 4).toFixed(2) + 'px' }; }
     function place(on) {
       var t = on || tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
       if (!t || !el || !t.offsetWidth) return;
-      var L1 = t.offsetLeft, W1 = t.offsetWidth, R1 = L1 + W1;
-      var was = el.style.width ? el.getBoundingClientRect() : null, bx = bar.getBoundingClientRect();
-      var L0 = was ? was.left - bx.left - bar.clientLeft : L1, W0 = was ? was.width : W1, R0 = L0 + W0;
+      var L1 = t.offsetLeft, R1 = L1 + t.offsetWidth;
+      // (where it is now, mid-move or not: read from its own style, so the bar sliding or scaling with its
+      // page doesn't throw it out)
+      var was = !!el.style.width, cs = was && getComputedStyle(el), m = cs && cs.transform.match(/matrix\(([^)]+)\)/);
+      var L0 = was ? (m ? parseFloat(m[1].split(',')[4]) : 0) : L1, R0 = was ? L0 + parseFloat(cs.width) : R1;
       if (run) { run.cancel(); run = null; }
-      var end = at(L1, W1);
+      var end = at(L1, R1);
       el.style.transition = 'none'; el.style.transform = end.transform; el.style.width = end.width;
       tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
-      if (!was || reduce || Math.abs(L1 - L0) < 1) return;
-      var go = L1 > L0 ? 1 : -1, d = Math.abs(L1 - L0), tuck = Math.min(W0 * 0.12, 14), over = Math.min(d * 0.1, 12);
-      var lo = tabs[0].offsetLeft, hi = tabs[tabs.length - 1].offsetLeft + tabs[tabs.length - 1].offsetWidth;   // (the bar's inside)
-      // (the leading and trailing ends: right and left going right, the other way round going left)
-      function edges(lead, trail) { return go > 0 ? at(trail, lead - trail) : at(lead, trail - lead); }
-      var lead0 = go > 0 ? R0 : L0, trail0 = go > 0 ? L0 : R0, lead1 = go > 0 ? R1 : L1, trail1 = go > 0 ? L1 : R1;
-      var k = [
-        edges(lead0, trail0),
-        edges(lead0 - go * tuck, trail0 + go * tuck),                                        // draws in
-        edges(lead0 + (lead1 - lead0) * 0.8, trail0 + (trail1 - trail0) * 0.3),               // stretches out
-        // the front carries past; at the end of the bar there's no room, so it lands against the end and
-        // squashes (the back end catching up) instead
-        over && (go > 0 ? R1 + over > hi : L1 - over < lo) ? edges(lead1, trail1 + go * over * 0.8) : edges(lead1 + go * over, trail1 - go * over * 0.3),
-        edges(lead1, trail1)                                                                 // and clicks back
-      ];
-      var T = 560;
-      // (the stretch speeds up into the move and slows out of it, the two halves of the site curve, so it
-      // doesn't stop on the way)
-      k[0].offset = 0; k[0].easing = CSS;
-      k[1].offset = 0.18; k[1].easing = CURVES.cssIn;
-      k[2].offset = 0.55; k[2].easing = CURVES.cssOut;
-      k[3].offset = 0.8; k[3].easing = CSS;
-      k[4].offset = 1;
+      if (!was || reduce || Math.abs(L1 - L0) + Math.abs(R1 - R0) < 1) return;
+      var right = L1 + R1 > L0 + R0, k = [];
+      // (each end on the curve over its own stretch of the time: the front from the start, the back LAG later)
+      for (var i = 0; i <= 30; i++) {
+        var p = i / 30, front = ease(Math.min(1, p / (1 - LAG))), back = ease(Math.max(0, (p - LAG) / (1 - LAG)));
+        var fl = right ? back : front, fr = right ? front : back;
+        var f = at(L0 + (L1 - L0) * fl, R0 + (R1 - R0) * fr); f.offset = p; k.push(f);
+      }
       run = el.animate(k, { duration: T, easing: 'linear' });
       run.onfinish = function () { run = null; };
     }
