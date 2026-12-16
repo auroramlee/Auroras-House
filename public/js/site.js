@@ -1415,7 +1415,7 @@ try {
 } catch (e) { console.error('Colours', e); }
 
 /* ---- About: question cards ----
-   Hover or keyboard focus turns a card over (CSS). On touch screens a tap turns it and turns the others back;
+   A toggle chooses between two groups of four questions. Hover or keyboard focus turns a card over (CSS). On touch screens a tap turns it and turns the others back;
    a click or tap anywhere else turns them all back. */
 try {
 (function () {
@@ -1426,42 +1426,55 @@ try {
     var sx = 0, sy = 0, swiped = false;
     d.addEventListener('touchstart', function (e) { var p = e.touches[0]; sx = p.clientX; sy = p.clientY; swiped = false; }, { passive: true, capture: true });
     d.addEventListener('touchmove', function (e) { var p = e.touches[0]; if (Math.abs(p.clientX - sx) + Math.abs(p.clientY - sy) > 10) swiped = true; }, { passive: true, capture: true });
-    // each card is a deck: its counter deals the next question on (the card slides off to the left and comes
-    // back from the right with the next one, carrying a touch past and clicking back), face up
-    cards.forEach(function (c) {
-      var btn = c.querySelector('.am-deck-next'), inner = c.querySelector('.faq-inner');
-      var deck = [].map.call(c.querySelectorAll('.am-deck > li'), function (li) { return [li.querySelector('h2').textContent, li.querySelector('p').textContent]; });
-      var i = 0, busy = false;
-      if (!btn) return;
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        if (busy) return;
-        busy = true; i = (i + 1) % deck.length;   // (turned over or not, it leaves as it is)
-        var w = c.offsetWidth + 24, t0 = performance.now(), OUT = 480, IN = 620;
-        (function f(now) {
-          var ms = now - t0;
-          if (ms < OUT) inner.style.translate = (-w * AM.travel(ms, OUT, 0.04, 0)).toFixed(1) + 'px 0';
-          else {
-            if (!inner.dataset.swapped) {
-              // off the card: face up for the next one, at once (no turn), and kept face up under the pointer
-              inner.dataset.swapped = 1;
-              inner.style.setProperty('transition', 'none', 'important');   // (beats the stylesheet's turn)
-              c.classList.remove('is-flipped'); c.classList.add('am-fresh'); c.blur();
-              void inner.offsetWidth;
-              inner.style.removeProperty('transition');
-              c.querySelector('.am-deck-q').textContent = deck[i][0];
-              c.querySelector('.faq-back').textContent = deck[i][1];
-              btn.querySelector('.am-deck-n').textContent = (i + 1) + '/' + deck.length;
-            }
-            inner.style.translate = (w * (1 - AM.travel(ms - OUT, IN, 0, 0.04))).toFixed(1) + 'px 0';
-          }
-          if (ms < OUT + IN) requestAnimationFrame(f);
-          else { inner.style.translate = ''; delete inner.dataset.swapped; busy = false; }
-        })(t0);
+    // the toggle (the same as Works'): its pill sits behind the group showing, slides to whichever you point
+    // at, and choosing the other group turns the cards over, from the middle outwards, to its questions
+    var tg = d.querySelector('.am-faq-toggle');
+    if (tg && cards.length) {
+      var tabs = [].slice.call(tg.querySelectorAll('[data-faq-show]')), pill = tg.querySelector('.fc-toggle-pill'), busy = false;
+      var chosen = function () { return tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0]; };
+      var placePill = function (t) {
+        t = t || chosen(); if (!t || !pill || !t.offsetWidth) return;
+        pill.style.width = t.offsetWidth + 'px'; pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+        tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
+      };
+      // (its words on the same line as the name in the top bar: where Works' toggle has been put)
+      var line = function () { var w = d.querySelector('[data-fc] .fc-toggle'); if (w && w.style.top) tg.style.top = w.style.top; placePill(); };
+      line(); addEventListener('load', line); addEventListener('resize', line); if (d.fonts) d.fonts.ready.then(line);
+      new MutationObserver(line).observe(d.documentElement, { attributes: true, attributeFilter: ['data-panel'] });
+      if (AM.fine) {
+        tabs.forEach(function (x) { x.addEventListener('mouseenter', function () { placePill(x); }); });
+        tg.addEventListener('mouseleave', function () { placePill(); });
+      }
+      var swap = function (c, g) {                              // (edge on: face up at once, the new question)
+        var inner = c.querySelector('.faq-inner'), li = c.querySelector('.am-deck [data-group="' + g + '"]');
+        inner.style.setProperty('transition', 'none', 'important');
+        c.classList.remove('is-flipped'); c.blur(); void inner.offsetWidth; inner.style.removeProperty('transition');
+        c.querySelector('.am-deck-q').textContent = li.querySelector('h2').textContent;
+        c.querySelector('.faq-back').textContent = li.querySelector('p').textContent;
+      };
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          if (busy || t === chosen()) return;
+          var g = t.getAttribute('data-faq-show');
+          tabs.forEach(function (x) { x.setAttribute('aria-selected', x === t ? 'true' : 'false'); });
+          placePill();
+          if (AM.reduce) { cards.forEach(function (c) { swap(c, g); }); return; }
+          busy = true;
+          var mid = (cards.length - 1) / 2, OUT = 260, IN = 420, STEP = 80, left = cards.length;
+          cards.forEach(function (c, i) {
+            var wait = Math.floor(Math.abs(i - mid)) * STEP, tf = 'perspective(2400px) rotateY(';
+            c.animate([{ transform: tf + '0deg)' }, { offset: 0.15, transform: tf + '-8deg)' }, { transform: tf + '90deg)' }],
+              { duration: OUT, delay: wait, easing: 'cubic-bezier(.66,0,1,1)', fill: 'both' }).onfinish = function (e) {
+              swap(c, g);
+              var back = c.animate([{ transform: tf + '-90deg)' }, { transform: tf + '6deg)', offset: 0.7 }, { transform: tf + '0deg)' }],
+                { duration: IN, easing: AM.css });
+              e.target.cancel();
+              back.onfinish = function () { if (!--left) busy = false; };
+            };
+          });
+        });
       });
-      btn.addEventListener('mouseleave', function () { c.classList.remove('am-fresh'); });
-      c.addEventListener('mouseleave', function () { c.classList.remove('am-fresh'); });
-    });
+    }
     cards.forEach(function (c) {
       c.addEventListener('click', function () {
         if (AM.fine || swiped) return;   // a swipe that ends on a card isn't a tap

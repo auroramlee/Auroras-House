@@ -337,15 +337,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .faq-card:is(:focus-visible, .is-flipped) .faq-back { visibility: visible; transition-delay: 0s; }
 @media (hover: hover) and (pointer: fine) { .faq-card:hover .faq-back { visibility: visible; transition-delay: 0s; } }
 @media (prefers-reduced-motion: reduce) { .faq-inner { transition: none; } }
-/* each card is a deck (tools/faq.py): its topic, the question, and a 1/n → in the corner that deals the next
-   one on (js: About cards). Just dealt, it stays face up under the pointer until the pointer moves off the
-   counter (.am-fresh) */
-.am-deck-group { display: block; margin-bottom: 1.2em; opacity: .55; }
 .am-deck-q { display: block; }
-.am-deck-next { position: absolute; left: 0; bottom: 0; z-index: 2; padding: clamp(12px, 1.6vw, 24px) clamp(16px, 2.2vw, 36px); border: 0; background: none;
-  color: var(--_colours---grey--900); font: 600 11px/1 'PP Mori', sans-serif; letter-spacing: .06em; cursor: pointer; }
-.faq-card.am-fresh .faq-inner { transform: none !important; }
-.faq-card.am-fresh .faq-back { visibility: hidden !important; }
 
 /* Contact (the Figma at 1440 x 900): the clock is a wide panel over columns 2–5, lined up with About's
    cards (same top, same height); the paragraph sits under it in columns 2–3 */
@@ -457,7 +449,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
   .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; }
   .top-bar .nav-name-link,
   .top-bar .nav-name { display: none !important; }
-  html[data-panel="works"] .top-bar .nav-info { display: none !important; }
+  html:is([data-panel="works"], [data-panel="about"]) .top-bar .nav-info { display: none !important; }
   .fc-toggle { left: auto; right: var(--_layout---grid-margin); transform: none; top: 14px !important; }
   .fc-toggle button { padding: 11px 14px 9px; white-space: nowrap; }
   .fc { --fc-w: min(62vw, calc((100svh - 260px) / 1.25)); }

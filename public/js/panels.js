@@ -196,7 +196,7 @@
   // at its edge)
   var FOLLOW = {
     works: '.fc-toggle, .fc-stage',
-    about: '.faq-card, .screen-about .screen-copy',
+    about: '.am-faq-toggle, .faq-card, .screen-about .screen-copy',
     contact: '.tz-wrap, .screen-contact .contact-text'
   };
   function windUp(page, y) {
