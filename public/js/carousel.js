@@ -51,7 +51,10 @@
   if (toggleBar) toggleBar.addEventListener('mouseleave', function () { placePill(); });
 
   function measure() {
-    W = slides[0].offsetWidth || parseFloat(getComputedStyle(slides[0]).width) || 400;
+    // (a card's width, from a probe: the centre card may be opened out to its own shape)
+    var pr = root._probe || (root._probe = root.appendChild(document.createElement('i')));
+    pr.style.cssText = 'position:absolute;visibility:hidden;width:var(--fc-w);height:0';
+    W = pr.offsetWidth || 400;
     placePill();
   }
 
@@ -69,11 +72,38 @@
 
   /* ---- Layout (sizes from the reference, in centre-picture widths) ---- */
   var SIDE = 0.52, GAP = 0.015;   // cards sit close together
+  // Archive: a piece opens out to its own shape as it comes into the centre (as wide as the picture is, at
+  // the card's height, up to the screen's width), pushing its neighbours aside; it's a card again as it
+  // leaves. grow(s): how much wider than a card it is at full size, in card widths
+  function grow(s) {
+    if (set.getAttribute('data-fc-set') !== 'archive') return 0;
+    var m = s._gm || (s._gm = s.querySelector('.fc-media img, .fc-media video'));
+    var r = m && (m.naturalWidth ? m.naturalWidth / m.naturalHeight : m.videoWidth ? m.videoWidth / m.videoHeight : 0);
+    if (!r) return 0;
+    var most = (innerWidth - 24) / W;                          // (a margin's width each side)
+    return Math.max(0, Math.min(r * 1.25, most) - 1);
+  }
+  // (once a piece's picture has loaded its shape is known: lay out again)
+  [].forEach.call(root.querySelectorAll('[data-fc-set="archive"] .fc-media img, [data-fc-set="archive"] .fc-media video'), function (m) {
+    m.addEventListener(m.tagName === 'IMG' ? 'load' : 'loadedmetadata', function () { if (set && set.getAttribute('data-fc-set') === 'archive') layout(); });
+  });
   function layout() {
+    // the two cards either side of the centre point open out by how close each is to it
+    var i0 = Math.floor(pos), f = pos - i0, s0 = slides[mod(i0)], s1 = slides[mod(i0 + 1)];
+    var e0 = grow(s0) * (1 - f), e1 = grow(s1) * f, A = (e0 + e1) / 2;
     slides.forEach(function (s, i) {
       var d = wrap(i - pos), a = Math.abs(d), sg = d < 0 ? -1 : 1;
       var near = Math.min(a, 1);
       var x = sg * W * (a <= 1 ? a * (0.5 + GAP + SIDE / 2) : 0.5 + GAP + SIDE / 2 + (a - 1) * (SIDE + GAP));
+      var e = s === s0 ? e0 : s === s1 ? e1 : 0;
+      if (A || s._ge) {
+        x += W * (s === s0 ? -A * f : s === s1 ? A * (1 - f) : d < 0 ? -A * f - e0 / 2 : A * (1 - f) + e1 / 2);
+        if (e || s._ge) {
+          s._ge = e;
+          s.style.width = e ? 'calc(var(--fc-w) * ' + (1 + e).toFixed(4) + ')' : '';
+          var m = s.querySelector('.fc-media'); if (m) m.style.aspectRatio = e ? ((1 + e) / 1.25).toFixed(4) : '';
+        }
+      }
       var sc = 1 - (1 - SIDE) * near;
       // no fading or blurring towards the edges: a card is fully there until it has slid off the screen
       s.style.transform = 'translate(-50%,-50%) translateX(' + x.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';

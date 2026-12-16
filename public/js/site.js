@@ -984,7 +984,7 @@ try {
     if (sq._emerging && !sq.classList.contains('is-ready')) return;   // (coming out from the centre: leave them be)
     // works for any rectangle, not just a square
     var now = new Date(), W = sq.clientWidth, H = sq.clientHeight, hw = W / 2, hh = H / 2, inset = Math.max(10, Math.min(W, H) * 0.035), gap = Math.max(6, Math.min(W, H) * 0.02);
-    var labels = [].slice.call(sq.querySelectorAll('.tz-label:not(.tz-cursor)')), placed = [];
+    var labels = [].slice.call(sq.querySelectorAll('.tz-label')), placed = [];
     labels.forEach(function (el) {
       var p = parts(el.getAttribute('data-tz'), now), mins = p.h * 60 + p.m;
       var time = el.querySelector('.tz-time'), city = el.querySelector('.tz-city');
@@ -1025,7 +1025,7 @@ try {
       return;
     }
     sq._emerging = true;
-    var labels = [].slice.call(sq.querySelectorAll('.tz-label:not(.tz-cursor)')), to = labels.map(function (el) { return [el.style.left, el.style.top, el.style.transform]; });
+    var labels = [].slice.call(sq.querySelectorAll('.tz-label')), to = labels.map(function (el) { return [el.style.left, el.style.top, el.style.transform]; });
     var cx = sq.clientWidth / 2, cy = sq.clientHeight / 2;
     labels.forEach(function (el) { el.style.left = (cx - el.offsetWidth / 2) + 'px'; el.style.top = (cy - el.offsetHeight / 2) + 'px'; el.style.transform = 'none'; });
     sq.offsetWidth;                                            // (start them there: drawn there for a frame first,
@@ -1051,56 +1051,46 @@ try {
     if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { place(sq); });
   }
 
-  /* Pointing into the panel: the place where it's the time you're pointing at. The panel is a 24-hour
-     clock face (midnight at the top, round clockwise), so the angle from its centre to the cursor is a
-     time of day; a label follows the cursor with the place in the world where it is about that time now,
-     and its real local time. (Only with a mouse or trackpad.) */
-  var WORLD = [
-    ['Pago Pago', 'Pacific/Pago_Pago'], ['Honolulu', 'Pacific/Honolulu'], ['Anchorage', 'America/Anchorage'],
-    ['Los Angeles', 'America/Los_Angeles'], ['Denver', 'America/Denver'], ['Mexico City', 'America/Mexico_City'],
-    ['New York', 'America/New_York'], ['Halifax', 'America/Halifax'], ["St John's", 'America/St_Johns'],
-    ['São Paulo', 'America/Sao_Paulo'], ['South Georgia', 'Atlantic/South_Georgia'], ['Azores', 'Atlantic/Azores'],
-    ['Reykjavík', 'Atlantic/Reykjavik'], ['London', 'Europe/London'], ['Paris', 'Europe/Paris'], ['Lagos', 'Africa/Lagos'],
-    ['Cairo', 'Africa/Cairo'], ['Athens', 'Europe/Athens'], ['Istanbul', 'Europe/Istanbul'], ['Nairobi', 'Africa/Nairobi'],
-    ['Tehran', 'Asia/Tehran'], ['Dubai', 'Asia/Dubai'], ['Kabul', 'Asia/Kabul'], ['Karachi', 'Asia/Karachi'],
-    ['Mumbai', 'Asia/Kolkata'], ['Kathmandu', 'Asia/Kathmandu'], ['Dhaka', 'Asia/Dhaka'], ['Yangon', 'Asia/Yangon'],
-    ['Bangkok', 'Asia/Bangkok'], ['Singapore', 'Asia/Singapore'], ['Hong Kong', 'Asia/Hong_Kong'], ['Tokyo', 'Asia/Tokyo'],
-    ['Adelaide', 'Australia/Adelaide'], ['Sydney', 'Australia/Sydney'], ['Nouméa', 'Pacific/Noumea'],
-    ['Auckland', 'Pacific/Auckland'], ['Tonga', 'Pacific/Tongatapu'], ['Kiritimati', 'Pacific/Kiritimati']
-  ];
-  function pointer(sq) {
-    if (!AM.fine) return;
-    var tip = d.createElement('div'); tip.className = 'tz-label tz-cursor'; tip.setAttribute('aria-hidden', 'true');
-    tip.innerHTML = '<span class="tz-time"></span><span class="tz-city"></span>';
-    sq.appendChild(tip);
-    var time = tip.querySelector('.tz-time'), city = tip.querySelector('.tz-city'), shown = '', cache = null, cacheAt = 0;
-    function now() {                                   // every place's minutes past midnight now (worked out once a few seconds)
-      var t = Date.now();
-      if (!cache || t - cacheAt > 5000) { var n = new Date(t); cache = WORLD.map(function (w) { var p = parts(w[1], n); return [w[0], p.h * 60 + p.m]; }); cacheAt = t; }
-      return cache;
+  /* Pointing at the panel turns it over to a card to get in touch (CSS: .is-turned), after a moment, so
+     passing over doesn't set it turning; on a phone a tap turns it, and a tap anywhere else turns it back.
+     Clicking the email copies it. */
+  function turner(sq) {
+    var wrap = sq.parentNode, back = wrap.querySelector('.tz-back');
+    if (!back) return;
+    var mail = back.querySelector('.tz-mail'), note = back.querySelector('.tz-copy-note'), t = 0;
+    if (!AM.fine) note.textContent = 'Tap to copy';
+    var said = note.textContent;
+    function turn(on) {
+      wrap.classList.toggle('is-turned', on);
+      back.setAttribute('aria-hidden', on ? 'false' : 'true');
+      [].forEach.call(back.querySelectorAll('a, button'), function (x) { x.tabIndex = on ? 0 : -1; });
+      if (!on) note.textContent = said;
     }
-    sq.addEventListener('mousemove', function (e) {
-      var r = sq.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      var a = Math.atan2(x - r.width / 2, -(y - r.height / 2)); if (a < 0) a += Math.PI * 2;
-      var want = a / (Math.PI * 2) * 1440, best = null, bd = 1e9;
-      now().forEach(function (c) { var dd = Math.abs(c[1] - want); dd = Math.min(dd, 1440 - dd); if (dd < bd) { bd = dd; best = c; } });
-      var txt = pad(Math.floor(best[1] / 60)) + ':' + pad(best[1] % 60);
-      if (best[0] !== shown) {
-        shown = best[0]; city.textContent = best[0];
-        if (window.AMFlip && time.querySelector('.am-ch')) AMFlip.to(time, txt); else time.textContent = txt;
-      }
-      // beside the cursor, on whichever side has room
-      var w = tip.offsetWidth, h = tip.offsetHeight, L = x + 16, T = y + 14;
-      if (L + w > r.width - 8) L = x - 16 - w;
-      if (T + h > r.height - 8) T = y - 14 - h;
-      tip.style.left = L + 'px'; tip.style.top = T + 'px';
-      tip.style.transformOrigin = (L < x ? '100%' : '0%') + ' ' + (T < y ? '100%' : '0%');   // (it grows out of the cursor)
-      tip.classList.add('is-on');
+    if (AM.fine) {
+      wrap.addEventListener('mouseenter', function () { clearTimeout(t); t = setTimeout(function () { turn(true); }, 140); });
+      wrap.addEventListener('mouseleave', function () { clearTimeout(t); turn(false); });
+    } else {
+      var sx = 0, sy = 0, swiped = false;
+      d.addEventListener('touchstart', function (e) { var p = e.touches[0]; sx = p.clientX; sy = p.clientY; swiped = false; }, { passive: true, capture: true });
+      d.addEventListener('touchmove', function (e) { var p = e.touches[0]; if (Math.abs(p.clientX - sx) + Math.abs(p.clientY - sy) > 10) swiped = true; }, { passive: true, capture: true });
+      d.addEventListener('click', function (e) {
+        if (swiped) return;
+        var inside = wrap.contains(e.target);
+        if (!inside) { turn(false); return; }
+        if (!wrap.classList.contains('is-turned')) turn(true);
+        else if (!e.target.closest('a, button')) turn(false);
+      });
+    }
+    wrap.addEventListener('focusin', function () { turn(true); });
+    wrap.addEventListener('focusout', function (e) { if (!wrap.contains(e.relatedTarget)) turn(false); });
+    mail.addEventListener('click', function () {
+      var text = mail.getAttribute('data-copy');
+      function done() { note.textContent = 'Copied'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, pick); else pick();
+      function pick() { var r = d.createRange(); r.selectNodeContents(mail); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); note.textContent = 'Press ⌘C or Ctrl+C to copy'; }
     });
-    sq.addEventListener('mouseleave', function () { tip.classList.remove('is-on'); });
-    setTimeout(function () { if (window.AMFlip) { time.textContent = '00:00'; AMFlip.split(time); shown = ''; } }, 60);
   }
-  var sq0 = d.querySelector('[data-tz-square]'); if (sq0) pointer(sq0);
+  var sq0 = d.querySelector('[data-tz-square]'); if (sq0) turner(sq0);
   init();
 })();
 } catch (e) { console.error('Contact clock', e); }
@@ -1158,7 +1148,7 @@ try {
         { pairs: JSON.parse(pc.dataset.pairs), ink: [].slice.call(pc.querySelectorAll('.am-pcard-corner, .am-pcard-line, .am-pcard-tags dt, .am-pcard-tags dd')) });
     });
     var sq = d.querySelector('.screen-contact [data-tz-square]'), cards = d.querySelectorAll('.screen-about .faq-card');
-    if (sq) setup(d.querySelector('.screen-contact'), 'contact', [[sq]], ['#fff59e', '#e81900']);
+    if (sq) setup(d.querySelector('.screen-contact'), 'contact', [[sq].concat([].slice.call(sq.parentNode.querySelectorAll('.tz-back')))], ['#fff59e', '#e81900']);
     if (cards.length) setup(d.querySelector('.screen-about'), 'about',
       [].map.call(cards, function (c) { return [].slice.call(c.querySelectorAll('.faq-face')); }), null);   // About: only Wada's pairs
   }
@@ -1175,7 +1165,7 @@ try {
 
     // a layer: the page, or one card / the panel. faces[0] is what you see; a card's back gets the colour
     // only once a sweep is done (repainting a hidden back every frame makes Chrome flash it through)
-    function layer(faces, k, lag) { return { faces: faces, box: faces[0].closest('.faq-card, .am-pcard') || faces[0], k: k, lag: lag, base: '', sweeps: [] }; }
+    function layer(faces, k, lag) { return { faces: faces, box: faces[0].closest('.faq-card, .am-pcard, .tz-wrap') || faces[0], k: k, lag: lag, base: '', sweeps: [] }; }
     var P = layer([page], 0, 0);
     var CARDS = panels.map(function (f, i) { return layer(f, 1, 0.06 + i * 0.07); });
     var ALL = [P].concat(CARDS);
