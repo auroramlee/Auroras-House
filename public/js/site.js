@@ -1059,44 +1059,45 @@ try {
     if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { place(sq); });
   }
 
-  /* Pointing at the panel turns it over to a card to get in touch (CSS: .is-turned), after a moment, so
-     passing over doesn't set it turning; on a phone a tap turns it, and a tap anywhere else turns it back.
-     Clicking the email copies it. */
+  /* Pointing at the panel turns it over to your email (CSS: .is-turned), after a moment, so passing over
+     doesn't set it turning; on a phone a tap turns it, and a tap anywhere else turns it back. A click (or
+     tap) anywhere on the email side copies it, and it says so. */
   function turner(sq) {
     var wrap = sq.parentNode, back = wrap.querySelector('.tz-back');
     if (!back) return;
     var mail = back.querySelector('.tz-mail'), note = back.querySelector('.tz-copy-note'), t = 0;
-    if (!AM.fine) note.textContent = 'Tap to copy';
-    var said = note.textContent;
+    var said = AM.fine ? 'Click to copy' : 'Tap to copy';
+    note.textContent = said;
     function turn(on) {
       wrap.classList.toggle('is-turned', on);
       back.setAttribute('aria-hidden', on ? 'false' : 'true');
-      [].forEach.call(back.querySelectorAll('a, button'), function (x) { x.tabIndex = on ? 0 : -1; });
-      if (!on) note.textContent = said;
+      back.tabIndex = on ? 0 : -1;
+      if (!on) { note.textContent = said; note.classList.remove('is-done'); }
+    }
+    function copy() {
+      var text = back.getAttribute('data-copy');
+      function done() { note.textContent = 'Copied ✓'; note.classList.add('is-done'); }
+      function pick() { var r = d.createRange(); r.selectNodeContents(mail); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); note.textContent = 'Press ⌘C or Ctrl+C to copy'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, pick); else pick();
     }
     if (AM.fine) {
       wrap.addEventListener('mouseenter', function () { clearTimeout(t); t = setTimeout(function () { turn(true); }, 140); });
       wrap.addEventListener('mouseleave', function () { clearTimeout(t); turn(false); });
+      back.addEventListener('click', copy);
     } else {
       var sx = 0, sy = 0, swiped = false;
       d.addEventListener('touchstart', function (e) { var p = e.touches[0]; sx = p.clientX; sy = p.clientY; swiped = false; }, { passive: true, capture: true });
       d.addEventListener('touchmove', function (e) { var p = e.touches[0]; if (Math.abs(p.clientX - sx) + Math.abs(p.clientY - sy) > 10) swiped = true; }, { passive: true, capture: true });
       d.addEventListener('click', function (e) {
         if (swiped) return;
-        var inside = wrap.contains(e.target);
-        if (!inside) { turn(false); return; }
-        if (!wrap.classList.contains('is-turned')) turn(true);
-        else if (!e.target.closest('a, button')) turn(false);
+        if (!wrap.contains(e.target)) turn(false);
+        else if (!wrap.classList.contains('is-turned')) turn(true);
+        else copy();
       });
     }
+    back.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copy(); } });
     wrap.addEventListener('focusin', function () { turn(true); });
     wrap.addEventListener('focusout', function (e) { if (!wrap.contains(e.relatedTarget)) turn(false); });
-    mail.addEventListener('click', function () {
-      var text = mail.getAttribute('data-copy');
-      function done() { note.textContent = 'Copied'; }
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, pick); else pick();
-      function pick() { var r = d.createRange(); r.selectNodeContents(mail); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); note.textContent = 'Press ⌘C or Ctrl+C to copy'; }
-    });
   }
   var sq0 = d.querySelector('[data-tz-square]'); if (sq0) turner(sq0);
   init();

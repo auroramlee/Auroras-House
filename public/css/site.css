@@ -367,8 +367,8 @@ html.am-ld .fc-toggle { z-index: 8900; }
 .tz-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: flex-start; color: var(--_colours---grey--900);
   font-family: PP Mori, sans-serif; text-transform: uppercase; white-space: nowrap; line-height: 1; transform-origin: 0 0; opacity: 0; }
 .tz-square.is-ready .tz-label { opacity: 1; transition: left .55s var(--am-ease), top .55s var(--am-ease), transform .55s var(--am-ease), opacity .3s var(--am-ease); }
-/* pointing at the panel (or tapping it, on a phone) turns it over to a card to get in touch: the email,
-   large (click to copy), Instagram and the CV; the same turn as the other cards (js: clock panel) */
+/* pointing at the panel (or tapping it, on a phone) turns it over to your email, large: a click anywhere
+   on it copies it (and says so); the same turn as the other cards (js: clock panel) */
 .tz-wrap { position: relative; perspective: 2400px; }
 .tz-square, .tz-back { backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .6s var(--am-ease); }
 .tz-square, .tz-back { transition: transform .6s linear(0, 0, -0.003, -0.007, -0.014, -0.023, -0.032, -0.04, -0.046, -0.049, -0.05, -0.049, -0.047, -0.043, -0.036, -0.027, -0.015, 0.002, 0.025, 0.056, 0.101, 0.168, 0.281, 0.464, 0.617, 0.712, 0.777, 0.826, 0.864, 0.895, 0.92, 0.942, 0.96, 0.975, 0.988, 0.998, 1.008, 1.015, 1.022, 1.027, 1.031, 1.035, 1.037, 1.039, 1.04, 1.04, 1.04, 1.038, 1.036, 1.033, 1.029, 1.025, 1.02, 1.016, 1.011, 1.007, 1.004, 1.002, 1.001, 1, 1); }
@@ -377,14 +377,12 @@ html.am-ld .fc-toggle { z-index: 8900; }
   transform: rotateY(-180deg); visibility: hidden; transition-property: transform, visibility; transition-delay: 0s, .3s; }
 .tz-wrap.is-turned .tz-square { transform: rotateY(180deg); }
 .tz-wrap.is-turned .tz-back { transform: none; visibility: visible; transition-delay: 0s, 0s; }
+.tz-back { justify-content: center; gap: clamp(10px, 1.6cqi, 24px); cursor: copy; outline: none; }
 .tz-back p { margin: 0; }
-.tz-back-corner, .tz-copy-note, .tz-back-links { font: 600 11px/1.3 "PP Mori", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
-.tz-back-corner.is-bottom { align-self: flex-end; transform: rotate(180deg); }
-.tz-mail { margin: auto 0 0; padding: 0; border: 0; background: none; color: inherit; cursor: copy; text-align: left;
-  font: 400 min(7.4cqi, 72px)/1 "PP Mori", sans-serif; letter-spacing: -.03em; }
-.tz-copy-note { margin-top: 10px !important; opacity: .55; }
-.tz-back-links { display: flex; gap: 24px; margin: 0 0 auto !important; padding-top: clamp(16px, 2.4vw, 36px); }
-.tz-back-links a { color: inherit; text-decoration: none; }
+.tz-mail { font: 400 min(7.4cqi, 72px)/1 "PP Mori", sans-serif; letter-spacing: -.03em; }
+.tz-copy-note { font: 400 clamp(16px, 3.2cqi, 30px)/1.1 "PP Mori", sans-serif; letter-spacing: -.01em; opacity: .6; transition: opacity .3s var(--am-ease); }
+.tz-copy-note.is-done { opacity: 1; }
+.tz-back:focus-visible { outline: 1px solid currentColor; outline-offset: -8px; }
 @media (prefers-reduced-motion: reduce) { .tz-square, .tz-back { transition-duration: 0s; } }
 /* the same type as the name and clock in the top bar; dark on the red panel */
 .tz-time,
