@@ -331,7 +331,7 @@ try {
   console.error('Red curtain loader', e);
 }
 
-/* ---- Shorten the corner titles if they would run into the top bar (your name, the time): to a short form
+/* ---- Shorten the corner titles if they would run into your name or the time (bottom left): to a short form
    (House of Joy: HoJ) or their first three letters ---- */
 try {
   (function () {
@@ -344,7 +344,10 @@ try {
       if (p.textContent !== p.dataset.full) { p.textContent = p.dataset.full; p.removeAttribute('data-am-split'); }
       return p;
     }
+    var H = document.documentElement;
     function fit() {
+      // (not while the loading curtain is up: the titles aren't in their corners yet)
+      if (H.classList.contains('am-ld') || H.classList.contains('am-hold')) return;
       if (!nav.length) nav = [leaf(/aurora\s+moruzzi/i), leaf(/\b(GMT|BST)\b/)].filter(Boolean);
       var ps = [].map.call(document.querySelectorAll('.title-row p'), full);
       if (!ps.length || !nav.length) return;
@@ -358,6 +361,7 @@ try {
     fit(); setTimeout(fit, 400);
     if (document.fonts) document.fonts.ready.then(fit);
     addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fit, 60); });
+    new MutationObserver(function () { clearTimeout(t); t = setTimeout(fit, 60); }).observe(H, { attributes: true, attributeFilter: ['class'] });
   })();
 } catch (e) {
   console.error('Shorten corner titles', e);
@@ -1010,13 +1014,13 @@ try {
       else if (edge === 'right') { L = W - depth; T = along - w / 2; R = 90; }
       else if (edge === 'bottom') { L = along + w / 2; T = H - depth; R = 180; }
       else { L = depth; T = along + w / 2; R = -90; }
-      el.style.left = L + 'px'; el.style.top = T + 'px'; el.style.transform = 'rotate(' + R + 'deg)';
+      el.style.left = L + 'px'; el.style.top = T + 'px'; el.style.transform = 'rotate(' + R + 'deg)'; el.dataset.edge = edge;
       el.setAttribute('aria-label', city.textContent + ' ' + txt);
     });
     if (!sq.classList.contains('is-ready')) emerge(sq);
   }
-  // The first time the panel is on screen, the places come out from its centre to their edges (rather than
-  // simply appearing there), one after another
+  // The first time the panel is on screen, the places slide in from the edge they sit on (from just past
+  // it, the panel cutting them off), one after another
   function emerge(sq) {
     var H = d.documentElement;
     if (sq._emerging || !sq.clientWidth || (H.classList.contains('page-panels') && H.dataset.panel !== 'contact')) return;
@@ -1025,14 +1029,18 @@ try {
       return;
     }
     sq._emerging = true;
-    var labels = [].slice.call(sq.querySelectorAll('.tz-label')), to = labels.map(function (el) { return [el.style.left, el.style.top, el.style.transform]; });
-    var cx = sq.clientWidth / 2, cy = sq.clientHeight / 2;
-    labels.forEach(function (el) { el.style.left = (cx - el.offsetWidth / 2) + 'px'; el.style.top = (cy - el.offsetHeight / 2) + 'px'; el.style.transform = 'none'; });
+    var labels = [].slice.call(sq.querySelectorAll('.tz-label')), to = labels.map(function (el) { return [el.style.left, el.style.top]; });
+    var OUT = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
+    sq.style.overflow = 'clip';
+    labels.forEach(function (el) {                             // (each moved out past its edge by its own depth and a little)
+      var o = OUT[el.dataset.edge] || [0, 0], by = el.offsetHeight + 40;
+      el.style.left = (parseFloat(el.style.left) + o[0] * by) + 'px'; el.style.top = (parseFloat(el.style.top) + o[1] * by) + 'px';
+    });
     sq.offsetWidth;                                            // (start them there: drawn there for a frame first,
     requestAnimationFrame(function () { requestAnimationFrame(function () {   // as the panel may only just be showing)
       sq.classList.add('is-ready');
-      labels.forEach(function (el, i) { el.style.transitionDelay = (i * 0.035) + 's'; el.style.left = to[i][0]; el.style.top = to[i][1]; el.style.transform = to[i][2]; });
-      setTimeout(function () { labels.forEach(function (el) { el.style.transitionDelay = ''; }); }, 1200);
+      labels.forEach(function (el, i) { el.style.transitionDelay = (i * 0.05) + 's'; el.style.left = to[i][0]; el.style.top = to[i][1]; });
+      setTimeout(function () { labels.forEach(function (el) { el.style.transitionDelay = ''; }); sq.style.overflow = ''; }, 1200);
     }); });
   }
   function init() {
