@@ -149,7 +149,9 @@ html.am-closing::view-transition-new(root) { animation: none; }
 
 /* 4. Top bar: name and clock, top right; nothing to click, so taps go through to what's underneath ---- */
 .top-bar { pointer-events: none; }
-.top-bar .nav-info { grid-column: 1 / -1 !important; display: flex !important; justify-content: flex-end; align-items: center; gap: 40px; }
+.top-bar .nav-info { grid-column: 1 / -1 !important; display: flex !important; justify-content: flex-start; align-items: center; gap: 40px; }
+/* the name and time sit in the bottom left corner (lined up with the corner menu opposite: js) */
+body .top-bar { inset: auto 0 calc(0px - var(--am-vv-gap, 0px)) 0 !important; }
 .top-bar .nav-info > * { flex: 0 0 auto !important; width: auto !important; max-width: none !important; }
 .top-bar .nav-name-link,
 .top-bar .nav-time { pointer-events: none; cursor: default; }
@@ -237,10 +239,11 @@ html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none
   user-select: none;
   -webkit-user-select: none;
 }
-/* the toggle, Case studies / Archive: the dark pill slides to the chosen one; its words sit on the same
-   baseline as the name in the top bar (js) */
-.fc-toggle { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 9100; display: inline-flex;
-  padding: 4px; border-radius: 999px; background: var(--_colours---grey--200); }
+/* the toggle, Case studies / Archive (and About's): in the top right corner, on a see-through grey so it
+   sits the same on any page colour; the dark pill slides to the chosen one; its words sit on the same
+   baseline as the corner menu's first line (js) */
+.fc-toggle { position: fixed; top: 16px; right: var(--_layout---grid-margin); z-index: 9100; display: inline-flex;
+  padding: 4px; border-radius: 999px; background: rgb(120 120 120 / .16); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
 html.am-hold .fc-toggle,
 html.am-ld .fc-toggle { z-index: 8900; }
 .fc-toggle-pill { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 999px; background: var(--_colours---grey--900);
@@ -461,8 +464,8 @@ html.am-ld .fc-toggle { z-index: 8900; }
   .top-bar .nav-info { flex-direction: column; align-items: flex-end; gap: 2px; }
   .top-bar .nav-name-link,
   .top-bar .nav-name { display: none !important; }
-  html:is([data-panel="works"], [data-panel="about"]) .top-bar .nav-info { display: none !important; }
-  .fc-toggle { left: auto; right: var(--_layout---grid-margin); transform: none; top: 14px !important; }
+  html:is([data-panel="about"], [data-panel="contact"]) .top-bar .nav-info { display: none !important; }   /* (their links sit in that corner) */
+  .fc-toggle { top: 14px !important; }
   .fc-toggle button { padding: 11px 14px 9px; white-space: nowrap; }
   .fc { --fc-w: min(62vw, calc((100svh - 260px) / 1.25)); }
   /* the pages in the corner menus sit closer together */

@@ -363,7 +363,7 @@ try {
   console.error('Shorten corner titles', e);
 }
 
-/* ---- Line the top bar's words up with the corner title: the same baseline ---- */
+/* ---- Line the name and time up with the upside-down corner title opposite ---- */
 try {
   (function () {
     var d = document;
@@ -378,15 +378,24 @@ try {
       e.replaceChild(x, w);
       return y;
     }
-    function words(r) { return [].filter.call(r.querySelectorAll('*'), function (e) { return !e.children.length && e.textContent.trim(); })[0]; }
+    function words(r) { return [].filter.call(r.querySelectorAll('*'), function (e) { return !e.children.length && e.textContent.trim() && e.getClientRects().length; })[0]; }
+    // The name and time sit in the bottom left, opposite the upside-down corner menu: their baseline on the
+    // line where that menu's first line visibly ends (its letters' tops, upside down)
     function align() {
-      var b = d.querySelector('.top-bar'), n = b && b.querySelector('.nav-info'), t = d.querySelector('.title-row:not(.bottom) p');
-      if (!n || !t) return;
-      var top = b.getBoundingClientRect().top, aim = baseline(t) - t.closest('.title-row').getBoundingClientRect().top;
+      var b = d.querySelector('.top-bar'), n = b && b.querySelector('.nav-info'), t = d.querySelector('.title-row:not(.bottom) p'), u = d.querySelector('.title-row.bottom p');
+      if (!n || !t || !u) return;
+      var r = t.getBoundingClientRect(), fs = parseFloat(getComputedStyle(t).fontSize) || 0;
+      var aim = u.getBoundingClientRect().bottom - (baseline(t) - r.top - fs * 0.7);
       (innerWidth > 767 ? [].slice.call(n.children) : [n]).forEach(function (e) {
         e.style.transform = '';
         var l = words(e);
-        if (l) e.style.transform = 'translateY(' + (aim - (baseline(l) - top)).toFixed(2) + 'px)';
+        if (l) e.style.transform = 'translateY(' + (aim - baseline(l)).toFixed(2) + 'px)';
+      });
+      // the toggles (Works', About's), top right: centred on the corner menu's first line, opposite. (Each
+      // sits in its own panel, so its top is where it is with the panel in place)
+      var mid = baseline(t) - fs * 0.35;
+      [].forEach.call(d.querySelectorAll('.fc-toggle'), function (g) {
+        if (g.offsetHeight) g.style.top = (Math.round((mid - g.offsetHeight / 2) * 2) / 2) + 'px';
       });
     }
     var k;
@@ -1437,8 +1446,7 @@ try {
         pill.style.width = t.offsetWidth + 'px'; pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
         tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
       };
-      // (its words on the same line as the name in the top bar: where Works' toggle has been put)
-      var line = function () { var w = d.querySelector('[data-fc] .fc-toggle'); if (w && w.style.top) tg.style.top = w.style.top; placePill(); };
+      var line = function () { placePill(); };
       line(); addEventListener('load', line); addEventListener('resize', line); if (d.fonts) d.fonts.ready.then(line);
       new MutationObserver(line).observe(d.documentElement, { attributes: true, attributeFilter: ['data-panel'] });
       if (AM.fine) {

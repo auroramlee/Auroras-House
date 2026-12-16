@@ -84,8 +84,11 @@ def cards():
                '<p class="faq-face faq-back">%s</p></div><ul class="visually-hidden am-deck">%s</ul></li>') % (
             i, esc(q), esc(a),
             ''.join('<li data-group="%s"><h2>%s</h2><p>%s</p></li>' % (esc(g), esc(by[g][i][0]), esc(by[g][i][1])) for g in GROUPS))
-    s = re.sub(r'(?:<div class="fc-toggle am-faq-toggle".*?</div>)?(<ul class="faq-cards" aria-label="Frequently asked questions">).*?(</ul>(?=\s*<div class="screen-grid screen-foot">))',
-               lambda m: tg + m.group(1) + li + m.group(2), s, flags=re.S)
+    # (the toggle sits in the panel itself, beside the page, so it stays put in its corner like Works')
+    s = re.sub(r'<div class="fc-toggle am-faq-toggle".*?</div>', '', s, flags=re.S)
+    s = re.sub(r'(<section class="panel" data-panel="about"[^>]*>)', lambda m: m.group(1) + tg, s, count=1)
+    s = re.sub(r'(<ul class="faq-cards" aria-label="Frequently asked questions">).*?(</ul>(?=\s*<div class="screen-grid screen-foot">))',
+               lambda m: m.group(1) + li + m.group(2), s, flags=re.S)
     open(p, 'w').write(s)
 
 

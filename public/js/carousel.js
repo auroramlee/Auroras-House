@@ -50,26 +50,9 @@
   var toggleBar = root.querySelector('.fc-toggle');
   if (toggleBar) toggleBar.addEventListener('mouseleave', function () { placePill(); });
 
-  var toggleEl = root.querySelector('.fc-toggle');
-  // where a line of text sits (its baseline), measured on screen
-  function baseline(el) {
-    var i = document.createElement('i');
-    i.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
-    el.appendChild(i);
-    var y = i.getBoundingClientRect().bottom;
-    i.remove();
-    return y;
-  }
   function measure() {
     W = slides[0].offsetWidth || parseFloat(getComputedStyle(slides[0]).width) || 400;
     placePill();
-    // the toggle's words sit on the same baseline as the name in the top bar. (Its top, measured from the
-    // toggle's own box, so it comes out the same even while the panel it's in is sliding.)
-    var nm = document.querySelector('.nav-name'), tb = tabs[0];
-    if (nm && tb && toggleEl && nm.offsetHeight) {
-      var y = baseline(nm) - (baseline(tb) - toggleEl.getBoundingClientRect().top);
-      toggleEl.style.top = Math.round(y * 2) / 2 + 'px';
-    }
   }
 
   // Get the centre project's page ready in the background, so opening it is instant (and its main image)
