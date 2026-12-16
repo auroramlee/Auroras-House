@@ -29,7 +29,6 @@ HEROES = {
     'burst': ('/assets/6b04367417757a8009e5bbf4_bird_purple_lounge.jpg', '/assets/6b0444e68eb82a3117854232_deer_bedroom.jpg'),
     'caterpilla-com': ('/assets/6ae78455322a48c7c2aa4969_MM_Magazine_MZ-C-07.webp', '/assets/6ae78455322a48c7c2aa48fb_ipad3.webp'),
     'form': ('/assets/6ae78455322a48c7c2aa4875_grid.webp', '/assets/6ae78455322a48c7c2aa486e_2x3-portrait-canvas-mockup-hanging-on-wall-front-view.webp'),
-    'gucciquest': ('/assets/6ae78455322a48c7c2aa4684_image-152.webp', '/assets/6ae78455322a48c7c2aa468d_gucci-poster-chair-1.webp'),
     'hoj': ('/assets/6ae78455322a48c7c2aa49df_Mockup_busstop.webp', '/assets/6ae78455322a48c7c2aa49a4_leaflet.webp'),
     'jellyfied': ('/assets/6ae78455322a48c7c2aa4634_publicscreen3-1.webp', '/assets/6ae78455322a48c7c2aa46bf_archway.webp'),
     'kiri': ('/assets/6ae78455322a48c7c2aa49e8_MM_Laptop_LT-CAF2-02.webp', '/assets/6ae78455322a48c7c2aa49d5_Red_alone_v002.webp'),

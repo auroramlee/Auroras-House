@@ -15,7 +15,6 @@ ORDER = [
     ('Burst', 'burst'),
     ('Caterpilla', 'caterpilla-com'),
     ('Form', 'form'),
-    ('Gucci Quest', 'gucciquest'),
     ('House of Joy', 'hoj'),
     ('Jellyfied', 'jellyfied'),
     ('Kiri', 'kiri'),

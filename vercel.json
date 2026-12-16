@@ -27,6 +27,11 @@
       "source": "/works",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/gucciquest",
+      "destination": "/",
+      "permanent": true
     }
   ]
 }
