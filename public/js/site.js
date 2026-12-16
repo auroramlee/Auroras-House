@@ -395,12 +395,6 @@ try {
         var l = words(e);
         if (l) e.style.transform = 'translateY(' + (aim - baseline(l)).toFixed(2) + 'px)';
       });
-      // the toggles (Works', About's), top right: centred on the corner menu's first line, opposite. (Each
-      // sits in its own panel, so its top is where it is with the panel in place)
-      var mid = baseline(t) - fs * 0.35;
-      [].forEach.call(d.querySelectorAll('.fc-toggle'), function (g) {
-        if (g.offsetHeight) g.style.top = (Math.round((mid - g.offsetHeight / 2) * 2) / 2) + 'px';
-      });
     }
     var k;
     addEventListener('resize', function () { clearTimeout(k); k = setTimeout(align, 60); });
@@ -1442,7 +1436,9 @@ try {
       var chosen = function () { return tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0]; };
       var placePill = function (t) {
         t = t || chosen(); if (!t || !pill || !t.offsetWidth) return;
+        var first = !pill.style.width; if (first) pill.style.transition = 'none';
         pill.style.width = t.offsetWidth + 'px'; pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+        if (first) { void pill.offsetWidth; pill.style.transition = ''; }
         tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
       };
       var line = function () { placePill(); };

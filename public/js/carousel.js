@@ -40,8 +40,11 @@
   function placePill(on) {
     var t = on || tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
     if (!t || !pill) return;
+    var first = !pill.style.width;                             // (the first time: straight there, no slide in)
+    if (first) pill.style.transition = 'none';
     pill.style.width = t.offsetWidth + 'px';
     pill.style.transform = 'translateX(' + t.offsetLeft + 'px)';
+    if (first) { void pill.offsetWidth; pill.style.transition = ''; }
     tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
   }
   // (pointing only where there's a real pointer: on a phone a first tap would count as pointing, and an iPhone
