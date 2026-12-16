@@ -266,7 +266,7 @@ try {
   // and draws back together on the new tab, on the site curve, never leaving the bar. Caught mid-move, it
   // starts again from wherever it is.
   function pill(bar, tabs) {
-    var el = bar.querySelector('.fc-toggle-pill'), run = null, T = 520, LAG = 0.32;
+    var el = bar.querySelector('.fc-toggle-pill'), run = null, T = 520, LAG = 0.32, tw = [];
     function at(L, R) { return { transform: 'translateX(' + L.toFixed(2) + 'px)', width: Math.max(R - L, 4).toFixed(2) + 'px' }; }
     function place(on) {
       var t = on || tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
@@ -279,8 +279,14 @@ try {
       if (run) { run.cancel(); run = null; }
       var end = at(L1, R1);
       el.style.transition = 'none'; el.style.transform = end.transform; el.style.width = end.width;
-      tabs.forEach(function (x) { x.classList.toggle('on-pill', x === t); });
-      if (!was || reduce || Math.abs(L1 - L0) + Math.abs(R1 - R0) < 1) return;
+      clearTimeout(tw[0]); clearTimeout(tw[1]);
+      function words(on, off) { tabs.forEach(function (x) { if (x === on) x.classList.add('on-pill'); else if (off === undefined || x === off) x.classList.remove('on-pill'); }); }
+      if (!was || reduce || Math.abs(L1 - L0) + Math.abs(R1 - R0) < 1) { words(t); return; }
+      // (each word turns white as the pill's front end reaches its middle, and dark again as the back end
+      // leaves it: never white on the bar, or dark on the pill)
+      var from = tabs.filter(function (x) { return x !== t && x.classList.contains('on-pill'); })[0];
+      tw[0] = setTimeout(function () { words(t, null); }, T * 0.22);
+      tw[1] = setTimeout(function () { if (from) from.classList.remove('on-pill'); }, T * 0.5);
       var right = L1 + R1 > L0 + R0, k = [];
       // (each end on the curve over its own stretch of the time: the front from the start, the back LAG later)
       for (var i = 0; i <= 30; i++) {

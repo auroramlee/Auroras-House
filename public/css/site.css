@@ -246,7 +246,7 @@ html.page-works body { height: 100%; overflow: hidden; overscroll-behavior: none
    sits the same on any page colour; the dark pill slides to the chosen one; its words sit on the same
    line as the corner menu's first line */
 .fc-toggle { position: fixed; top: 10px; right: var(--_layout---grid-margin); z-index: 9100; display: inline-flex;
-  --tg-pad: 4px; padding: var(--tg-pad); border-radius: var(--tg-r, 999px); background: rgb(120 120 120 / .16); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+  --tg-pad: 4px; padding: var(--tg-pad); border-radius: var(--tg-r, 999px); overflow: clip;   /* (nothing ever shows outside it) */ background: rgb(120 120 120 / .16); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
 html.am-hold .fc-toggle,
 html.am-ld .fc-toggle { z-index: 8900; }
 /* rounded inside rounded: the inner curve is the outer one less the gap between them (both full capsules,
@@ -264,7 +264,7 @@ html.am-ld .fc-toggle { z-index: 8900; }
   text-transform: uppercase;
   color: var(--_colours---grey--900);
   cursor: pointer;
-  transition: color .3s var(--am-ease) .1s;
+  transition: color .12s linear;   /* (timed to the pill passing: AM.pill) */
 }
 .fc-toggle button.on-pill:not(#_) { color: var(--_colours---grey--100); }
 /* the row of pictures (while the cards flip, nothing is cut off above or below) */

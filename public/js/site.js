@@ -1496,7 +1496,7 @@ try {
   function press(e) {
     if (e.button) return;
     var el = e.target.closest && e.target.closest(SEL);
-    if (!el || el.closest('.cursor-wrapper')) return;
+    if (!el || el.closest('.cursor-wrapper, .fc-toggle')) return;   // (the toggles: their pill answers instead)
     release();
     var inline = getComputedStyle(el).display === 'inline', big = el.offsetWidth > 240;
     on = el; x0 = e.clientX; y0 = e.clientY;
