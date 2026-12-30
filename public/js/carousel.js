@@ -243,7 +243,7 @@
 
   // Before flipping, make sure the pictures about to turn in are loaded, so the flip never stalls
   // halfway. (Usually they already are; if not, a small flipping square shows while they load.)
-  function mediaReady(setEl, limit) {
+  function mediaReady(setEl, limit, light) {
     var kids = [].slice.call(setEl.children), m = kids.length, jobs = [];
     kids.forEach(function (s, k) {
       if (Math.min(k, m - k) > 5) return; // only the ones that will be on screen
@@ -254,6 +254,7 @@
       var bg = (media.style.backgroundImage || '').match(/url\(["']?([^"')]+)/);
       if (bg) { var im = new Image(); im.src = bg[1]; jobs.push(im.decode ? im.decode().catch(function () {}) : Promise.resolve()); }
       var v = media.querySelector('video');
+      if (v && light) { if (v.preload === 'none') v.preload = 'metadata'; return; }   // (getting ready in the background: just its first look)
       if (v && v.readyState < 2) {
         if (v.preload !== 'auto') { v.preload = 'auto'; try { v.load(); } catch (_) {} }
         jobs.push(new Promise(function (res) { v.addEventListener('loadeddata', res, { once: true }); v.addEventListener('error', res, { once: true }); }));
@@ -264,11 +265,15 @@
   var spinner = document.createElement('span');
   spinner.className = 'fc-loading'; spinner.setAttribute('aria-hidden', 'true');
   root.appendChild(spinner);
-  // get the other set ready in the background once the page has settled
+  // get the other set ready in the background once the page has settled: its pictures, and only the first
+  // look of its videos (their full download waits for the switch, so it never competes with the cards on
+  // screen); not at all on a slow or data-saving connection
   addEventListener('load', function () {
+    var c = navigator.connection;
+    if (c && (c.saveData || /(^|-)2g|3g/.test(c.effectiveType || ''))) return;
     setTimeout(function () {
-      [].forEach.call(root.querySelectorAll('[data-fc-set]'), function (st) { if (st !== set) mediaReady(st, 4000); });
-    }, 1500);
+      [].forEach.call(root.querySelectorAll('[data-fc-set]'), function (st) { if (st !== set) mediaReady(st, 4000, true); });
+    }, 2500);
   });
 
   // Switching between Case studies and Archive: the cards flip over, from the middle outwards, the other

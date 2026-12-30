@@ -272,6 +272,8 @@ try {
       var t = on || tabs.filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0];
       if (!t || !el || !t.offsetWidth) return;
       var L1 = t.offsetLeft, R1 = L1 + t.offsetWidth;
+      if (!run && el._at === L1 + ',' + R1) return;              // (already there: nothing to do)
+      el._at = L1 + ',' + R1;
       // (where it is now, mid-move or not: read from its own style, so the bar sliding or scaling with its
       // page doesn't throw it out)
       var was = !!el.style.width, cs = was && getComputedStyle(el), m = cs && cs.transform.match(/matrix\(([^)]+)\)/);

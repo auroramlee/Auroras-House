@@ -787,21 +787,29 @@ try {
   // Splitting a word into one box per letter loses the font's kerning (the small adjustments between
   // particular pairs, like "AV"), which made the same title look differently spaced on different pages.
   // Measure each pair's kerning with the same font and put it back as a margin.
-  var kctx = null;
-  function kern(el) {
-    var cs = chars(el); if (cs.length < 2) return;
-    var st = getComputedStyle(cs[0]);
-    kctx = kctx || d.createElement('canvas').getContext('2d');
-    kctx.font = st.fontStyle + ' ' + st.fontWeight + ' ' + st.fontSize + ' ' + st.fontFamily;
-    if ('fontKerning' in kctx) kctx.fontKerning = 'normal';
+  // (widths measured once per font and text, and every word read before any is written, so it doesn't make
+  // the browser lay the page out again for each word)
+  var kctx = null, kw = {};
+  function kernPlan(el) {
+    var cs = chars(el); if (cs.length < 2) return null;
+    var st = getComputedStyle(cs[0]), font = st.fontStyle + ' ' + st.fontWeight + ' ' + st.fontSize + ' ' + st.fontFamily;
     var up = st.textTransform === 'uppercase';
-    function w(s) { return kctx.measureText(up ? s.toUpperCase() : s).width; }
-    for (var i = 0; i < cs.length - 1; i++) {
-      var a = cs[i].textContent, b = cs[i + 1].textContent;
-      cs[i].style.marginRight = (cs[i].parentNode === cs[i + 1].parentNode ? (w(a + b) - w(a) - w(b)).toFixed(2) : 0) + 'px';
+    kctx = kctx || d.createElement('canvas').getContext('2d');
+    function w(s) {
+      var k = font + '|' + s;
+      if (!(k in kw)) { kctx.font = font; if ('fontKerning' in kctx) kctx.fontKerning = 'normal'; kw[k] = kctx.measureText(up ? s.toUpperCase() : s).width; }
+      return kw[k];
     }
+    return cs.slice(0, -1).map(function (c, i) {
+      var a = c.textContent, b = cs[i + 1].textContent;
+      return [c, (c.parentNode === cs[i + 1].parentNode ? (w(a + b) - w(a) - w(b)).toFixed(2) : 0) + 'px'];
+    });
   }
-  if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { [].forEach.call(d.querySelectorAll('[data-am-split]'), kern); });
+  function kernAll(els) {
+    els.map(kernPlan).forEach(function (pl) { if (pl) pl.forEach(function (x) { x[0].style.marginRight = x[1]; }); });
+  }
+  function kern(el) { kernAll([el]); }
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(function () { kw = {}; kernAll([].slice.call(d.querySelectorAll('[data-am-split]'))); });
   function chars(el) { return [].slice.call(el.querySelectorAll('.am-ch')); }
   // flip every letter over once (a full turn), starting from the left
   function spin(el) {
