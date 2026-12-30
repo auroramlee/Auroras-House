@@ -332,7 +332,21 @@ try {
     (kv = kv || {})[k] = v; clearTimeout(kt); kt = setTimeout(keepNow, 250);
   }
   addEventListener('pagehide', keepNow);                       // (leaving: whatever's still waiting, now)
-  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, turn: turn, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver, pill: pill, swiped: swiped, hoverTurn: hoverTurn, keep: keep,
+  // AM.play(video): play it, quietly. Where the browser won't start videos by itself (an iPhone in Low Power
+  // Mode, a data saver), it waits, and every video held back starts with the visitor's first touch, click
+  // or key (the one moment a browser always lets them play); until then it isn't asked again every frame.
+  var held = [];
+  function play(v) {
+    if (!v || v._held || !v.paused) return;
+    var p = v.play();
+    if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError' && !v._held) { v._held = true; held.push(v); } });
+  }
+  function release() {
+    var list = held; held = [];
+    list.forEach(function (v) { v._held = false; if (v.isConnected) play(v); });
+  }
+  ['touchend', 'pointerup', 'keydown'].forEach(function (t) { addEventListener(t, release, { capture: true, passive: true }); });
+  window.AM = { ease: ease, css: CSS, vt: vt, reduce: reduce, fine: fine, q5: q5, land: land, give: give, travel: travel, turn: turn, pace: pace, heroPic: heroPic, ready: ready, darkOn: darkOn, past: past, closeOver: closeOver, pill: pill, swiped: swiped, hoverTurn: hoverTurn, keep: keep, play: play,
     cssPull: cssPull, cssClick: cssClick, PULL: PULL, CLICK: CLICK, GIVE: PULL + CLICK, OVERLAP: .7 };
   for (var c in CURVES) AM[c] = CURVES[c];
 })();

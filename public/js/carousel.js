@@ -95,7 +95,7 @@
       if (v) {
         if (op > 0.05) { // every picture on screen keeps moving
           if (v.preload !== 'auto') v.preload = 'auto';
-          if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+          AM.play(v);
         } else if (!v.paused) v.pause();
       }
     });
@@ -480,7 +480,7 @@
     var card = fixed(media.cloneNode(true), mr, 9500);
     card.style.aspectRatio = 'auto'; card.style.visibility = 'visible'; card.style.transform = '';
     var vc = card.querySelector('video'), vo = media.querySelector('video');
-    if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} var pp = vc.play(); if (pp && pp.catch) pp.catch(function () {}); }
+    if (vc && vo) { vc.muted = true; try { vc.currentTime = vo.currentTime; } catch (_) {} AM.play(vc); }
     hide(media);
     // the project's main image, full screen, opening (it becomes the project page's)
     var hr = heroRect(), pic = AM.heroPic(s);

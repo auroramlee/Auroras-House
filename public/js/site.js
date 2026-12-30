@@ -209,7 +209,7 @@ try {
     var d = document, io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         var v = e.target;
-        if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+        if (e.isIntersecting) AM.play(v); else v.pause();
       });
     }, { rootMargin: '200px' }) : null;
     d.querySelectorAll('[data-video]').forEach(function (c) {
@@ -224,7 +224,7 @@ try {
       if (img && (img.currentSrc || img.src)) v.poster = img.currentSrc || img.src;
       c.insertBefore(v, c.firstChild);
       if (img) img.style.visibility = 'hidden';
-      if (io) io.observe(v); else { v.autoplay = true; v.play(); }
+      if (io) io.observe(v); else { v.autoplay = true; AM.play(v); }
     });
   })();
 } catch (e) {
@@ -1609,7 +1609,7 @@ try {
   function play(inner) {
     var v = inner && inner.querySelector('.am-pcard-back video');
     if (!v) return;
-    if (inner.back && inner.parentNode.onScreen !== false) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+    if (inner.back && inner.parentNode.onScreen !== false) AM.play(v); else v.pause();
   }
   function turn(inner, deg) {
     inner.style.transform = deg ? 'rotateY(' + deg.toFixed(2) + 'deg)' : '';
